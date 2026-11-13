@@ -74,21 +74,27 @@ class Backup {
     return true;
   }
 
-  /// Turns on automatic backup: password (first time), then pick the file location once.
+  /// Turns on automatic backup. Either links the backup file already in Drive (after a reinstall or on a new
+  /// tablet) or makes a new one. An existing file is checked first, so an empty tablet never overwrites a good backup.
   static Future<bool> setupAuto(BuildContext context, Person by) async {
+    if (!by.canManageTeam && await Prefs.backupPassword() == null) {
+      if (context.mounted) toast(context, 'Ask the consultant to turn on automatic backup.');
+      return false;
+    }
+    if (!context.mounted) return false;
+    final mode = await showDialog<String>(context: context, builder: (_) => const _ChooseMode());
+    if (mode == null || !context.mounted) return false;
+    if (mode == 'existing') return _linkExisting(context, by);
+
     if (await Prefs.backupPassword() == null) {
       if (!context.mounted) return false;
-      if (!by.canManageTeam) {
-        toast(context, 'Ask the consultant to turn on automatic backup.');
-        return false;
-      }
       final pw = await setPassword(context);
       if (pw == null) return false;
     }
     if (!context.mounted) return false;
     final go = await confirm(
       context,
-      'Choose where to keep the backup',
+      'Create the backup file',
       'On the next screen, tap ☰ and choose Google Drive, then Save.\n\n'
           'You do this only once. After that CardioReg updates the same file by itself whenever records change.',
       'Choose location',
@@ -96,12 +102,104 @@ class Backup {
     if (!go) return false;
     final uri = await AutoBackup.i.choose();
     if (uri == null || !context.mounted) return false;
-    final ok = await _busy(context, 'Saving the first backup…', () => AutoBackup.i.enable(uri));
-    if (context.mounted) {
-      toast(context, ok ? 'Automatic backup is on.' : (AutoBackup.i.error ?? 'Backup failed.'));
-    }
+    return _enable(context, by, uri);
+  }
+
+  static Future<bool> _enable(BuildContext context, Person by, String uri) async {
+    final ok = await _busy(context, 'Saving backup…', () => AutoBackup.i.enable(uri));
+    if (context.mounted) toast(context, ok ? 'Automatic backup is on.' : (AutoBackup.i.error ?? 'Backup failed.'));
     if (ok) await Store.i.log(by, 'automatic backup on', null, AutoBackup.i.name);
     return ok;
+  }
+
+  /// Opens a backup file with the password (asking for it if needed). Returns null if cancelled.
+  static Future<Map<String, Object?>?> _open(BuildContext context, List<int> bytes) async {
+    var pw = await Prefs.backupPassword();
+    var first = true;
+    while (true) {
+      if (!context.mounted) return null;
+      if (pw == null || !first) {
+        pw = await showDialog<String>(context: context, builder: (_) => _AskPassword(initial: first ? pw : null));
+        if (pw == null || !context.mounted) return null;
+      }
+      first = false;
+      final tryPw = pw;
+      try {
+        final snap = await _busy(context, 'Opening backup…', () => BackupCodec.decode(bytes, tryPw));
+        if (await Prefs.backupPassword() != tryPw) await Prefs.set('backup_password', tryPw);
+        return snap;
+      } on BackupError catch (e) {
+        if (context.mounted) toast(context, e.message);
+      }
+    }
+  }
+
+  /// Picks an existing backup file, brings back anything missing from it, then keeps writing to that same file.
+  static Future<bool> _linkExisting(BuildContext context, Person by) async {
+    final uri = await AutoBackup.i.choose(existing: true);
+    if (uri == null || !context.mounted) return false;
+    final bytes = await _busy(context, 'Reading file…', () => AutoBackup.i.read(uri));
+    if (bytes == null || !context.mounted) return false;
+    final snap = await _open(context, bytes);
+    if (snap == null || !context.mounted) return false;
+    final missing = await Store.i.wouldRestore(snap);
+    if (missing > 0) {
+      if (!context.mounted) return false;
+      final ok = await confirm(
+        context,
+        'Bring back $missing ${missing == 1 ? 'record' : 'records'} first?',
+        'This backup has $missing ${missing == 1 ? 'record that is' : 'records that are'} not on this tablet (or newer than here). '
+            'They will be added before automatic backup starts, so nothing in the file is lost.',
+        'Bring back and continue',
+      );
+      if (!ok || !context.mounted) return false;
+      await _busy(context, 'Restoring…', () => Store.i.merge(snap, by));
+    }
+    if (!context.mounted) return false;
+    return _enable(context, by, uri);
+  }
+
+  /// Picks a backup file and adds what is missing. [by] is null on a new tablet (no one set up yet).
+  /// Afterwards offers to keep backing up to that same file.
+  static Future<bool> restore(BuildContext context, Person? by) async {
+    final uri = await AutoBackup.i.choose(existing: true);
+    if (uri == null || !context.mounted) return false;
+    final bytes = await _busy(context, 'Reading file…', () => AutoBackup.i.read(uri));
+    if (bytes == null || !context.mounted) return false;
+    final snap = await _open(context, bytes);
+    if (snap == null || !context.mounted) return false;
+    final n = await Store.i.wouldRestore(snap);
+    final total = (snap['cases'] as List?)?.length ?? 0;
+    final when = fmtDate(snap['created_at']?.toString().substring(0, 10));
+    if (!context.mounted) return false;
+    if (n == 0) {
+      toast(context, 'Everything in this backup ($total records, $when) is already on this tablet.');
+    } else {
+      final ok = await confirm(
+        context,
+        'Bring back $n ${n == 1 ? 'record' : 'records'}?',
+        'Backup from $when with $total records. $n of them are missing here or newer than here.\n\n'
+            'Nothing on this tablet is deleted.',
+        'Bring back',
+      );
+      if (!ok || !context.mounted) return false;
+      final (cases, people) = await _busy(context, 'Restoring…', () => Store.i.merge(snap, by));
+      if (context.mounted) toast(context, 'Brought back $cases records${people > 0 ? ' and $people team members' : ''}.');
+    }
+    // Keep using this same file for automatic backup (no second file).
+    if (!AutoBackup.i.on && context.mounted) {
+      final keep = await confirm(
+        context,
+        'Keep backing up to this file?',
+        'CardioReg will update this same file automatically from now on.',
+        'Yes, use this file',
+      );
+      if (keep && context.mounted) {
+        final ok = await AutoBackup.i.enable(uri);
+        if (context.mounted && !ok) toast(context, AutoBackup.i.error ?? 'Backup failed.');
+      }
+    }
+    return true;
   }
 
   /// Asks for a new backup password (twice). Returns it, or null if cancelled.
@@ -111,48 +209,6 @@ class Backup {
     return pw;
   }
 
-  /// Picks a backup file and merges it in. [by] is null on a new tablet (no one set up yet).
-  static Future<bool> restore(BuildContext context, Person? by) async {
-    FilePickerResult? picked;
-    try {
-      picked = await FilePicker.platform.pickFiles(dialogTitle: 'Choose a CardioReg backup', withData: true);
-    } catch (e) {
-      if (context.mounted) toast(context, 'Could not open the file: $e');
-      return false;
-    }
-    final bytes = picked?.files.single.bytes;
-    if (bytes == null || !context.mounted) return false;
-
-    Map<String, Object?>? snap;
-    var pw = await Prefs.backupPassword();
-    while (snap == null) {
-      if (!context.mounted) return false;
-      pw = await showDialog<String>(context: context, builder: (_) => _AskPassword(initial: pw));
-      if (pw == null || !context.mounted) return false;
-      final tryPw = pw;
-      try {
-        snap = await _busy(context, 'Opening backup…', () => BackupCodec.decode(bytes, tryPw));
-      } on BackupError catch (e) {
-        if (context.mounted) toast(context, e.message);
-        pw = null;
-      }
-    }
-    if (!context.mounted) return false;
-    final n = (snap['cases'] as List?)?.length ?? 0;
-    final when = fmtDate(snap['created_at']?.toString().substring(0, 10));
-    final ok = await confirm(
-      context,
-      'Restore this backup?',
-      'Backup from $when with $n records.\n\nNothing on this tablet is deleted. A record is replaced only if the backup has a newer version of it.',
-      'Restore',
-    );
-    if (!ok || !context.mounted) return false;
-    final data = snap;
-    final (cases, people) = await _busy(context, 'Restoring…', () => Store.i.merge(data, by));
-    if (pw != null) await Prefs.set('backup_password', pw);
-    if (context.mounted) toast(context, 'Restored $cases records${people > 0 ? ' and $people team members' : ''}.');
-    return true;
-  }
 }
 
 /// Settings › Backup & restore.
@@ -444,4 +500,49 @@ class _AskPasswordState extends State<_AskPassword> {
           FilledButton(onPressed: () => Navigator.pop(context, c.text), child: const Text('Open backup')),
         ],
       );
+}
+
+class _ChooseMode extends StatelessWidget {
+  const _ChooseMode();
+  @override
+  Widget build(BuildContext context) {
+    Widget option(String value, IconData icon, String title, String note) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Material(
+            color: C.surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.borderStrong)),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => Navigator.pop(context, value),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Icon(icon, color: C.blue),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 3),
+                      Text(note, style: const TextStyle(fontSize: 14, color: C.ink3, height: 1.35)),
+                    ]),
+                  ),
+                  const Icon(Icons.chevron_right, color: C.ink4),
+                ]),
+              ),
+            ),
+          ),
+        );
+    return AlertDialog(
+      title: const Text('Automatic backup', style: TextStyle(fontWeight: FontWeight.w700)),
+      content: SizedBox(
+        width: 480,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          option('existing', Icons.folder_open_outlined, 'Use my existing backup file',
+              'Already have a CardioReg backup in Google Drive? Pick it. Anything missing on this tablet is brought back first.'),
+          option('new', Icons.note_add_outlined, 'Create a new backup file', 'First time using backup.'),
+        ]),
+      ),
+      actions: [OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel'))],
+    );
+  }
 }

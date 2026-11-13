@@ -41,12 +41,34 @@ class MainActivity : FlutterActivity() {
                 "choose" -> {
                     if (pending != null) { result.error("busy", "Already choosing", null); return@setMethodCallHandler }
                     pending = result
-                    val i = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                        addCategory(Intent.CATEGORY_OPENABLE)
-                        type = "application/octet-stream"
-                        putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "CardioReg-auto-backup.crbackup")
+                    val existing = call.argument<Boolean>("existing") ?: false
+                    val i = if (existing) {
+                        // Pick a backup file that already exists, with permission to keep writing to it.
+                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                        }
+                    } else {
+                        Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/octet-stream"
+                            putExtra(Intent.EXTRA_TITLE, call.argument<String>("name") ?: "CardioReg-auto-backup.crbackup")
+                        }
                     }
                     startActivityForResult(i, pickCode)
+                }
+                "read" -> {
+                    val uri = Uri.parse(call.argument<String>("uri"))
+                    Thread {
+                        try {
+                            val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                            runOnUiThread { result.success(bytes) }
+                        } catch (e: Exception) {
+                            runOnUiThread { result.error("read", e.message ?: e.toString(), null) }
+                        }
+                    }.start()
                 }
                 "write" -> {
                     val uri = Uri.parse(call.argument<String>("uri"))

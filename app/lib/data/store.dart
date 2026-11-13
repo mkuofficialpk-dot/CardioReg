@@ -220,6 +220,24 @@ class Store {
     _changed();
   }
 
+  /// Removes a record from the tablet for good (only from Recently deleted).
+  Future<void> deleteForever(CaseRecord c, Person by) async {
+    await _db.delete('cases', where: 'id = ? AND deleted = 1', whereArgs: [c.id]);
+    await log(by, 'deleted forever', c.id, c.mrn);
+    _changed();
+  }
+
+  /// How many records in a backup are missing here or newer than here (what a restore would bring back).
+  Future<int> wouldRestore(Map<String, Object?> snap) async {
+    var n = 0;
+    for (final raw in (snap['cases'] as List? ?? const [])) {
+      final r = raw as Map;
+      final have = await _db.query('cases', columns: ['updated_at'], where: 'id = ?', whereArgs: [r['id']]);
+      if (have.isEmpty || '${have.first['updated_at']}'.compareTo('${r['updated_at']}') < 0) n++;
+    }
+    return n;
+  }
+
   Future<void> restore(CaseRecord c, Person by) async {
     await _db.update('cases', {'deleted': 0, 'updated_at': nowIso(), 'updated_by': by.name},
         where: 'id = ?', whereArgs: [c.id]);

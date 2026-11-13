@@ -153,7 +153,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<Widget> _trash() => [
         const Text('Recently deleted', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        const Text('Deleted records stay here and in the backup. Restore puts them back in the patient list.',
+        const Text('Like a bin: deleted records wait here. Restore puts one back in the patient list; Delete forever removes it from the tablet.',
             style: TextStyle(fontSize: 14, color: C.ink3)),
         const SizedBox(height: 16),
         Panel(
@@ -178,6 +178,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ]),
                   ),
                   const SizedBox(width: 12),
+                  if (widget.person.canDelete) ...[
+                    TextButton(
+                      style: TextButton.styleFrom(foregroundColor: C.red),
+                      onPressed: () async {
+                        final yes = await confirm(
+                          context,
+                          'Delete ${c.name.isEmpty ? 'this record' : c.name} forever?',
+                          'It is removed from this tablet and cannot be brought back from here. '
+                              'The next automatic backup removes it from the backup file too '
+                              '(Google Drive may keep older versions of the file for about 30 days).',
+                          'Delete forever',
+                          danger: true,
+                        );
+                        if (!yes) return;
+                        await Store.i.deleteForever(c, widget.person);
+                        await _load();
+                        if (mounted) toast(context, 'Deleted forever.');
+                      },
+                      child: const Text('Delete forever'),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   FilledButton(
                     onPressed: () async {
                       await Store.i.restore(c, widget.person);

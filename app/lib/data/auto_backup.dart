@@ -41,8 +41,13 @@ class AutoBackup extends ChangeNotifier {
     _timer = Timer(const Duration(seconds: 20), run);
   }
 
-  /// Opens Android's "Save to" screen once. Returns the chosen location or null.
-  Future<String?> choose() => _ch.invokeMethod<String>('choose', {'name': 'CardioReg-auto-backup.crbackup'});
+  /// Opens Android's file screen once: [existing] picks a backup that is already there, otherwise a new file is made.
+  /// Returns the chosen location or null.
+  Future<String?> choose({bool existing = false}) =>
+      _ch.invokeMethod<String>('choose', {'name': 'CardioReg-auto-backup.crbackup', 'existing': existing});
+
+  /// Reads a chosen file (to restore from it, or to check it before writing over it).
+  Future<Uint8List?> read(String location) => _ch.invokeMethod<Uint8List>('read', {'uri': location});
 
   Future<bool> enable(String chosen) async {
     if (uri != null && uri != chosen) await _ch.invokeMethod('release', {'uri': uri});
