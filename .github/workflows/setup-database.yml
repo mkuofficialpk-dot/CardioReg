@@ -1,0 +1,26 @@
+# One click: creates all tables, scores, rules and views in Supabase. Safe to run twice (skips if already set up).
+name: Set up database
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run migrations
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then echo "::error::Add the DATABASE_URL secret first"; exit 1; fi
+          run() { docker run --rm -e DATABASE_URL -v "$PWD/supabase:/s" postgres:17 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 "$@"; }
+          exists=$(run -tAc "select to_regclass('public.patients') is not null")
+          if [ "$exists" = "t" ]; then
+            echo "Tables already exist."
+            ops=$(run -tAc "select to_regprocedure('public.ping()') is not null")
+            if [ "$ops" != "t" ]; then echo "Adding 0005_ops.sql"; run -f /s/migrations/0005_ops.sql; fi
+            echo "Database is set up."; exit 0
+          fi
+          for f in supabase/migrations/0*.sql; do echo "== $f"; run -f "/s/migrations/$(basename $f)"; done
+          echo "Database set up successfully."
