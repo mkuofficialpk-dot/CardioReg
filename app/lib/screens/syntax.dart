@@ -60,8 +60,9 @@ class _SyntaxScreenState extends State<SyntaxScreen> {
       const SizedBox(width: 18),
       SizedBox(width: 260, child: _resultPanel(inRecord)),
     ]);
+    final phone = isPhone(context);
     final content = Padding(
-      padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
+      padding: phone ? const EdgeInsets.fromLTRB(16, 16, 16, 12) : const EdgeInsets.fromLTRB(28, 24, 28, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           if (inRecord)
@@ -83,7 +84,17 @@ class _SyntaxScreenState extends State<SyntaxScreen> {
           ),
         ]),
         const SizedBox(height: 18),
-        Expanded(child: body),
+        Expanded(
+          child: phone
+              ? ListView(children: [
+                  SizedBox(height: 560, child: _segmentsPanel()),
+                  const SizedBox(height: 16),
+                  _resultPanelShrink(inRecord),
+                  const SizedBox(height: 16),
+                  ..._lesionsList(),
+                ])
+              : body,
+        ),
       ]),
     );
     return inRecord ? Scaffold(body: SafeArea(child: content)) : content;
@@ -153,7 +164,11 @@ class _SyntaxScreenState extends State<SyntaxScreen> {
     );
   }
 
-  Widget _lesionsPanel() => ListView(children: [
+  Widget _lesionsPanel() => ListView(children: _lesionsList());
+
+  Widget _resultPanelShrink(bool inRecord) => _resultPanel(inRecord, shrink: true);
+
+  List<Widget> _lesionsList() => [
         Row(children: [
           const Expanded(child: Text('Lesions', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700))),
           OutlinedButton.icon(
@@ -169,7 +184,7 @@ class _SyntaxScreenState extends State<SyntaxScreen> {
                 style: TextStyle(fontSize: 15, color: C.ink3, height: 1.4)),
           ),
         for (var i = 0; i < lesions.length; i++) ...[_lesionCard(i), const SizedBox(height: 12)],
-      ]);
+      ];
 
   Widget _lesionCard(int i) {
     final l = lesions[i];
@@ -291,11 +306,11 @@ class _SyntaxScreenState extends State<SyntaxScreen> {
     );
   }
 
-  Widget _resultPanel(bool inRecord) {
+  Widget _resultPanel(bool inRecord, {bool shrink = false}) {
     final t = total;
     final cat = calc.syntaxCategory({'syntax_score': t}) ?? '';
     final (bg, fg) = t <= 22 ? (C.greenSoft, C.greenInk) : t <= 32 ? (C.amberChip, C.amberInk) : (C.redSoft, C.red);
-    return ListView(children: [
+    return ListView(shrinkWrap: shrink, physics: shrink ? const NeverScrollableScrollPhysics() : null, children: [
       Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(color: C.nav, borderRadius: BorderRadius.circular(16)),

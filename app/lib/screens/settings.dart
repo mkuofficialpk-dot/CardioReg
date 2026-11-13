@@ -62,6 +62,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('security', 'Security & audit log', ''),
       ('about', 'Storage & about', ''),
     ];
+    if (isPhone(context)) {
+      return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+        Row(children: [
+          const Expanded(child: Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700))),
+          OutlinedButton.icon(onPressed: Session.i.lock, icon: const Icon(Icons.lock_outline), label: const Text('Lock')),
+        ]),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final m in menu) ...[
+              Pill(label: m.$2, dark: true, selected: sec == m.$1, onTap: () => setState(() => sec = m.$1)),
+              const SizedBox(width: 8),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 20),
+        if (sec == 'team') ..._team(),
+        if (sec == 'security') ..._security(),
+        if (sec == 'about') ..._about(),
+      ]);
+    }
     return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Container(
         width: 280,
@@ -184,7 +206,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 constraints: const BoxConstraints(minHeight: 48),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                child: isPhone(context)
+                    ? Text('${_when(a['at'])} · ${a['person'] ?? ''} · ${a['action']}${a['detail'] == null ? '' : ' · ${a['detail']}'}',
+                        style: const TextStyle(fontSize: 13, color: C.ink2), maxLines: 3, overflow: TextOverflow.ellipsis)
+                    : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SizedBox(
                       width: 150,
                       child: Text(_when(a['at']), style: const TextStyle(fontSize: 13, color: C.ink3, fontFeatures: tabular))),
@@ -214,15 +239,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ];
 
-  Widget _infoRow(String a, String b) => Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 220, child: Text(a, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-          Expanded(child: Text(b, style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.4))),
-        ]),
-      );
+  Widget _infoRow(String a, String b) {
+    final ta = Text(a, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600));
+    final tb = Text(b, style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.4));
+    return Container(
+      constraints: const BoxConstraints(minHeight: 64),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
+      child: isPhone(context)
+          ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [ta, const SizedBox(height: 4), tb])
+          : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(width: 220, child: ta),
+              Expanded(child: tb),
+            ]),
+    );
+  }
 
   static String _when(Object? iso) {
     final d = DateTime.tryParse('${iso ?? ''}')?.toLocal();

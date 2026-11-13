@@ -113,19 +113,29 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
+    final page = switch (index) {
+      0 => HomeScreen(person: widget.person),
+      1 => SyntaxScreen(person: widget.person),
+      _ => SettingsScreen(person: widget.person),
+    };
+    if (isPhone(context)) {
+      return Scaffold(
+        body: SafeArea(child: page),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: index,
+          onDestinationSelected: (i) => setState(() => index = i),
+          backgroundColor: C.surface,
+          indicatorColor: C.blueSoft,
+          destinations: [
+            for (final it in NavRail.items) NavigationDestination(icon: Icon(it.$1), label: it.$2),
+          ],
+        ),
+      );
+    }
     return Scaffold(
       body: Row(children: [
         NavRail(index: index, onSelect: (i) => setState(() => index = i)),
-        Expanded(
-          child: SafeArea(
-            left: false,
-            child: switch (index) {
-              0 => HomeScreen(person: widget.person),
-              1 => SyntaxScreen(person: widget.person),
-              _ => SettingsScreen(person: widget.person),
-            },
-          ),
-        ),
+        Expanded(child: SafeArea(left: false, child: page)),
       ]),
     );
   }

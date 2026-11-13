@@ -115,25 +115,35 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
                     const SizedBox(height: 10),
                     Text(proc == null ? 'You can choose this later. All sections show until you do.' : Fields.templateNotes[proc]!,
                         style: const TextStyle(fontSize: 14, color: C.ink3)),
+                    const SizedBox(height: 28),
+                    const _Step('3 · How will you fill it?', ''),
+                    Wrap(spacing: 12, runSpacing: 12, children: const [
+                      _Way(icon: Icons.keyboard_outlined, title: 'Type it in', note: 'Big fields, number pads, autosave', on: true),
+                      _Way(icon: Icons.document_scanner_outlined, title: 'Scan printed form', note: 'Coming in the next update'),
+                      _Way(icon: Icons.content_paste_go_outlined, title: 'Import from Claude', note: 'Coming in the next update'),
+                    ]),
                   ]),
                 ),
               ),
             ),
           ),
           Container(
-            height: 84,
-            padding: const EdgeInsets.symmetric(horizontal: 28),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
             decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.border))),
             child: Row(children: [
-              const Expanded(
-                child: Text('Everything saves automatically. You can leave any field empty and come back.',
-                    style: TextStyle(fontSize: 14, color: C.ink3)),
-              ),
-              SizedBox(
-                height: 56,
-                child: FilledButton(
-                  onPressed: !hasMr || busy || old != null ? null : () => _create(),
-                  child: const Text('Create record'),
+              if (!isPhone(context))
+                const Expanded(
+                  child: Text('Everything saves automatically. You can leave any field empty and come back.',
+                      style: TextStyle(fontSize: 14, color: C.ink3)),
+                ),
+              Expanded(
+                flex: isPhone(context) ? 1 : 0,
+                child: SizedBox(
+                  height: 56,
+                  child: FilledButton(
+                    onPressed: !hasMr || busy || old != null ? null : () => _create(),
+                    child: Text(hasMr ? 'Create record and start typing' : 'Type the MR number first'),
+                  ),
                 ),
               ),
             ]),
@@ -179,7 +189,8 @@ class _OldPatient extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
             color: C.blueSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFA4BCFD))),
-        child: Row(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
           CircleAvatar(
               radius: 22,
               backgroundColor: C.blue,
@@ -195,11 +206,55 @@ class _OldPatient extends StatelessWidget {
                   style: const TextStyle(fontSize: 13, color: C.ink2)),
             ]),
           ),
-          OutlinedButton(onPressed: onOpen, child: const Text('Open record')),
-          const SizedBox(width: 10),
-          FilledButton(onPressed: onNewOp, child: const Text('Add new operation')),
+          if (!isPhone(context)) ...[
+            OutlinedButton(onPressed: onOpen, child: const Text('Open record')),
+            const SizedBox(width: 10),
+            FilledButton(onPressed: onNewOp, child: const Text('Add new operation')),
+          ],
+        ]),
+          if (isPhone(context)) ...[
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(child: OutlinedButton(onPressed: onOpen, child: const Text('Open record'))),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton(onPressed: onNewOp, child: const Text('New operation'))),
+            ]),
+          ],
         ]),
       ),
     );
   }
+}
+
+class _Way extends StatelessWidget {
+  const _Way({required this.icon, required this.title, required this.note, this.on = false});
+  final IconData icon;
+  final String title, note;
+  final bool on;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        selected: on,
+        enabled: on,
+        child: Container(
+          width: isPhone(context) ? double.infinity : 270,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: on ? C.blueSoft : C.muted,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: on ? C.blue : C.border, width: on ? 2 : 1),
+          ),
+          child: Row(children: [
+            Icon(icon, color: on ? C.blue : C.ink4),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: on ? C.ink : C.ink3)),
+                const SizedBox(height: 2),
+                Text(note, style: const TextStyle(fontSize: 13, color: C.ink3)),
+              ]),
+            ),
+            if (on) const Icon(Icons.check_circle, color: C.blue),
+          ]),
+        ),
+      );
 }

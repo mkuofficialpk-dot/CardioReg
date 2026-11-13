@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../theme.dart';
 
+/// Phones and narrow windows get the stacked layout.
+bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 700;
+
 /// Left navigation rail shared by the main screens.
 class NavRail extends StatelessWidget {
   const NavRail({super.key, required this.index, required this.onSelect});

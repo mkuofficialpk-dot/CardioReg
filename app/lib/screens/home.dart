@@ -93,58 +93,52 @@ class _HomeScreenState extends State<HomeScreen> {
       ('fu', 'Follow-up due'),
     ];
 
+    final phone = isPhone(context);
+    final searchBox = TextField(
+      controller: search,
+      onChanged: (v) => setState(() => q = v),
+      style: const TextStyle(fontSize: 16),
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: phone ? 'Search name, MR, procedure' : 'Search by name, MR number, procedure or surgeon',
+        prefixIcon: const Icon(Icons.search, color: C.ink4),
+        suffixIcon: q.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear search',
+                icon: const Icon(Icons.close),
+                onPressed: () => setState(() {
+                      q = '';
+                      search.clear();
+                    })),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        enabledBorder:
+            OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.borderStrong)),
+      ),
+    );
+    final newBtn = SizedBox(
+      height: 56,
+      width: phone ? double.infinity : null,
+      child: FilledButton.icon(onPressed: _new, icon: const Icon(Icons.add), label: const Text('New patient')),
+    );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 24),
+      padding: phone ? const EdgeInsets.fromLTRB(16, 16, 16, 12) : const EdgeInsets.fromLTRB(32, 28, 32, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
           const Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Patients', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
               SizedBox(height: 4),
-              Text('Cardiac surgery registry · stored encrypted on this tablet',
-                  style: TextStyle(fontSize: 15, color: C.ink3)),
+              Text('Stored encrypted on this device', style: TextStyle(fontSize: 15, color: C.ink3)),
             ]),
           ),
           if (list != null)
             Text('${list.length} ${list.length == 1 ? 'patient' : 'patients'}',
                 style: const TextStyle(fontSize: 15, color: C.ink3, fontFeatures: tabular)),
         ]),
-        const SizedBox(height: 20),
-        Row(children: [
-          Expanded(
-            child: TextField(
-              controller: search,
-              onChanged: (v) => setState(() => q = v),
-              style: const TextStyle(fontSize: 16),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search by name, MR number, procedure or surgeon',
-                prefixIcon: const Icon(Icons.search, color: C.ink4),
-                suffixIcon: q.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(() {
-                              q = '';
-                              search.clear();
-                            })),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-                enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.borderStrong)),
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            height: 56,
-            child: FilledButton.icon(
-              onPressed: _new,
-              icon: const Icon(Icons.add),
-              label: const Text('New patient'),
-            ),
-          ),
-        ]),
+        SizedBox(height: phone ? 14 : 20),
+        if (phone) ...[searchBox, const SizedBox(height: 10), newBtn]
+        else Row(children: [Expanded(child: searchBox), const SizedBox(width: 12), newBtn]),
         const SizedBox(height: 16),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -188,6 +182,13 @@ class _HomeScreenState extends State<HomeScreen> {
                             ]),
                           )
                         : LayoutBuilder(builder: (context, box) {
+                            if (box.maxWidth < 760) {
+                              return ListView.separated(
+                                itemCount: shown.length,
+                                separatorBuilder: (_, __) => const Divider(height: 1),
+                                itemBuilder: (_, i) => _Card(record: shown[i], onTap: () => _open(shown[i])),
+                              );
+                            }
                             final wide = box.maxWidth > 980;
                             return Column(children: [
                               _HeaderRow(wide: wide),
@@ -278,6 +279,51 @@ class _Row extends StatelessWidget {
                     textAlign: TextAlign.right, style: const TextStyle(fontSize: 15, fontFeatures: tabular))),
           const SizedBox(width: 24),
           SizedBox(width: 168, child: Align(alignment: Alignment.centerLeft, child: StatusChip(record))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// One patient as a compact card (phones, narrow windows).
+class _Card extends StatelessWidget {
+  const _Card({required this.record, required this.onTap});
+  final CaseRecord record;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = record.data;
+    final line1 = [record.mrn, [d['age'], d['sex']].where((e) => e != null && e.toString().isNotEmpty).join(' ')]
+        .where((e) => e.isNotEmpty)
+        .join(' · ');
+    final line2 = [record.procedure, if (record.surgeryDate.isNotEmpty) fmtDate(record.surgeryDate)]
+        .where((e) => e.isNotEmpty)
+        .join(' · ');
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text(record.name.isEmpty ? 'No name yet' : record.name,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: record.name.isEmpty ? C.ink4 : C.ink),
+                  overflow: TextOverflow.ellipsis),
+            ),
+            if (d['euroscore2'] != null)
+              Text('ES II ${d['euroscore2']}%', style: const TextStyle(fontSize: 13, color: C.ink3, fontFeatures: tabular)),
+          ]),
+          if (line1.isNotEmpty) ...[
+            const SizedBox(height: 3),
+            Text(line1, style: const TextStyle(fontSize: 14, color: C.ink3, fontFeatures: tabular)),
+          ],
+          if (line2.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(line2, style: const TextStyle(fontSize: 14, color: C.ink2), overflow: TextOverflow.ellipsis),
+          ],
+          const SizedBox(height: 8),
+          StatusChip(record),
         ]),
       ),
     );

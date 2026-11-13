@@ -236,14 +236,18 @@ class _RecordScreenState extends State<RecordScreen> {
               child: Row(children: [
                 Icon(icon, size: 18, color: color),
                 const SizedBox(width: 6),
-                Text(label, style: TextStyle(fontSize: 14, color: save == _Save.failed ? C.red : C.ink3)),
+                if (!isPhone(context) || save == _Save.failed)
+                  Text(label, style: TextStyle(fontSize: 14, color: save == _Save.failed ? C.red : C.ink3)),
               ]),
             ),
           ),
         ),
         const SizedBox(width: 8),
-        OutlinedButton.icon(
-            onPressed: _undo.isEmpty ? null : _undoLast, icon: const Icon(Icons.undo, size: 20), label: const Text('Undo')),
+        if (isPhone(context))
+          IconButton(tooltip: 'Undo', onPressed: _undo.isEmpty ? null : _undoLast, icon: const Icon(Icons.undo))
+        else
+          OutlinedButton.icon(
+              onPressed: _undo.isEmpty ? null : _undoLast, icon: const Icon(Icons.undo, size: 20), label: const Text('Undo')),
         const SizedBox(width: 4),
         PopupMenuButton<String>(
           tooltip: 'More',
@@ -280,40 +284,49 @@ class _RecordScreenState extends State<RecordScreen> {
         ),
       );
 
-  Widget _footer(List<SectionDef> vis, int idx) => Container(
-        height: 76,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.border))),
-        child: Row(children: [
-          if (idx > 0)
-            OutlinedButton.icon(
+  Widget _footer(List<SectionDef> vis, int idx) {
+    final phone = isPhone(context);
+    return Container(
+      height: 76,
+      padding: EdgeInsets.symmetric(horizontal: phone ? 12 : 24),
+      decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.border))),
+      child: Row(children: [
+        if (idx > 0)
+          Flexible(
+            child: OutlinedButton.icon(
                 onPressed: () => _go(vis[idx - 1].id),
                 icon: const Icon(Icons.chevron_left),
-                label: Text(vis[idx - 1].title, overflow: TextOverflow.ellipsis)),
-          const Spacer(),
-          if (idx < vis.length - 1)
-            FilledButton(
+                label: Text(phone ? 'Back' : vis[idx - 1].title, overflow: TextOverflow.ellipsis)),
+          ),
+        const Spacer(),
+        if (idx < vis.length - 1)
+          Flexible(
+            flex: 3,
+            child: FilledButton(
               onPressed: () => _go(vis[idx + 1].id),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('Next: ${vis[idx + 1].title}'),
+                Flexible(child: Text(phone ? 'Next section' : 'Next: ${vis[idx + 1].title}', overflow: TextOverflow.ellipsis)),
                 const SizedBox(width: 6),
                 const Icon(Icons.chevron_right),
               ]),
-            )
-          else
-            FilledButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('Done')),
-        ]),
-      );
+            ),
+          )
+        else
+          FilledButton(onPressed: () => Navigator.of(context).maybePop(), child: const Text('Done')),
+      ]),
+    );
+  }
 
   Widget _form(SectionDef sec) {
     final p = rec.progress(sec);
     final toCheck = sec.fields.where((f) => rec.unverified.contains(f.k)).length;
     return LayoutBuilder(builder: (context, box) {
       final twoCol = box.maxWidth >= 620;
-      final colW = twoCol ? (box.maxWidth - 56 - 18) / 2 : box.maxWidth - 56;
+      final pad = isPhone(context) ? 32.0 : 56.0;
+      final colW = twoCol ? (box.maxWidth - pad - 18) / 2 : box.maxWidth - pad;
       return ListView(
         controller: scroll,
-        padding: const EdgeInsets.fromLTRB(28, 24, 28, 40),
+        padding: EdgeInsets.fromLTRB(isPhone(context) ? 16 : 28, 20, isPhone(context) ? 16 : 28, 40),
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Expanded(child: Text(sec.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
@@ -339,7 +352,7 @@ class _RecordScreenState extends State<RecordScreen> {
           const SizedBox(height: 18),
           Wrap(spacing: 18, runSpacing: 18, children: [
             for (final f in sec.fields)
-              SizedBox(width: _fullWidth(f) || !twoCol ? box.maxWidth - 56 : colW, child: _field(f)),
+              SizedBox(width: _fullWidth(f) || !twoCol ? box.maxWidth - pad : colW, child: _field(f)),
           ]),
         ],
       );
