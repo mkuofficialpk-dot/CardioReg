@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,11 +13,21 @@ import '../widgets/common.dart';
 /// Review values that came from Claude/ChatGPT (or the scanner) before they go into a record.
 /// Pops with the record that was written, or null.
 class ImportScreen extends StatefulWidget {
-  const ImportScreen({super.key, required this.person, this.target, this.initialText, this.preparsed, this.sourceLabel = 'Claude'});
+  const ImportScreen(
+      {super.key,
+      required this.person,
+      this.target,
+      this.initialText,
+      this.preparsed,
+      this.sources,
+      this.scanImages,
+      this.sourceLabel = 'Claude'});
   final Person person;
   final CaseRecord? target; // importing into an open record
   final String? initialText; // shared or pasted text
   final ImportResult? preparsed; // from the scanner
+  final Map<String, String>? sources; // where each scanned value was found
+  final List<String>? scanImages; // scanned pages, deleted when this screen closes
   final String sourceLabel;
   @override
   State<ImportScreen> createState() => _ImportScreenState();
@@ -35,6 +46,40 @@ class _ImportScreenState extends State<ImportScreen> {
   final picks = <String, bool>{}; // key → true = take imported value
   String tab = 'diff';
   bool busy = false;
+
+  @override
+  void dispose() {
+    // Photos are never kept.
+    for (final p in widget.scanImages ?? const <String>[]) {
+      try {
+        File(p).deleteSync();
+      } catch (_) {}
+    }
+    paste.dispose();
+    super.dispose();
+  }
+
+  void _viewPage(int i) {
+    final imgs = widget.scanImages!;
+    showDialog<void>(
+      context: context,
+      builder: (c) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(children: [
+          Positioned.fill(child: InteractiveViewer(maxScale: 6, child: Center(child: Image.file(File(imgs[i]))))),
+          Positioned(
+            top: 12,
+            right: 12,
+            child: IconButton.filled(
+              tooltip: 'Close',
+              onPressed: () => Navigator.pop(c),
+              icon: const Icon(Icons.close),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -258,7 +303,46 @@ class _ImportScreenState extends State<ImportScreen> {
     final counts = {for (final k in _Kind.values) k: rows.where((e) => e.$2 == k).length};
     final shown = rows.where((e) => e.$2.name == tab).toList();
     final mr = (r.values['mrn'] ?? '').toString();
+    final imgs = widget.scanImages ?? const <String>[];
     return ListView(padding: EdgeInsets.all(isPhone(context) ? 16 : 24), children: [
+      if (imgs.isNotEmpty) ...[
+        const Text('Scanned pages · tap to zoom and compare', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 120,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: imgs.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => Semantics(
+              button: true,
+              label: 'Page ${i + 1}, open full screen',
+              child: InkWell(
+                onTap: () => _viewPage(i),
+                borderRadius: BorderRadius.circular(10),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(children: [
+                    Image.file(File(imgs[i]), height: 120, width: 90, fit: BoxFit.cover, cacheWidth: 270),
+                    Positioned(
+                      left: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(6)),
+                        child: Text('${i + 1}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text('The photos are deleted when you leave this screen.', style: TextStyle(fontSize: 13, color: C.ink3)),
+        const SizedBox(height: 14),
+      ],
       if (!mrConfirmed)
         _banner(
           color: C.redSoft,
@@ -401,10 +485,19 @@ class _ImportScreenState extends State<ImportScreen> {
         if (kind == _Kind.same) const Text('Same', style: TextStyle(color: C.ink3)),
       ]);
     }
+    final src = widget.sources?[k];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [label, const SizedBox(height: 8), body]),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        label,
+        if (src != null) ...[
+          const SizedBox(height: 2),
+          Text('Found: $src', style: const TextStyle(fontSize: 13, color: C.ink3)),
+        ],
+        const SizedBox(height: 8),
+        body,
+      ]),
     );
   }
 

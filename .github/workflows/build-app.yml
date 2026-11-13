@@ -38,6 +38,7 @@ jobs:
             python3 android_overrides/patch_manifest.py android/app/src/main/AndroidManifest.xml
             # Screenshot protection.
             cp android_overrides/MainActivity.kt "$(find android/app/src/main -name MainActivity.kt | head -1)"
+            cp android_overrides/proguard-rules.pro android/app/proguard-rules.pro
             flutter pub get
             flutter analyze --no-fatal-infos --no-fatal-warnings
             flutter test

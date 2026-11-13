@@ -10,6 +10,7 @@ import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'import.dart';
+import 'scan.dart';
 import 'syntax.dart';
 
 /// Values outside these ranges get a gentle "check this" note (never blocked).
@@ -126,6 +127,20 @@ class _RecordScreenState extends State<RecordScreen> {
     _timer = Timer(const Duration(milliseconds: 300), _flush);
   }
 
+  /// Confirms every amber value in a section at once (after checking the whole page). Undo is offered.
+  void _confirmAll(SectionDef sec) {
+    final keys = sec.fields.map((f) => f.k).where(rec.unverified.contains).toList();
+    if (keys.isEmpty) return;
+    _undo.add((jsonDecode(jsonEncode(rec.data)) as Map<String, Object?>, {...rec.unverified}));
+    _lastKey = null;
+    setState(() => rec.unverified.removeAll(keys));
+    _changed.add('confirmed ${keys.join(', ')}');
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 300), _flush);
+    toast(context, 'Confirmed ${keys.length} ${keys.length == 1 ? 'value' : 'values'} in ${sec.title}.',
+        action: 'Undo', onAction: _undoLast);
+  }
+
   void _confirm(String k) {
     setState(() => rec.unverified.remove(k));
     _changed.add('confirmed $k');
@@ -149,14 +164,16 @@ class _RecordScreenState extends State<RecordScreen> {
     if (mounted) Navigator.of(context).pop(rec);
   }
 
-  Future<void> _import() async {
+  Future<void> _import({bool scan = false}) async {
     if (_timer?.isActive ?? false) {
       _timer!.cancel();
       await _flush();
     }
     if (!mounted) return;
-    final updated = await Navigator.of(context)
-        .push<CaseRecord>(MaterialPageRoute(builder: (_) => ImportScreen(person: widget.person, target: rec)));
+    final updated = scan
+        ? await scanForm(context, widget.person, target: rec)
+        : await Navigator.of(context)
+            .push<CaseRecord>(MaterialPageRoute(builder: (_) => ImportScreen(person: widget.person, target: rec)));
     if (updated == null || !mounted) return;
     setState(() {
       rec = updated.copy();
@@ -277,9 +294,11 @@ class _RecordScreenState extends State<RecordScreen> {
             if (v == 'delete') _delete();
             if (v == 'syntax') _openSyntax();
             if (v == 'import') _import();
+            if (v == 'scan') _import(scan: true);
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'syntax', height: 52, child: Text('SYNTAX calculator')),
+            const PopupMenuItem(value: 'scan', height: 52, child: Text('Scan printed form into this record')),
             const PopupMenuItem(value: 'import', height: 52, child: Text('Import from Claude into this record')),
             if (widget.person.canDelete)
               const PopupMenuItem(value: 'delete', height: 52, child: Text('Delete record', style: TextStyle(color: C.red))),
@@ -361,14 +380,34 @@ class _RecordScreenState extends State<RecordScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
                   color: C.amberSoft, borderRadius: BorderRadius.circular(12), border: Border.all(color: const Color(0xFFFCD34D))),
-              child: Row(children: [
-                const Icon(Icons.warning_amber_rounded, color: Color(0xFFB45309)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                      '$toCheck ${toCheck == 1 ? 'value was' : 'values were'} filled automatically. Compare with the file, then tap Confirm.',
-                      style: const TextStyle(fontSize: 14, color: Color(0xFF78350F))),
-                ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.warning_amber_rounded, color: Color(0xFFB45309)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                        '$toCheck ${toCheck == 1 ? 'value was' : 'values were'} filled automatically. '
+                        'Compare each amber value with the file and tap its Confirm button.',
+                        style: const TextStyle(fontSize: 14, color: Color(0xFF78350F), height: 1.4)),
+                  ),
+                ]),
+                if (toCheck > 1) ...[
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: C.amberInk,
+                        side: const BorderSide(color: Color(0xFFF59E0B)),
+                        backgroundColor: Colors.transparent,
+                        minimumSize: const Size(48, 44),
+                      ),
+                      onPressed: () => _confirmAll(sec),
+                      icon: const Icon(Icons.done_all, size: 20),
+                      label: Text('I checked all $toCheck — confirm all'),
+                    ),
+                  ),
+                ],
               ]),
             ),
           ],
@@ -460,6 +499,18 @@ class _RecordScreenState extends State<RecordScreen> {
         }
       case 'l':
         input = _ListInput(def: f, value: (rec.data[f.k] as List?) ?? const [], onChanged: (v) => _set(f.k, v));
+        if (unverified) {
+          input = Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
+            decoration: BoxDecoration(
+                color: C.amberSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.amber, width: 2)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              input,
+              const SizedBox(height: 4),
+              Align(alignment: Alignment.centerRight, child: _ConfirmButton(onTap: () => _confirm(f.k))),
+            ]),
+          );
+        }
       default:
         input = const SizedBox.shrink();
     }

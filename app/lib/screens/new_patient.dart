@@ -5,6 +5,7 @@ import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'import.dart';
+import 'scan.dart';
 
 /// Step 1: MR number (finds old patients first). Step 2: procedure template.
 /// Returns the new record to the caller, which opens it.
@@ -130,7 +131,16 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
                     const _Step('3 · How will you fill it?', ''),
                     Wrap(spacing: 12, runSpacing: 12, children: [
                       const _Way(icon: Icons.keyboard_outlined, title: 'Type it in', note: 'Big fields, number pads, autosave', on: true),
-                      const _Way(icon: Icons.document_scanner_outlined, title: 'Scan printed form', note: 'Coming in the next update'),
+                      _Way(
+                        icon: Icons.document_scanner_outlined,
+                        title: 'Scan printed form',
+                        note: 'Typed forms and reports · read on this tablet',
+                        enabled: true,
+                        onTap: () async {
+                          final rec = await scanForm(context, widget.person);
+                          if (rec != null && context.mounted) Navigator.of(context).pop(rec);
+                        },
+                      ),
                       _Way(
                         icon: Icons.content_paste_go_outlined,
                         title: 'Import from Claude',
