@@ -263,3 +263,83 @@ Future<bool> confirm(BuildContext context, String title, String body, String yes
   );
   return r == true;
 }
+
+/// One choice in an [showOptionSheet].
+class SheetOption<T> {
+  final T value;
+  final IconData icon;
+  final String title;
+  final String? note;
+  final bool primary;
+  const SheetOption(this.value, this.icon, this.title, {this.note, this.primary = false});
+}
+
+/// Bottom sheet with full-width choices: the modern pattern for "what next?" decisions
+/// (big targets near the thumb, one clear primary action, never a stack of cramped dialog buttons).
+Future<T?> showOptionSheet<T>(
+  BuildContext context, {
+  required String title,
+  String? message,
+  required List<SheetOption<T>> options,
+  String cancel = 'Cancel',
+  Widget? footer,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    backgroundColor: C.surface,
+    constraints: const BoxConstraints(maxWidth: 560),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (c) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+          if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(message, style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.45)),
+          ],
+          const SizedBox(height: 20),
+          for (final o in options) ...[
+            Material(
+              color: o.primary ? C.blue : C.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: o.primary ? BorderSide.none : const BorderSide(color: C.borderStrong),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => Navigator.pop(c, o.value),
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 68),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                  child: Row(children: [
+                    Icon(o.icon, color: o.primary ? Colors.white : C.blue, size: 26),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(o.title,
+                            style: TextStyle(
+                                fontSize: 16, fontWeight: FontWeight.w700, color: o.primary ? Colors.white : C.ink)),
+                        if (o.note != null) ...[
+                          const SizedBox(height: 2),
+                          Text(o.note!,
+                              style: TextStyle(fontSize: 13, color: o.primary ? const Color(0xFFDCE6FF) : C.ink3)),
+                        ],
+                      ]),
+                    ),
+                    Icon(Icons.chevron_right, color: o.primary ? Colors.white : C.ink4),
+                  ]),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(cancel)),
+          if (footer != null) footer,
+        ]),
+      ),
+    ),
+  );
+}

@@ -39,6 +39,8 @@ jobs:
             # Screenshot protection.
             cp android_overrides/MainActivity.kt "$(find android/app/src/main -name MainActivity.kt | head -1)"
             cp android_overrides/proguard-rules.pro android/app/proguard-rules.pro
+            # Don't let the release shrinker strip ML Kit (it is loaded by reflection). Reliability over APK size.
+            echo "shrink=false" >> android/gradle.properties
             flutter pub get
             flutter analyze --no-fatal-infos --no-fatal-warnings
             flutter test

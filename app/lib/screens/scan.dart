@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
@@ -52,11 +53,21 @@ Future<CaseRecord?> scanForm(BuildContext context, Person person, {CaseRecord? t
       pages.add([for (final b in t.blocks) for (final l in b.lines) l.text]);
     }
   } catch (e) {
+    _lastError = '$e';
+    cleanUp();
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pop();
-      toast(context, 'Could not read the pages: $e');
+      final again = await showOptionSheet<bool>(
+        context,
+        title: 'Couldn’t read the pages',
+        message: 'Nothing was saved and the photos were deleted. Try again — and if it keeps happening, '
+            'use Import from Claude for this file.',
+        options: const [SheetOption(true, Icons.refresh, 'Try again', primary: true)],
+        cancel: 'Close',
+        footer: _detailsButton(context),
+      );
+      if (again == true && context.mounted) return scanForm(context, person, target: target);
     }
-    cleanUp();
     return null;
   } finally {
     recognizer.close();
@@ -134,38 +145,17 @@ String? _lastError;
 
 /// Shown only when Google's scanner cannot start. Plain words first; technical details folded away.
 Future<List<String>?> _fallback(BuildContext context) async {
-  final choice = await showDialog<String>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: const Text('Scanner not available', style: TextStyle(fontWeight: FontWeight.w700)),
-      content: SizedBox(
-        width: 480,
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Text(
-              'Google’s document scanner could not start on this device. This usually means Google Play services '
-              'needs an update, or is still downloading the scanner the first time.\n\n'
-              'You can still take photos of the pages with the camera, or choose photos you already took.',
-              style: TextStyle(fontSize: 15, height: 1.45, color: C.ink2),
-            ),
-            if (_lastError != null)
-              ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: const Text('Technical details', style: TextStyle(fontSize: 14, color: C.ink3)),
-                children: [
-                  SelectableText(_lastError!.split('\n').take(6).join('\n'),
-                      style: const TextStyle(fontSize: 12, color: C.ink3, fontFamily: 'monospace')),
-                ],
-              ),
-          ]),
-        ),
-      ),
-      actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
-        OutlinedButton(onPressed: () => Navigator.pop(c, 'gallery'), child: const Text('Choose photos')),
-        FilledButton(onPressed: () => Navigator.pop(c, 'camera'), child: const Text('Use camera')),
-      ],
-    ),
+  final choice = await showOptionSheet<String>(
+    context,
+    title: 'Use the camera instead',
+    message: 'Google’s scanner isn’t ready on this device yet — Google Play services may need an update. '
+        'You can photograph the pages instead. The text is still read on this tablet.',
+    options: const [
+      SheetOption('camera', Icons.photo_camera_outlined, 'Take photos of the pages',
+          note: 'One page at a time', primary: true),
+      SheetOption('gallery', Icons.photo_library_outlined, 'Choose photos you already took'),
+    ],
+    footer: _detailsButton(context),
   );
   if (choice == null || !context.mounted) return null;
   final picker = ImagePicker();
@@ -180,23 +170,48 @@ Future<List<String>?> _fallback(BuildContext context) async {
       if (f == null) break;
       pages.add(f.path);
       if (!context.mounted) break;
-      final more = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text('Page ${pages.length} added', style: const TextStyle(fontWeight: FontWeight.w700)),
-          content: const Text('Hold the page flat, fill the frame, and avoid shadows for best reading.',
-              style: TextStyle(fontSize: 15, color: C.ink2)),
-          actions: [
-            OutlinedButton(onPressed: () => Navigator.pop(c, true), child: const Text('Add another page')),
-            FilledButton(onPressed: () => Navigator.pop(c, false), child: const Text('Done — read pages')),
-          ],
-        ),
+      final more = await showOptionSheet<bool>(
+        context,
+        title: 'Page ${pages.length} added',
+        message: 'Tip: hold the page flat, fill the frame, and avoid shadows for the best reading.',
+        options: [
+          SheetOption(false, Icons.check_circle_outline,
+              'Read ${pages.length} ${pages.length == 1 ? 'page' : 'pages'} now', primary: true),
+          const SheetOption(true, Icons.add_a_photo_outlined, 'Add another page'),
+        ],
+        cancel: 'Discard pages',
       );
+      if (more == null) {
+        for (final p in pages) {
+          try {
+            File(p).deleteSync();
+          } catch (_) {}
+        }
+        return null;
+      }
       if (more != true) break;
     }
     return pages;
   } catch (e) {
-    if (context.mounted) toast(context, 'The camera could not open. Check that CardioReg may use the camera in Android settings.');
+    _lastError = '$e';
+    if (context.mounted) toast(context, 'The camera could not open. Allow camera access for CardioReg in Android settings.');
     return null;
   }
+}
+
+/// Small "copy details" link: technical text is never shown on screen, only copied for the developer.
+Widget? _detailsButton(BuildContext context) {
+  final e = _lastError;
+  if (e == null) return null;
+  return Center(
+    child: TextButton.icon(
+      style: TextButton.styleFrom(foregroundColor: C.ink3),
+      onPressed: () async {
+        await Clipboard.setData(ClipboardData(text: e));
+        if (context.mounted) toast(context, 'Error details copied. Paste them to the developer.');
+      },
+      icon: const Icon(Icons.copy, size: 18),
+      label: const Text('Copy error details for the developer'),
+    ),
+  );
 }
