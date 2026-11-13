@@ -173,6 +173,12 @@ class Store {
     return rows.map(_fromRow).toList();
   }
 
+  /// Soft-deleted records, newest deletion first.
+  Future<List<CaseRecord>> deletedCases() async {
+    final rows = await _db.query('cases', where: 'deleted = 1', orderBy: 'updated_at DESC');
+    return rows.map(_fromRow).toList();
+  }
+
   Future<List<CaseRecord>> byMrn(String mrn) async {
     final m = mrn.trim().toUpperCase();
     if (m.isEmpty) return [];
@@ -215,7 +221,8 @@ class Store {
   }
 
   Future<void> restore(CaseRecord c, Person by) async {
-    await _db.update('cases', {'deleted': 0}, where: 'id = ?', whereArgs: [c.id]);
+    await _db.update('cases', {'deleted': 0, 'updated_at': nowIso(), 'updated_by': by.name},
+        where: 'id = ?', whereArgs: [c.id]);
     await log(by, 'restore', c.id, c.mrn);
     _changed();
   }

@@ -20,6 +20,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool shots = false;
   List<Person> team = [];
   List<Map<String, Object?>> audit = [];
+  List<CaseRecord> trash = [];
   int count = 0;
 
   @override
@@ -33,9 +34,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final a = await Store.i.auditLog(limit: 150);
     final c = await Store.i.caseCount();
     final sh = await Prefs.allowScreenshots();
+    final tr = (await Store.i.deletedCases()).where(widget.person.canSee).toList();
     if (mounted) {
       setState(() {
         shots = sh;
+        trash = tr;
         team = t;
         audit = a;
         count = c;
@@ -64,6 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final menu = [
       ('backup', 'Backup & restore', ''),
+      ('trash', 'Recently deleted', trash.isEmpty ? '' : '${trash.length}'),
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
       ('about', 'Storage & about', ''),
@@ -86,6 +90,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
         const SizedBox(height: 20),
         if (sec == 'backup') BackupSection(person: widget.person),
+        if (sec == 'trash') ..._trash(),
         if (sec == 'team') ..._team(),
         if (sec == 'security') ..._security(),
         if (sec == 'about') ..._about(),
@@ -136,6 +141,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(32, 26, 32, 32), children: [
           if (sec == 'backup') BackupSection(person: widget.person),
+          if (sec == 'trash') ..._trash(),
           if (sec == 'team') ..._team(),
           if (sec == 'security') ..._security(),
           if (sec == 'about') ..._about(),
@@ -143,6 +149,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     ]);
   }
+
+  List<Widget> _trash() => [
+        const Text('Recently deleted', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text('Deleted records stay here and in the backup. Restore puts them back in the patient list.',
+            style: TextStyle(fontSize: 14, color: C.ink3)),
+        const SizedBox(height: 16),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            if (trash.isEmpty)
+              const Padding(padding: EdgeInsets.all(18), child: Text('Nothing deleted.', style: TextStyle(color: C.ink3))),
+            for (final c in trash)
+              Container(
+                constraints: const BoxConstraints(minHeight: 68),
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(c.name.isEmpty ? 'No name' : c.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      Text(
+                          [c.mrn, c.procedure, 'deleted by ${c.updatedBy ?? '—'} ${_when(c.updatedAt)}']
+                              .where((e) => e.isNotEmpty)
+                              .join(' · '),
+                          style: const TextStyle(fontSize: 13, color: C.ink3)),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  FilledButton(
+                    onPressed: () async {
+                      await Store.i.restore(c, widget.person);
+                      await _load();
+                      if (mounted) toast(context, '${c.name.isEmpty ? 'Record' : c.name} is back in the patient list.');
+                    },
+                    child: const Text('Restore'),
+                  ),
+                ]),
+              ),
+          ]),
+        ),
+      ];
 
   List<Widget> _team() => [
         Row(children: [
