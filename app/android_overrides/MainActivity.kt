@@ -6,11 +6,12 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.WindowManager
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity: Google's document scanner needs a fragment-capable activity.
+class MainActivity : FlutterFragmentActivity() {
     private val pickCode = 4711
     private var pending: MethodChannel.Result? = null
     private var sharedText: String? = null

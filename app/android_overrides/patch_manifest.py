@@ -13,5 +13,9 @@ if 'android.intent.action.SEND' not in s:  # "Share → CardioReg" for Claude's 
              '                <data android:mimeType="text/plain"/>\n'
              '            </intent-filter>')
     s = s.replace('</intent-filter>', share, 1)
+if 'com.google.mlkit.vision.DEPENDENCIES' not in s:  # ask Play services to install the scanner module early
+    s = s.replace('</application>',
+                  '    <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="document_ui"/>\n'
+                  '    </application>', 1)
 open(path, 'w').write(s)
 print('manifest patched')
