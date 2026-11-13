@@ -33,8 +33,11 @@ class Fields {
   static List<SectionDef> sections = [];
   static final Map<String, FieldDef> byKey = {};
 
-  static Future<void> load() async {
-    final raw = jsonDecode(await rootBundle.loadString('assets/fields.json')) as List;
+  static Future<void> load() async => loadFromString(await rootBundle.loadString('assets/fields.json'));
+
+  /// Also used by tests (no Flutter asset bundle there).
+  static void loadFromString(String json) {
+    final raw = jsonDecode(json) as List;
     sections = raw.map((s) {
       final m = s as Map<String, dynamic>;
       final id = m['id'] as String;

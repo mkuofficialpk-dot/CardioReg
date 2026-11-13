@@ -9,6 +9,7 @@ import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'import.dart';
 import 'syntax.dart';
 
 /// Values outside these ranges get a gentle "check this" note (never blocked).
@@ -148,6 +149,25 @@ class _RecordScreenState extends State<RecordScreen> {
     if (mounted) Navigator.of(context).pop(rec);
   }
 
+  Future<void> _import() async {
+    if (_timer?.isActive ?? false) {
+      _timer!.cancel();
+      await _flush();
+    }
+    if (!mounted) return;
+    final updated = await Navigator.of(context)
+        .push<CaseRecord>(MaterialPageRoute(builder: (_) => ImportScreen(person: widget.person, target: rec)));
+    if (updated == null || !mounted) return;
+    setState(() {
+      rec = updated.copy();
+      for (final e in ctrls.entries) {
+        final t = filled(rec.data[e.key]) ? '${rec.data[e.key]}' : '';
+        if (e.value.text != t) e.value.text = t;
+      }
+    });
+    toast(context, 'Imported values are marked amber. Check each one against the file and tap Confirm.');
+  }
+
   Future<void> _openSyntax() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SyntaxScreen(
@@ -256,9 +276,11 @@ class _RecordScreenState extends State<RecordScreen> {
           onSelected: (v) {
             if (v == 'delete') _delete();
             if (v == 'syntax') _openSyntax();
+            if (v == 'import') _import();
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'syntax', height: 52, child: Text('SYNTAX calculator')),
+            const PopupMenuItem(value: 'import', height: 52, child: Text('Import from Claude into this record')),
             if (widget.person.canDelete)
               const PopupMenuItem(value: 'delete', height: 52, child: Text('Delete record', style: TextStyle(color: C.red))),
           ],

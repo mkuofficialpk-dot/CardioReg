@@ -13,15 +13,37 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val pickCode = 4711
     private var pending: MethodChannel.Result? = null
+    private var sharedText: String? = null
+    private var shareChannel: MethodChannel? = null
+
+    // Text shared to CardioReg (e.g. Claude's reply via Share → CardioReg).
+    private fun takeShare(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            sharedText = intent.getStringExtra(Intent.EXTRA_TEXT)
+            shareChannel?.invokeMethod("shared", null)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeShare(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        takeShare(intent)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+
+        shareChannel = MethodChannel(messenger, "cardioreg/share").also { ch ->
+            ch.setMethodCallHandler { call, result ->
+                if (call.method == "take") { result.success(sharedText); sharedText = null } else result.notImplemented()
+            }
+        }
 
         // Screenshot / recent-apps protection.
         MethodChannel(messenger, "cardioreg/secure").setMethodCallHandler { call, result ->

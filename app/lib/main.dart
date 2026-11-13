@@ -10,6 +10,7 @@ import 'fields.dart';
 import 'screens/home.dart';
 import 'screens/lock.dart';
 import 'screens/settings.dart';
+import 'screens/share_inbox.dart';
 import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -79,6 +80,7 @@ Future<void> main() async {
     error = e;
   }
   Session.i.start();
+  ShareInbox.init();
   runApp(CardioRegApp(startupError: error));
 }
 
@@ -117,6 +119,13 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> {
   int index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Something may have been shared to CardioReg while it was locked.
+    WidgetsBinding.instance.addPostFrameCallback((_) => ShareInbox.check());
+  }
 
   @override
   Widget build(BuildContext context) {

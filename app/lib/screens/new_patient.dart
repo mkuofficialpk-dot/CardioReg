@@ -4,6 +4,7 @@ import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'import.dart';
 
 /// Step 1: MR number (finds old patients first). Step 2: procedure template.
 /// Returns the new record to the caller, which opens it.
@@ -127,10 +128,20 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
                         style: const TextStyle(fontSize: 14, color: C.ink3)),
                     const SizedBox(height: 28),
                     const _Step('3 · How will you fill it?', ''),
-                    Wrap(spacing: 12, runSpacing: 12, children: const [
-                      _Way(icon: Icons.keyboard_outlined, title: 'Type it in', note: 'Big fields, number pads, autosave', on: true),
-                      _Way(icon: Icons.document_scanner_outlined, title: 'Scan printed form', note: 'Coming in the next update'),
-                      _Way(icon: Icons.content_paste_go_outlined, title: 'Import from Claude', note: 'Coming in the next update'),
+                    Wrap(spacing: 12, runSpacing: 12, children: [
+                      const _Way(icon: Icons.keyboard_outlined, title: 'Type it in', note: 'Big fields, number pads, autosave', on: true),
+                      const _Way(icon: Icons.document_scanner_outlined, title: 'Scan printed form', note: 'Coming in the next update'),
+                      _Way(
+                        icon: Icons.content_paste_go_outlined,
+                        title: 'Import from Claude',
+                        note: 'For handwritten files · paste Claude’s reply',
+                        enabled: true,
+                        onTap: () async {
+                          final rec = await Navigator.of(context).push<CaseRecord>(
+                              MaterialPageRoute(builder: (_) => ImportScreen(person: widget.person)));
+                          if (rec != null && context.mounted) Navigator.of(context).pop(rec);
+                        },
+                      ),
                     ]),
                   ]),
                 ),
@@ -237,34 +248,46 @@ class _OldPatient extends StatelessWidget {
 }
 
 class _Way extends StatelessWidget {
-  const _Way({required this.icon, required this.title, required this.note, this.on = false});
+  const _Way({required this.icon, required this.title, required this.note, this.on = false, this.enabled = false, this.onTap});
   final IconData icon;
   final String title, note;
-  final bool on;
+  final bool on, enabled;
+  final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) => Semantics(
-        selected: on,
-        enabled: on,
-        child: Container(
-          width: isPhone(context) ? double.infinity : 270,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: on ? C.blueSoft : C.muted,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: on ? C.blue : C.border, width: on ? 2 : 1),
-          ),
-          child: Row(children: [
-            Icon(icon, color: on ? C.blue : C.ink4),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: on ? C.ink : C.ink3)),
-                const SizedBox(height: 2),
-                Text(note, style: const TextStyle(fontSize: 13, color: C.ink3)),
-              ]),
-            ),
-            if (on) const Icon(Icons.check_circle, color: C.blue),
-          ]),
+  Widget build(BuildContext context) {
+    final active = on || enabled;
+    return Semantics(
+      selected: on,
+      enabled: active,
+      button: onTap != null,
+      child: Material(
+        color: on ? C.blueSoft : (enabled ? C.surface : C.muted),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: on ? C.blue : (enabled ? C.borderStrong : C.border), width: on ? 2 : 1),
         ),
-      );
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Container(
+            width: isPhone(context) ? double.infinity : 270,
+            padding: const EdgeInsets.all(16),
+            child: Row(children: [
+              Icon(icon, color: active ? C.blue : C.ink4),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: active ? C.ink : C.ink3)),
+                  const SizedBox(height: 2),
+                  Text(note, style: const TextStyle(fontSize: 13, color: C.ink3)),
+                ]),
+              ),
+              if (on) const Icon(Icons.check_circle, color: C.blue),
+              if (onTap != null) const Icon(Icons.chevron_right, color: C.ink4),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }

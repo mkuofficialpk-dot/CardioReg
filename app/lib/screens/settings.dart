@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/import_parser.dart';
 import '../data/secure_window.dart';
 import '../data/store.dart';
 import '../main.dart';
@@ -68,6 +69,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final menu = [
       ('backup', 'Backup & restore', ''),
       ('trash', 'Recently deleted', trash.isEmpty ? '' : '${trash.length}'),
+      ('reader', 'Claude Reader setup', ''),
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
       ('about', 'Storage & about', ''),
@@ -91,6 +93,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 20),
         if (sec == 'backup') BackupSection(person: widget.person),
         if (sec == 'trash') ..._trash(),
+        if (sec == 'reader') ..._reader(),
         if (sec == 'team') ..._team(),
         if (sec == 'security') ..._security(),
         if (sec == 'about') ..._about(),
@@ -142,7 +145,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListView(padding: const EdgeInsets.fromLTRB(32, 26, 32, 32), children: [
           if (sec == 'backup') BackupSection(person: widget.person),
           if (sec == 'trash') ..._trash(),
-          if (sec == 'team') ..._team(),
+          if (sec == 'reader') ..._reader(),
+        if (sec == 'team') ..._team(),
           if (sec == 'security') ..._security(),
           if (sec == 'about') ..._about(),
         ]),
@@ -213,6 +217,67 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ]),
         ),
       ];
+
+  List<Widget> _reader() {
+    final text = readerInstructions();
+    Widget step(String n, String t) => Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            CircleAvatar(
+                radius: 15,
+                backgroundColor: C.blueSoft,
+                child: Text(n, style: const TextStyle(color: C.blueDark, fontWeight: FontWeight.w700, fontSize: 14))),
+            const SizedBox(width: 12),
+            Expanded(child: Text(t, style: const TextStyle(fontSize: 15, height: 1.45, color: C.ink2))),
+          ]),
+        );
+    return [
+      const Text('Claude Reader setup', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 4),
+      const Text('One time only. Lets Claude (or ChatGPT) read handwritten files in the exact format CardioReg imports.',
+          style: TextStyle(fontSize: 14, color: C.ink3)),
+      const SizedBox(height: 16),
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          step('1', 'Tap Copy instructions below.'),
+          step('2', 'In the Claude app: Projects › New project › name it "CardioReg Reader".'),
+          step('3', 'Open the project’s instructions, paste, and save. (In ChatGPT: make a Project or Custom GPT and paste the same text.)'),
+          step('4', 'For each patient: open the project, add photos of the file, send. Copy Claude’s reply, then in CardioReg choose Import from Claude.'),
+          const SizedBox(height: 4),
+          FilledButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: text));
+              if (mounted) toast(context, 'Instructions copied. Paste them into the Claude project.');
+            },
+            icon: const Icon(Icons.copy),
+            label: const Text('Copy instructions'),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(color: C.amberSoft, borderRadius: BorderRadius.circular(12)),
+        child: const Text(
+            'Privacy: photos you send to Claude or ChatGPT leave this tablet. Cover or crop out the patient’s name and phone '
+            'number before taking the photo, and follow your hospital’s rules.',
+            style: TextStyle(fontSize: 14, color: Color(0xFF78350F), height: 1.4)),
+      ),
+      const SizedBox(height: 16),
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: const Text('See the instructions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: C.nav, borderRadius: BorderRadius.circular(12)),
+            child: SelectableText(text, style: const TextStyle(color: Color(0xFFE4E7EC), fontSize: 12, fontFamily: 'monospace', height: 1.4)),
+          ),
+        ],
+      ),
+    ];
+  }
 
   List<Widget> _team() => [
         Row(children: [

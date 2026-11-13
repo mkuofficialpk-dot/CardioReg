@@ -35,10 +35,7 @@ jobs:
             rm -f test/widget_test.dart
             # Same signing key on every build, so a new APK installs over the old one and keeps the data.
             mkdir -p ~/.android && cp signing/cardioreg.keystore ~/.android/debug.keystore
-            M=android/app/src/main/AndroidManifest.xml
-            sed -i 's#android:label="cardioreg"#android:label="CardioReg"#' $M
-            # No Android cloud backup of app data (our own encrypted backup is used instead).
-            grep -q 'android:allowBackup' $M || sed -i 's#<application#<application android:allowBackup="false"#' $M
+            python3 android_overrides/patch_manifest.py android/app/src/main/AndroidManifest.xml
             # Screenshot protection.
             cp android_overrides/MainActivity.kt "$(find android/app/src/main -name MainActivity.kt | head -1)"
             flutter pub get
