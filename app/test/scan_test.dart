@@ -49,4 +49,23 @@ void main() {
     ]);
     expect(r.values.containsKey('creatinine'), isFalse);
   });
+
+  test('value right after the label, extra words, unit tokens', () {
+    final (r, _) = ScanParser.parse([
+      ['Echo: EF35%', 'LA slze: 44 mm', 'TLC (x10^9/L) 8.4', 'Ht 155 cm Wt 61 kg'],
+    ]);
+    expect(r.values['lvef'], 35);
+    expect(r.values['la_size'], 44);
+    expect(r.values['tlc'], 8.4);
+    expect(r.values['height_cm'], 155);
+    expect(r.values['weight_kg'], 61);
+  });
+
+  test('LA clot and LAA are not LA size; scanned values are not tagged unsure', () {
+    final (r, _) = ScanParser.parse([
+      ['LAA clot: none', 'LA thrombus 0', 'LA size 40 mm'],
+    ]);
+    expect(r.values['la_size'], 40);
+    expect(r.uncertain, isEmpty);
+  });
 }

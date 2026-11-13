@@ -46,6 +46,16 @@ class _ImportScreenState extends State<ImportScreen> {
   final picks = <String, bool>{}; // key → true = take imported value
   String tab = 'diff';
   bool busy = false;
+  bool tipDismissed = false;
+
+  /// Few values from a scan usually means handwriting: suggest Claude, never force it.
+  bool get _weakScan => widget.scanImages != null && (result?.values.length ?? 0) < 6 && !tipDismissed;
+
+  Future<void> _switchToClaude() async {
+    final rec = await Navigator.of(context).push<CaseRecord>(
+        MaterialPageRoute(builder: (_) => ImportScreen(person: widget.person, target: widget.target)));
+    if (rec != null && mounted) Navigator.of(context).pop(rec);
+  }
 
   @override
   void dispose() {
@@ -305,6 +315,7 @@ class _ImportScreenState extends State<ImportScreen> {
     final mr = (r.values['mrn'] ?? '').toString();
     final imgs = widget.scanImages ?? const <String>[];
     return ListView(padding: EdgeInsets.all(isPhone(context) ? 16 : 24), children: [
+      if (_weakScan) _claudeTip(rows.length),
       if (imgs.isNotEmpty) ...[
         const Text('Scanned pages · tap to zoom and compare', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
         const SizedBox(height: 8),
@@ -424,6 +435,46 @@ class _ImportScreenState extends State<ImportScreen> {
       for (final (k, kind) in shown) _row(k, kind),
     ]);
   }
+
+  Widget _claudeTip(int found) => Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+        decoration: BoxDecoration(color: C.blueSoft, borderRadius: BorderRadius.circular(16)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 2),
+              child: Icon(Icons.lightbulb_outline, color: C.blue),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Only $found ${found == 1 ? 'value' : 'values'} found',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.ink)),
+                const SizedBox(height: 4),
+                const Text(
+                    'If this page is handwritten, Import from Claude usually reads far more — history, grafts and valve details too.',
+                    style: TextStyle(fontSize: 14, color: C.ink2, height: 1.4)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(alignment: WrapAlignment.end, spacing: 4, runSpacing: 4, children: [
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: C.ink3),
+              onPressed: () => setState(() => tipDismissed = true),
+              child: const Text('Keep these'),
+            ),
+            FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: C.surface, foregroundColor: C.blue, minimumSize: const Size(48, 44)),
+              onPressed: _switchToClaude,
+              icon: const Icon(Icons.content_paste_go_outlined, size: 20),
+              label: const Text('Use Import from Claude'),
+            ),
+          ]),
+        ]),
+      );
 
   Widget _banner({required Color color, required Color border, required Color ink, required String text, required List<Widget> actions}) =>
       Container(
