@@ -22,7 +22,8 @@ class Prefs {
 
   static Future<DateTime?> lastBackup() async => DateTime.tryParse(await get('last_backup') ?? '');
   static Future<String?> backupPassword() => get('backup_password');
-  static Future<bool> allowScreenshots() async => await get('allow_screenshots') == '1';
+  /// Allowed by default during the testing period; the consultant can block them in Settings › Security.
+  static Future<bool> allowScreenshots() async => await get('allow_screenshots') != '0';
 }
 
 String nowIso() => DateTime.now().toUtc().toIso8601String();
@@ -121,6 +122,10 @@ class Store {
   Store._(this._db);
   final Database _db;
   static Store? _instance;
+
+  /// Told after every change (automatic backup listens).
+  static void Function()? onChange;
+  static void _changed() => onChange?.call();
   static Store get i => _instance!;
 
   static const _secure = secureStorage;
@@ -198,6 +203,7 @@ class Store {
         },
         conflictAlgorithm: ConflictAlgorithm.replace);
     if (audit && changed.isNotEmpty) await log(by, 'edit', c.id, changed.join(', '));
+    _changed();
   }
 
   /// Soft delete: the record leaves every list but stays recoverable in the database.
@@ -205,11 +211,13 @@ class Store {
     await _db.update('cases', {'deleted': 1, 'updated_at': nowIso(), 'updated_by': by.name},
         where: 'id = ?', whereArgs: [c.id]);
     await log(by, 'delete', c.id, c.mrn);
+    _changed();
   }
 
   Future<void> restore(CaseRecord c, Person by) async {
     await _db.update('cases', {'deleted': 0}, where: 'id = ?', whereArgs: [c.id]);
     await log(by, 'restore', c.id, c.mrn);
+    _changed();
   }
 
   // ---------- People & PIN ----------
@@ -237,12 +245,14 @@ class Store {
     });
     final p = Person(id, name.trim(), role);
     await log(by ?? p, 'person added', null, '${p.name} · $role');
+    _changed();
     return p;
   }
 
   Future<void> removePerson(Person p, Person by) async {
     await _db.update('people', {'removed': 1}, where: 'id = ?', whereArgs: [p.id]);
     await log(by, 'person removed', null, p.name);
+    _changed();
   }
 
   Future<bool> checkPin(Person p, String pin) async {
@@ -300,6 +310,7 @@ class Store {
       }
     });
     if (by != null) await log(by, 'restore', null, '$nCases records, $nPeople people from backup of ${snap['created_at']}');
+    _changed();
     return (nCases, nPeople);
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/auto_backup.dart';
 import '../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -149,17 +150,27 @@ class _HomeScreenState extends State<HomeScreen> {
         SizedBox(height: phone ? 14 : 20),
         if (phone) ...[searchBox, const SizedBox(height: 10), newBtn]
         else Row(children: [Expanded(child: searchBox), const SizedBox(width: 12), newBtn]),
-        if (backupChecked && (list?.isNotEmpty ?? false) &&
-            (lastBackup == null || DateTime.now().difference(lastBackup!).inHours >= 24)) ...[
-          const SizedBox(height: 14),
-          _BackupBanner(
-            last: lastBackup,
-            onBackup: () async {
-              await Backup.backupNow(context, widget.person);
-              _load();
+        if (backupChecked && (list?.isNotEmpty ?? false))
+          ListenableBuilder(
+            listenable: AutoBackup.i,
+            builder: (context, _) {
+              final a = AutoBackup.i;
+              final stale = lastBackup == null || DateTime.now().difference(lastBackup!).inHours >= 24;
+              if (a.on && a.error == null) return const SizedBox.shrink();
+              if (!a.on && !stale) return const SizedBox.shrink();
+              return Padding(
+                padding: const EdgeInsets.only(top: 14),
+                child: _BackupBanner(
+                  failed: a.on,
+                  last: a.last ?? lastBackup,
+                  onFix: () async {
+                    await Backup.setupAuto(context, widget.person);
+                    _load();
+                  },
+                ),
+              );
             },
           ),
-        ],
         const SizedBox(height: 16),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -378,21 +389,24 @@ class _Empty extends StatelessWidget {
 }
 
 class _BackupBanner extends StatelessWidget {
-  const _BackupBanner({required this.last, required this.onBackup});
+  const _BackupBanner({required this.failed, required this.last, required this.onFix});
+  final bool failed;
   final DateTime? last;
-  final VoidCallback onBackup;
+  final VoidCallback onFix;
   @override
   Widget build(BuildContext context) {
     final text = Text(
-      last == null
-          ? 'Not backed up yet. If this tablet is lost or broken, the records are gone.'
-          : 'Last backup ${backupAge(last!)}. Back up to keep new records safe.',
+      failed
+          ? 'Automatic backup could not save. New records are not protected until this is fixed.'
+          : last == null
+              ? 'Records are not backed up. Turn on automatic backup — it takes one minute, once.'
+              : 'Last backup ${backupAge(last!)}. Turn on automatic backup so this happens by itself.',
       style: const TextStyle(fontSize: 14, color: Color(0xFF78350F), height: 1.35),
     );
     final btn = FilledButton(
       style: FilledButton.styleFrom(backgroundColor: C.amberInk),
-      onPressed: onBackup,
-      child: const Text('Back up now'),
+      onPressed: onFix,
+      child: Text(failed ? 'Fix backup' : 'Turn on'),
     );
     return Semantics(
       liveRegion: true,

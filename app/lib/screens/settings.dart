@@ -207,7 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             value: shots,
             onChanged: widget.person.canManageTeam
                 ? (v) async {
-                    await Prefs.set('allow_screenshots', v ? '1' : null);
+                    await Prefs.set('allow_screenshots', v ? '1' : '0');
                     await SecureWindow.apply(allowScreenshots: v);
                     await Store.i.log(widget.person, v ? 'screenshots allowed' : 'screenshots blocked', null, null);
                     setState(() => shots = v);
@@ -215,7 +215,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : null,
             title: const Text('Allow screenshots', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             subtitle: const Text(
-                'Off keeps patient data out of screenshots and the recent-apps view. Turn on only while testing.',
+                'On for the testing period, so problems can be sent as screenshots. Turn off before real patients: it keeps patient data out of screenshots and the recent-apps view.',
                 style: TextStyle(fontSize: 14, color: C.ink3)),
           ),
         ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/auto_backup.dart';
 import 'data/secure_window.dart';
 import 'data/store.dart';
 import 'fields.dart';
@@ -49,7 +50,10 @@ class Session extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.paused) _pausedAt = DateTime.now();
+    if (s == AppLifecycleState.paused) {
+      _pausedAt = DateTime.now();
+      AutoBackup.i.run(); // leaving the app: save any unsaved changes to the backup now
+    }
     if (s == AppLifecycleState.resumed && _pausedAt != null && DateTime.now().difference(_pausedAt!) > idleLimit) lock();
   }
 
@@ -69,6 +73,7 @@ Future<void> main() async {
   try {
     await Fields.load();
     await Store.open();
+    await AutoBackup.i.init();
     await SecureWindow.apply(allowScreenshots: await Prefs.allowScreenshots());
   } catch (e) {
     error = e;

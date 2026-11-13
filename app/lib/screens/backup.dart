@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../data/auto_backup.dart';
 import '../data/backup_codec.dart';
 import '../data/store.dart';
 import '../theme.dart';
@@ -73,6 +74,36 @@ class Backup {
     return true;
   }
 
+  /// Turns on automatic backup: password (first time), then pick the file location once.
+  static Future<bool> setupAuto(BuildContext context, Person by) async {
+    if (await Prefs.backupPassword() == null) {
+      if (!context.mounted) return false;
+      if (!by.canManageTeam) {
+        toast(context, 'Ask the consultant to turn on automatic backup.');
+        return false;
+      }
+      final pw = await setPassword(context);
+      if (pw == null) return false;
+    }
+    if (!context.mounted) return false;
+    final go = await confirm(
+      context,
+      'Choose where to keep the backup',
+      'On the next screen, tap ☰ and choose Google Drive, then Save.\n\n'
+          'You do this only once. After that CardioReg updates the same file by itself whenever records change.',
+      'Choose location',
+    );
+    if (!go) return false;
+    final uri = await AutoBackup.i.choose();
+    if (uri == null || !context.mounted) return false;
+    final ok = await _busy(context, 'Saving the first backup…', () => AutoBackup.i.enable(uri));
+    if (context.mounted) {
+      toast(context, ok ? 'Automatic backup is on.' : (AutoBackup.i.error ?? 'Backup failed.'));
+    }
+    if (ok) await Store.i.log(by, 'automatic backup on', null, AutoBackup.i.name);
+    return ok;
+  }
+
   /// Asks for a new backup password (twice). Returns it, or null if cancelled.
   static Future<String?> setPassword(BuildContext context) async {
     final pw = await showDialog<String>(context: context, builder: (_) => const _PasswordDialog());
@@ -133,7 +164,6 @@ class BackupSection extends StatefulWidget {
 }
 
 class _BackupSectionState extends State<BackupSection> {
-  DateTime? last;
   bool hasPw = false;
 
   @override
@@ -143,101 +173,156 @@ class _BackupSectionState extends State<BackupSection> {
   }
 
   Future<void> _load() async {
-    final l = await Prefs.lastBackup();
     final p = await Prefs.backupPassword();
-    if (mounted) {
-      setState(() {
-        last = l;
-        hasPw = p != null;
-      });
-    }
+    if (mounted) setState(() => hasPw = p != null);
   }
 
   @override
   Widget build(BuildContext context) {
-    final age = last == null ? null : DateTime.now().difference(last!);
-    final fresh = age != null && age.inHours < 24;
-    final phone = isPhone(context);
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('Backup & restore', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 16),
-      Panel(
-        child: Builder(builder: (context) {
-          final status = Row(children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(color: fresh ? C.greenSoft : C.amberChip, borderRadius: BorderRadius.circular(14)),
-              child: Icon(fresh ? Icons.cloud_done_outlined : Icons.cloud_off_outlined, color: fresh ? C.greenInk : C.amberInk),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(last == null ? 'Never backed up' : 'Last backup ${backupAge(last!)}',
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 3),
-                Text(fresh ? 'Encrypted file saved where you chose' : 'If this tablet is lost or broken, unsaved records are gone',
-                    style: const TextStyle(fontSize: 14, color: C.ink3)),
-              ]),
-            ),
-          ]);
-          final button = FilledButton.icon(
-            onPressed: () async {
-              await Backup.backupNow(context, widget.person);
-              _load();
-            },
-            icon: const Icon(Icons.backup_outlined),
-            label: const Text('Back up now'),
-          );
-          return phone
-              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [status, const SizedBox(height: 14), button])
-              : Row(children: [Expanded(child: status), const SizedBox(width: 16), button]);
-        }),
-      ),
-      const SizedBox(height: 16),
-      Panel(
-        padding: EdgeInsets.zero,
-        child: Column(children: [
-          _row(
-            'How it works',
-            'Tap Back up now, then choose Google Drive (or another place) on the "Save to" screen. '
-                'The file is encrypted: without the backup password it cannot be opened, even by Google.',
-            null,
+    final boss = widget.person.canManageTeam;
+    return ListenableBuilder(
+      listenable: AutoBackup.i,
+      builder: (context, _) {
+        final a = AutoBackup.i;
+        final ok = a.on && a.error == null;
+        final (bg, fg, icon) = !a.on
+            ? (C.amberChip, C.amberInk, Icons.cloud_off_outlined)
+            : a.error != null
+                ? (C.redSoft, C.red, Icons.error_outline)
+                : (C.greenSoft, C.greenInk, Icons.cloud_done_outlined);
+        final title = !a.on
+            ? 'Automatic backup is off'
+            : a.running
+                ? 'Saving backup…'
+                : a.error != null
+                    ? 'Automatic backup needs attention'
+                    : 'Automatic backup is on';
+        final sub = !a.on
+            ? 'Turn it on once. CardioReg then keeps one encrypted file in your Google Drive up to date by itself.'
+            : a.error ?? 'Saves to ${a.name} · last saved ${a.last == null ? 'never' : backupAge(a.last!)}'
+                '${a.dirty ? ' · new changes will be saved in a moment' : ''}';
+        final status = Row(children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)),
+            child: a.running
+                ? const Padding(padding: EdgeInsets.all(14), child: CircularProgressIndicator(strokeWidth: 3))
+                : Icon(icon, color: fg),
           ),
-          _row(
-            'Backup password',
-            hasPw
-                ? 'Set. Write it down and keep it away from the tablet. It is needed to restore on a new tablet.'
-                : 'Not set yet. You will be asked for one at the first backup.',
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(sub, style: TextStyle(fontSize: 14, color: a.error != null ? C.red : C.ink3, height: 1.35)),
+            ]),
+          ),
+        ]);
+        final actions = Wrap(spacing: 10, runSpacing: 10, children: [
+          if (!a.on || a.error != null)
+            FilledButton.icon(
+              onPressed: () async {
+                await Backup.setupAuto(context, widget.person);
+                _load();
+              },
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: Text(a.on ? 'Choose location again' : 'Turn on automatic backup'),
+            ),
+          if (ok)
+            FilledButton.icon(
+              onPressed: a.running ? null : () => a.run(force: true),
+              icon: const Icon(Icons.backup_outlined),
+              label: const Text('Back up now'),
+            ),
+          if (a.on && boss)
             OutlinedButton(
-              onPressed: widget.person.canManageTeam
-                  ? () async {
-                      await Backup.setPassword(context);
-                      _load();
-                    }
-                  : null,
-              child: Text(hasPw ? 'Change' : 'Set'),
+              onPressed: () async {
+                await Backup.setupAuto(context, widget.person);
+                _load();
+              },
+              child: const Text('Change location'),
             ),
-          ),
-          _row(
-            'Restore from a backup',
-            'Choose a backup file. Nothing on this tablet is deleted; newer versions of records replace older ones.',
+          if (a.on && boss)
             OutlinedButton(
-              onPressed: widget.person.canManageTeam
-                  ? () async {
-                      await Backup.restore(context, widget.person);
-                      _load();
-                    }
-                  : null,
-              child: const Text('Restore…'),
+              onPressed: () async {
+                final yes = await confirm(context, 'Turn off automatic backup?',
+                    'The backup file already saved stays where it is, but it will stop being updated.', 'Turn off',
+                    danger: true);
+                if (yes) {
+                  await a.disable();
+                  await Store.i.log(widget.person, 'automatic backup off', null, null);
+                }
+              },
+              child: const Text('Turn off'),
             ),
+        ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Backup & restore', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 16),
+          Panel(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              status,
+              const SizedBox(height: 16),
+              actions,
+            ]),
           ),
-        ]),
-      ),
-      const SizedBox(height: 12),
-      const Text('Tip: back up at the end of each operating day. The home screen reminds you after 24 hours.',
-          style: TextStyle(fontSize: 14, color: C.ink3, height: 1.45)),
-    ]);
+          const SizedBox(height: 16),
+          Panel(
+            padding: EdgeInsets.zero,
+            child: Column(children: [
+              _row(
+                'How it works',
+                'One file, always up to date — like WhatsApp backup. After any change, CardioReg waits 20 seconds, '
+                    'then encrypts everything and replaces the file. It also saves when you leave the app. '
+                    'Google Drive keeps older versions of the file for 30 days.',
+                null,
+              ),
+              _row(
+                'Backup password',
+                hasPw
+                    ? 'Set. Write it down and keep it away from the tablet. It is needed to restore on a new tablet.'
+                    : 'Not set yet. You will be asked for one when you turn on backup.',
+                OutlinedButton(
+                  onPressed: boss
+                      ? () async {
+                          await Backup.setPassword(context);
+                          await AutoBackup.i.run(force: true);
+                          _load();
+                        }
+                      : null,
+                  child: Text(hasPw ? 'Change' : 'Set'),
+                ),
+              ),
+              _row(
+                'Save an extra copy',
+                'A separate dated file, for example once a month or before changing tablets.',
+                OutlinedButton(
+                  onPressed: () async {
+                    await Backup.backupNow(context, widget.person);
+                    _load();
+                  },
+                  child: const Text('Save copy'),
+                ),
+              ),
+              _row(
+                'Restore from a backup',
+                'Choose a backup file. Nothing on this tablet is deleted; newer versions of records replace older ones.',
+                OutlinedButton(
+                  onPressed: boss
+                      ? () async {
+                          await Backup.restore(context, widget.person);
+                          _load();
+                        }
+                      : null,
+                  child: const Text('Restore…'),
+                ),
+              ),
+            ]),
+          ),
+        ]);
+      },
+    );
   }
 
   Widget _row(String a, String b, Widget? action) => Container(
