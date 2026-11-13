@@ -12,6 +12,19 @@ import '../fields.dart';
 
 const _uuid = Uuid();
 
+const secureStorage = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
+/// Small settings kept in the Android Keystore-backed storage.
+class Prefs {
+  static Future<String?> get(String k) => secureStorage.read(key: k);
+  static Future<void> set(String k, String? v) =>
+      v == null ? secureStorage.delete(key: k) : secureStorage.write(key: k, value: v);
+
+  static Future<DateTime?> lastBackup() async => DateTime.tryParse(await get('last_backup') ?? '');
+  static Future<String?> backupPassword() => get('backup_password');
+  static Future<bool> allowScreenshots() async => await get('allow_screenshots') == '1';
+}
+
 String nowIso() => DateTime.now().toUtc().toIso8601String();
 
 /// Keys copied when the same patient has another operation.
@@ -25,6 +38,10 @@ class Person {
   const Person(this.id, this.name, this.role);
   bool get canDelete => role == Roles.consultant || role == Roles.registrar;
   bool get canManageTeam => role == Roles.consultant;
+
+  /// Registrars see only cases they entered, operated or assisted. Everyone else sees all.
+  bool canSee(CaseRecord c) =>
+      role != Roles.registrar || c.createdBy == name || c.data['surgeon'] == name || c.data['assistant'] == name;
   String get initials {
     final parts = name.replaceAll('Dr.', '').trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
     if (parts.isEmpty) return '?';
@@ -106,7 +123,7 @@ class Store {
   static Store? _instance;
   static Store get i => _instance!;
 
-  static const _secure = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+  static const _secure = secureStorage;
 
   static Future<Store> open() async {
     if (_instance != null) return _instance!;
@@ -238,6 +255,52 @@ class Store {
       diff |= want.codeUnitAt(i) ^ got.codeUnitAt(i);
     }
     return diff == 0;
+  }
+
+  // ---------- Backup ----------
+
+  /// Everything needed to rebuild this tablet: all records (deleted ones too), the team with PIN hashes, the audit log.
+  Future<Map<String, Object?>> snapshot() async => {
+        'app': 'CardioReg',
+        'version': 1,
+        'created_at': nowIso(),
+        'cases': await _db.query('cases'),
+        'people': await _db.query('people'),
+        'audit': await _db.query('audit', orderBy: 'id DESC', limit: 5000),
+      };
+
+  /// Adds a backup to this tablet without losing anything: a record is replaced only when the backup's copy is newer.
+  /// Returns (records added or updated, people added).
+  Future<(int, int)> merge(Map<String, Object?> snap, Person? by) async {
+    var nCases = 0, nPeople = 0;
+    final freshTablet = (await people()).isEmpty;
+    await _db.transaction((tx) async {
+      for (final raw in (snap['cases'] as List? ?? const [])) {
+        final r = (raw as Map).cast<String, Object?>();
+        final have = await tx.query('cases', columns: ['updated_at'], where: 'id = ?', whereArgs: [r['id']]);
+        if (have.isEmpty || '${have.first['updated_at']}'.compareTo('${r['updated_at']}') < 0) {
+          await tx.insert('cases', r, conflictAlgorithm: ConflictAlgorithm.replace);
+          nCases++;
+        }
+      }
+      for (final raw in (snap['people'] as List? ?? const [])) {
+        final r = (raw as Map).cast<String, Object?>();
+        final have = await tx.query('people', columns: ['id'], where: 'id = ?', whereArgs: [r['id']]);
+        if (have.isEmpty) {
+          await tx.insert('people', r);
+          nPeople++;
+        }
+      }
+      // The old audit log comes across only onto a new, empty tablet (so repeated restores don't duplicate it).
+      if (freshTablet) {
+        for (final raw in (snap['audit'] as List? ?? const []).reversed) {
+          final r = Map<String, Object?>.from(raw as Map)..remove('id');
+          await tx.insert('audit', r);
+        }
+      }
+    });
+    if (by != null) await log(by, 'restore', null, '$nCases records, $nPeople people from backup of ${snap['created_at']}');
+    return (nCases, nPeople);
   }
 
   // ---------- Audit ----------

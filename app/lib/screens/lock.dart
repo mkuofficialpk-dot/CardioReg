@@ -1,11 +1,10 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/store.dart';
 import '../main.dart';
 import '../theme.dart';
+import 'backup.dart';
 
 class LockScreen extends StatefulWidget {
   const LockScreen({super.key});
@@ -30,12 +29,22 @@ class _LockScreenState extends State<LockScreen> {
 
   Future<void> _load() async {
     final p = await Store.i.people();
-    setState(() => people = p);
+    fails = int.tryParse(await Prefs.get('pin_fails') ?? '') ?? 0;
+    waitUntil = DateTime.tryParse(await Prefs.get('pin_wait') ?? '');
+    if (waitUntil != null && waitUntil!.isAfter(DateTime.now())) {
+      error = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.';
+    }
+    if (mounted) setState(() => people = p);
   }
+
+  static String _clock(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
 
   Future<void> _press(String d) async {
     if (checking) return;
-    if (waitUntil != null && DateTime.now().isBefore(waitUntil!)) return;
+    if (waitUntil != null && DateTime.now().isBefore(waitUntil!)) {
+      setState(() => error = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.');
+      return;
+    }
     HapticFeedback.selectionClick();
     if (d == 'del') {
       setState(() => pin = pin.isEmpty ? '' : pin.substring(0, pin.length - 1));
@@ -46,32 +55,37 @@ class _LockScreenState extends State<LockScreen> {
       pin += d;
       error = null;
     });
-    if (pin.length == 6) {
-      setState(() => checking = true);
-      final p = people![who];
-      final ok = await Store.i.checkPin(p, pin);
-      if (!mounted) return;
-      if (ok) {
-        await Store.i.log(p, 'unlock', null, null);
-        Session.i.unlock(p);
-        return;
-      }
-      fails++;
-      setState(() {
-        checking = false;
-        pin = '';
-        if (fails >= 5) {
-          waitUntil = DateTime.now().add(const Duration(seconds: 30));
-          error = 'Too many wrong PINs. Try again in 30 seconds.';
-          fails = 0;
-          Timer(const Duration(seconds: 30), () {
-            if (mounted) setState(() => error = null);
-          });
-        } else {
-          error = 'Wrong PIN · ${5 - fails} ${5 - fails == 1 ? 'try' : 'tries'} left';
-        }
-      });
+    if (pin.length < 6) return;
+    setState(() => checking = true);
+    final p = people![who];
+    final ok = await Store.i.checkPin(p, pin);
+    if (!mounted) return;
+    if (ok) {
+      await Prefs.set('pin_fails', null);
+      await Prefs.set('pin_wait', null);
+      await Store.i.log(p, 'unlock', null, null);
+      Session.i.unlock(p);
+      return;
     }
+    // Wrong PIN. The count survives closing the app. From the 5th wrong PIN the wait doubles each time, up to 1 hour.
+    fails++;
+    await Prefs.set('pin_fails', '$fails');
+    String msg;
+    if (fails >= 5) {
+      final secs = (30 * (1 << (fails - 5).clamp(0, 7))).clamp(30, 3600);
+      waitUntil = DateTime.now().add(Duration(seconds: secs));
+      await Prefs.set('pin_wait', waitUntil!.toIso8601String());
+      await Store.i.log(p, 'wrong PIN', null, '$fails in a row');
+      msg = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.';
+    } else {
+      msg = 'Wrong PIN · ${5 - fails} ${5 - fails == 1 ? 'try' : 'tries'} left before a pause';
+    }
+    if (!mounted) return;
+    setState(() {
+      checking = false;
+      pin = '';
+      error = msg;
+    });
   }
 
   @override
@@ -328,6 +342,21 @@ class _FirstRunState extends State<_FirstRun> {
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: C.ink3, height: 1.45)),
             const SizedBox(height: 24),
             if (!_named) ...[
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final ok = await Backup.restore(context, null);
+                  if (ok) widget.onDone();
+                },
+                icon: const Icon(Icons.restore),
+                label: const Text('New tablet? Restore from a backup'),
+              ),
+              const SizedBox(height: 20),
+              const Row(children: [
+                Expanded(child: Divider()),
+                Padding(padding: EdgeInsets.symmetric(horizontal: 12), child: Text('or start fresh', style: TextStyle(color: C.ink3))),
+                Expanded(child: Divider()),
+              ]),
+              const SizedBox(height: 20),
               TextField(
                 controller: name,
                 autofocus: true,

@@ -180,6 +180,7 @@ class _RecordScreenState extends State<RecordScreen> {
           Expanded(
             child: Column(children: [
               _header(),
+              if (!showScores) _ScoreStrip(rec: rec),
               if (!showRail) _sectionDropdown(vis, sec),
               Expanded(
                 child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -840,6 +841,44 @@ class _ScorePanel extends StatelessWidget {
         Text('Created by ${rec.createdBy ?? '—'}', style: const TextStyle(fontSize: 13, color: C.ink3)),
         const SizedBox(height: 4),
         Text('Last change by ${rec.updatedBy ?? '—'}', style: const TextStyle(fontSize: 13, color: C.ink3)),
+      ]),
+    );
+  }
+}
+
+/// Scores in one line, for screens too narrow for the side panel.
+class _ScoreStrip extends StatelessWidget {
+  const _ScoreStrip({required this.rec});
+  final CaseRecord rec;
+  @override
+  Widget build(BuildContext context) {
+    final d = rec.data;
+    final items = [
+      ('EuroSCORE II', d['euroscore2'], '%'),
+      ('BMI', d['bmi'], ''),
+      ('BSA', d['bsa'], ' m²'),
+      ('CrCl', d['crcl'], ''),
+      ('SYNTAX', d['syntax_score'], ''),
+      ('TTR', d['ttr'], '%'),
+    ];
+    return Container(
+      height: 52,
+      decoration: const BoxDecoration(color: Color(0xFFFAFBFC), border: Border(bottom: BorderSide(color: C.border))),
+      child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+        for (final it in items)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+                color: C.surface, borderRadius: BorderRadius.circular(18), border: Border.all(color: C.border)),
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '${it.$1} ', style: const TextStyle(fontSize: 13, color: C.ink3)),
+              TextSpan(
+                  text: filled(it.$2) ? '${it.$2}${it.$3}' : '—',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, fontFeatures: tabular)),
+            ])),
+          ),
       ]),
     );
   }

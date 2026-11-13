@@ -49,7 +49,9 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
   @override
   Widget build(BuildContext context) {
     final hasMr = mr.text.trim().length >= 2;
-    final old = matches.isEmpty ? null : matches.first;
+    final seen = matches.where(widget.person.canSee).toList();
+    final old = seen.isEmpty ? null : seen.first;
+    final hidden = matches.isNotEmpty && seen.isEmpty;
     return Scaffold(
       body: SafeArea(
         child: Column(children: [
@@ -88,10 +90,18 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
                       },
                     ),
                     const SizedBox(height: 10),
-                    if (old != null)
+                    if (hidden)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: C.amberSoft, borderRadius: BorderRadius.circular(12)),
+                        child: const Text(
+                            'This MR number is already registered by another surgeon. Ask the consultant if you need access.',
+                            style: TextStyle(fontSize: 14, color: Color(0xFF78350F))),
+                      )
+                    else if (old != null)
                       _OldPatient(
                         record: old,
-                        count: matches.length,
+                        count: seen.length,
                         onOpen: () => Navigator.of(context).pop(old),
                         onNewOp: busy ? null : () => _create(from: old),
                       )
@@ -141,7 +151,7 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
                 child: SizedBox(
                   height: 56,
                   child: FilledButton(
-                    onPressed: !hasMr || busy || old != null ? null : () => _create(),
+                    onPressed: !hasMr || busy || old != null || hidden ? null : () => _create(),
                     child: Text(hasMr ? 'Create record and start typing' : 'Type the MR number first'),
                   ),
                 ),

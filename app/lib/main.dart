@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/secure_window.dart';
 import 'data/store.dart';
 import 'fields.dart';
 import 'screens/home.dart';
@@ -68,6 +69,7 @@ Future<void> main() async {
   try {
     await Fields.load();
     await Store.open();
+    await SecureWindow.apply(allowScreenshots: await Prefs.allowScreenshots());
   } catch (e) {
     error = e;
   }

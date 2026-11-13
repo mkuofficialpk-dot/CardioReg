@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/secure_window.dart';
 import '../data/store.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'backup.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.person});
@@ -14,7 +16,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  String sec = 'team';
+  String sec = 'backup';
+  bool shots = false;
   List<Person> team = [];
   List<Map<String, Object?>> audit = [];
   int count = 0;
@@ -29,8 +32,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final t = await Store.i.people();
     final a = await Store.i.auditLog(limit: 150);
     final c = await Store.i.caseCount();
+    final sh = await Prefs.allowScreenshots();
     if (mounted) {
       setState(() {
+        shots = sh;
         team = t;
         audit = a;
         count = c;
@@ -58,6 +63,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final menu = [
+      ('backup', 'Backup & restore', ''),
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
       ('about', 'Storage & about', ''),
@@ -79,6 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ]),
         ),
         const SizedBox(height: 20),
+        if (sec == 'backup') BackupSection(person: widget.person),
         if (sec == 'team') ..._team(),
         if (sec == 'security') ..._security(),
         if (sec == 'about') ..._about(),
@@ -128,6 +135,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       Expanded(
         child: ListView(padding: const EdgeInsets.fromLTRB(32, 26, 32, 32), children: [
+          if (sec == 'backup') BackupSection(person: widget.person),
           if (sec == 'team') ..._team(),
           if (sec == 'security') ..._security(),
           if (sec == 'about') ..._about(),
@@ -188,8 +196,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(children: [
             _infoRow('Encryption', 'All records are in an encrypted database (SQLCipher, AES-256). The key is kept in the Android Keystore.'),
             _infoRow('Auto-lock', 'Locks after 2 minutes without a touch, and when the app is left in the background.'),
-            _infoRow('Wrong PINs', 'After 5 wrong PINs, unlocking pauses for 30 seconds.'),
+            _infoRow('Wrong PINs', 'From the 5th wrong PIN, unlocking pauses (30 seconds, doubling up to 1 hour). Closing the app does not reset it.'),
+            _infoRow('Android cloud backup', 'Off. Only CardioReg’s own encrypted backup is used.'),
           ]),
+        ),
+        const SizedBox(height: 16),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: SwitchListTile(
+            value: shots,
+            onChanged: widget.person.canManageTeam
+                ? (v) async {
+                    await Prefs.set('allow_screenshots', v ? '1' : null);
+                    await SecureWindow.apply(allowScreenshots: v);
+                    await Store.i.log(widget.person, v ? 'screenshots allowed' : 'screenshots blocked', null, null);
+                    setState(() => shots = v);
+                  }
+                : null,
+            title: const Text('Allow screenshots', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            subtitle: const Text(
+                'Off keeps patient data out of screenshots and the recent-apps view. Turn on only while testing.',
+                style: TextStyle(fontSize: 14, color: C.ink3)),
+          ),
         ),
         const SizedBox(height: 24),
         const Text('Audit log', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
@@ -233,8 +261,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: EdgeInsets.zero,
           child: Column(children: [
             _infoRow('Records on this tablet', '$count'),
-            _infoRow('Where data is kept', 'Only on this tablet. Nothing is sent anywhere. Google Drive backup comes in the next update.'),
-            _infoRow('Version', 'CardioReg 2.1 · step 1 (records, scores, team)'),
+            _infoRow('Where data is kept', 'Only on this tablet, plus the encrypted backup files you save.'),
+            _infoRow('Version', 'CardioReg 2.2 · records, scores, team, encrypted backup'),
           ]),
         ),
       ];

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'backup.dart';
 import 'new_patient.dart';
 import 'record.dart';
 
@@ -15,6 +16,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<CaseRecord>? all;
+  DateTime? lastBackup;
+  bool backupChecked = false;
   String q = '';
   String filter = 'all';
   final search = TextEditingController();
@@ -26,8 +29,15 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    final c = await Store.i.cases();
-    if (mounted) setState(() => all = c);
+    final c = (await Store.i.cases()).where(widget.person.canSee).toList();
+    final lb = await Prefs.lastBackup();
+    if (mounted) {
+      setState(() {
+        all = c;
+        lastBackup = lb;
+        backupChecked = true;
+      });
+    }
   }
 
   Future<void> _open(CaseRecord c) async {
@@ -139,6 +149,17 @@ class _HomeScreenState extends State<HomeScreen> {
         SizedBox(height: phone ? 14 : 20),
         if (phone) ...[searchBox, const SizedBox(height: 10), newBtn]
         else Row(children: [Expanded(child: searchBox), const SizedBox(width: 12), newBtn]),
+        if (backupChecked && (list?.isNotEmpty ?? false) &&
+            (lastBackup == null || DateTime.now().difference(lastBackup!).inHours >= 24)) ...[
+          const SizedBox(height: 14),
+          _BackupBanner(
+            last: lastBackup,
+            onBackup: () async {
+              await Backup.backupNow(context, widget.person);
+              _load();
+            },
+          ),
+        ],
         const SizedBox(height: 16),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -354,4 +375,41 @@ class _Empty extends StatelessWidget {
           ]),
         ),
       );
+}
+
+class _BackupBanner extends StatelessWidget {
+  const _BackupBanner({required this.last, required this.onBackup});
+  final DateTime? last;
+  final VoidCallback onBackup;
+  @override
+  Widget build(BuildContext context) {
+    final text = Text(
+      last == null
+          ? 'Not backed up yet. If this tablet is lost or broken, the records are gone.'
+          : 'Last backup ${backupAge(last!)}. Back up to keep new records safe.',
+      style: const TextStyle(fontSize: 14, color: Color(0xFF78350F), height: 1.35),
+    );
+    final btn = FilledButton(
+      style: FilledButton.styleFrom(backgroundColor: C.amberInk),
+      onPressed: onBackup,
+      child: const Text('Back up now'),
+    );
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+        decoration: BoxDecoration(
+            color: C.amberSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFFCD34D))),
+        child: isPhone(context)
+            ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [text, const SizedBox(height: 10), btn])
+            : Row(children: [
+                const Icon(Icons.cloud_off_outlined, color: Color(0xFFB45309)),
+                const SizedBox(width: 12),
+                Expanded(child: text),
+                const SizedBox(width: 12),
+                btn,
+              ]),
+      ),
+    );
+  }
 }
