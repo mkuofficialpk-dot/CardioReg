@@ -1,44 +1,98 @@
 import 'package:flutter/material.dart';
 
-const teal = Color(0xFF0F6E66);
-const heart = Color(0xFFC0263F);
-const aiPurple = Color(0xFF6D4BD8);
-const aiFill = Color(0xFFF0EBFF);
-const warnFill = Color(0xFFFFF4E0);
-const warnInk = Color(0xFFB45309);
+/// Design tokens from the approved CardioReg design.
+class C {
+  static const bg = Color(0xFFF4F6F8);
+  static const surface = Color(0xFFFFFFFF);
+  static const border = Color(0xFFE2E6EB);
+  static const borderStrong = Color(0xFFD0D5DD);
+  static const divider = Color(0xFFEEF1F4);
+  static const ink = Color(0xFF101828);
+  static const ink2 = Color(0xFF344054);
+  static const ink3 = Color(0xFF475467);
+  static const ink4 = Color(0xFF5B6578);
+  static const muted = Color(0xFFF2F4F7);
+  static const track = Color(0xFFEAECF0);
+  static const nav = Color(0xFF0F1B2D);
+  static const navActive = Color(0xFF1E2E48);
+  static const navInk = Color(0xFFC7D2E3);
+  static const blue = Color(0xFF1D4ED8);
+  static const blueDark = Color(0xFF1E40AF);
+  static const blueSoft = Color(0xFFEEF3FF);
+  static const amber = Color(0xFFF59E0B);
+  static const amberInk = Color(0xFF92400E);
+  static const amberSoft = Color(0xFFFFFBEB);
+  static const amberChip = Color(0xFFFEF3C7);
+  static const green = Color(0xFF16A34A);
+  static const greenInk = Color(0xFF166534);
+  static const greenSoft = Color(0xFFDCFCE7);
+  static const red = Color(0xFFB42318);
+  static const redSoft = Color(0xFFFEF3F2);
+  static const autoBg = Color(0xFFE0E7FF);
+  static const autoInk = Color(0xFF3730A3);
+}
+
+const tabular = [FontFeature.tabularFigures()];
 
 ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: teal, primary: teal, secondary: heart);
-  return ThemeData(
-    colorScheme: scheme,
-    useMaterial3: true,
-    scaffoldBackgroundColor: const Color(0xFFF3F5F7),
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      isDense: true,
-      filled: true,
-      fillColor: Colors.white,
+  final base = ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: C.blue, primary: C.blue));
+  final r12 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+  return base.copyWith(
+    scaffoldBackgroundColor: C.bg,
+    textTheme: base.textTheme.apply(bodyColor: C.ink, displayColor: C.ink),
+    dividerColor: C.divider,
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: C.blue,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: const Color(0xFFE4E7EC),
+        disabledForegroundColor: C.ink3,
+        minimumSize: const Size(48, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        shape: r12,
+      ),
     ),
-    cardTheme: CardThemeData(
-      color: Colors.white,
-      elevation: 0.5,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: C.ink,
+        backgroundColor: C.surface,
+        minimumSize: const Size(48, 52),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        side: const BorderSide(color: C.borderStrong),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        shape: r12,
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: C.blue,
+        minimumSize: const Size(48, 48),
+        textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      ),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: C.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.borderStrong)),
+      enabledBorder:
+          OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.borderStrong)),
+      focusedBorder:
+          OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: C.blue, width: 2)),
+      hintStyle: const TextStyle(color: C.ink4),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: C.nav,
+      contentTextStyle: const TextStyle(color: Colors.white, fontSize: 15),
+      actionTextColor: const Color(0xFF93B4FF),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      width: 560,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: C.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
   );
-}
-
-void showMessage(BuildContext context, String text, {bool error = false}) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    content: Text(text),
-    backgroundColor: error ? heart : null,
-    behavior: SnackBarBehavior.floating,
-  ));
-}
-
-String niceDate(dynamic iso) {
-  if (iso == null) return '';
-  final d = DateTime.tryParse(iso.toString());
-  if (d == null) return iso.toString();
-  const m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  return '${d.day} ${m[d.month - 1]} ${d.year}';
 }

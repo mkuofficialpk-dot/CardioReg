@@ -1,23 +1,83 @@
-import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'dart:async';
 
-import 'config.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'data/store.dart';
 import 'fields.dart';
 import 'screens/home.dart';
-import 'screens/login.dart';
+import 'screens/lock.dart';
+import 'screens/settings.dart';
+import 'screens/syntax.dart';
 import 'theme.dart';
+import 'widgets/common.dart';
+
+final navKey = GlobalKey<NavigatorState>();
+
+/// Who is using the app, and the auto-lock timer.
+class Session extends ChangeNotifier with WidgetsBindingObserver {
+  static final i = Session();
+  static const idleLimit = Duration(minutes: 2);
+
+  Person? person;
+  DateTime _last = DateTime.now();
+  DateTime? _pausedAt;
+  Timer? _timer;
+
+  void start() {
+    WidgetsBinding.instance.addObserver(this);
+    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (person != null && DateTime.now().difference(_last) > idleLimit) lock();
+    });
+  }
+
+  void touch() => _last = DateTime.now();
+
+  void unlock(Person p) {
+    person = p;
+    touch();
+    notifyListeners();
+  }
+
+  void lock() {
+    if (person == null) return;
+    navKey.currentState?.popUntil((r) => r.isFirst);
+    person = null;
+    notifyListeners();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.paused) _pausedAt = DateTime.now();
+    if (s == AppLifecycleState.resumed && _pausedAt != null && DateTime.now().difference(_pausedAt!) > idleLimit) lock();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Fields.load();
-  if (isConfigured) {
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
+  await SystemChrome.setPreferredOrientations(
+      [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight, DeviceOrientation.portraitUp]);
+  Object? error;
+  try {
+    await Fields.load();
+    await Store.open();
+  } catch (e) {
+    error = e;
   }
-  runApp(const CardioRegApp());
+  Session.i.start();
+  runApp(CardioRegApp(startupError: error));
 }
 
 class CardioRegApp extends StatelessWidget {
-  const CardioRegApp({super.key});
+  const CardioRegApp({super.key, this.startupError});
+  final Object? startupError;
 
   @override
   Widget build(BuildContext context) {
@@ -25,41 +85,73 @@ class CardioRegApp extends StatelessWidget {
       title: 'CardioReg',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
-      home: isConfigured ? const AuthGate() : const NotConfiguredScreen(),
+      navigatorKey: navKey,
+      builder: (context, child) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => Session.i.touch(),
+        child: child,
+      ),
+      home: startupError != null
+          ? _StartupError(startupError!)
+          : ListenableBuilder(
+              listenable: Session.i,
+              builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
+            ),
     );
   }
 }
 
-/// Shows the login screen until someone is signed in, then the patient list.
-class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
-
+class Shell extends StatefulWidget {
+  const Shell({super.key, required this.person});
+  final Person person;
   @override
-  Widget build(BuildContext context) {
-    final auth = Supabase.instance.client.auth;
-    return StreamBuilder<AuthState>(
-      stream: auth.onAuthStateChange,
-      builder: (context, _) => auth.currentSession == null ? const LoginScreen() : const HomeScreen(),
-    );
-  }
+  State<Shell> createState() => _ShellState();
 }
 
-class NotConfiguredScreen extends StatelessWidget {
-  const NotConfiguredScreen({super.key});
+class _ShellState extends State<Shell> {
+  int index = 0;
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text(
-            'This build has no database address.\n\nAdd SUPABASE_URL and SUPABASE_ANON_KEY as GitHub secrets, then run the "Build Android app" workflow again.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16),
+    return Scaffold(
+      body: Row(children: [
+        NavRail(index: index, onSelect: (i) => setState(() => index = i)),
+        Expanded(
+          child: SafeArea(
+            left: false,
+            child: switch (index) {
+              0 => HomeScreen(person: widget.person),
+              1 => SyntaxScreen(person: widget.person),
+              _ => SettingsScreen(person: widget.person),
+            },
           ),
         ),
-      ),
+      ]),
     );
   }
+}
+
+class _StartupError extends StatelessWidget {
+  const _StartupError(this.error);
+  final Object error;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Center(
+          child: SizedBox(
+            width: 560,
+            child: Panel(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('CardioReg could not open its data',
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 10),
+                const Text(
+                    'Your records have not been changed. Close the app and open it again. If this keeps happening, send this message to the developer:',
+                    style: TextStyle(fontSize: 15, height: 1.45, color: C.ink2)),
+                const SizedBox(height: 12),
+                SelectableText('$error', style: const TextStyle(fontSize: 13, color: C.ink3)),
+              ]),
+            ),
+          ),
+        ),
+      );
 }

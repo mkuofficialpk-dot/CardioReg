@@ -1,28 +1,23 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
-import '../data.dart';
+import '../data/store.dart';
 import '../theme.dart';
-import 'case_form.dart';
-import 'patient.dart';
-import 'scan.dart';
-import 'settings.dart';
+import '../widgets/common.dart';
+import 'new_patient.dart';
+import 'record.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.person});
+  final Person person;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _search = TextEditingController();
-  Timer? _debounce;
-  List<Map<String, dynamic>> _patients = [];
-  Map<String, dynamic> _stats = {};
-  Map<String, dynamic>? _profile;
-  bool _loading = true;
-  String? _error;
+  List<CaseRecord>? all;
+  String q = '';
+  String filter = 'all';
+  final search = TextEditingController();
 
   @override
   void initState() {
@@ -30,189 +25,287 @@ class _HomeScreenState extends State<HomeScreen> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _search.dispose();
-    super.dispose();
+  Future<void> _load() async {
+    final c = await Store.i.cases();
+    if (mounted) setState(() => all = c);
   }
 
-  Future<void> _load() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final results = await Future.wait([Repo.listPatients(_search.text), Repo.stats(), Repo.myProfile()]);
-      if (!mounted) return;
-      setState(() {
-        _patients = results[0] as List<Map<String, dynamic>>;
-        _stats = results[1] as Map<String, dynamic>;
-        _profile = results[2] as Map<String, dynamic>?;
-        _loading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Could not load patients. Check the internet and pull down to retry.';
+  Future<void> _open(CaseRecord c) async {
+    final deleted = await Navigator.of(context)
+        .push<CaseRecord>(MaterialPageRoute(builder: (_) => RecordScreen(record: c, person: widget.person)));
+    await _load();
+    if (deleted != null && mounted) {
+      toast(context, 'Record deleted', action: 'Undo', onAction: () async {
+        await Store.i.restore(deleted, widget.person);
+        _load();
       });
     }
   }
 
-  void _onSearch(String _) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), _load);
+  Future<void> _new() async {
+    final c = await Navigator.of(context)
+        .push<CaseRecord>(MaterialPageRoute(builder: (_) => NewPatientScreen(person: widget.person)));
+    await _load();
+    if (c != null && mounted) _open(c);
   }
 
-  String get _myName => (_profile?['full_name'] as String?) ?? '';
-
-  Future<void> _newByPhoto() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => ScanScreen(myName: _myName)));
-    _load();
-  }
-
-  Future<void> _newManual() async {
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => CaseFormScreen(data: CaseData.blank(myName: _myName))));
-    _load();
+  bool _match(CaseRecord c, String f) {
+    switch (f) {
+      case 'check':
+        return c.status == CaseStatus.check;
+      case 'draft':
+        return c.status == CaseStatus.draft;
+      case 'fu':
+        return c.status == CaseStatus.followup;
+      case 'month':
+        final d = DateTime.tryParse(c.surgeryDate);
+        final n = DateTime.now();
+        return d != null && d.year == n.year && d.month == n.month;
+      case 'cabg':
+        return c.procedure.contains('CABG');
+      case 'valve':
+        return c.procedure.contains('Valve');
+      default:
+        return true;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final role = _profile?['role'] as String?;
-    final wide = MediaQuery.of(context).size.width > 700;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('CardioReg', style: TextStyle(fontWeight: FontWeight.w700)),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsScreen(profile: _profile)));
-              _load();
-            },
-          ),
-        ],
-      ),
-      body: role == 'researcher'
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text('Your login has research access only.\nUse the Excel link or the Claude agent for de-identified data.',
-                    textAlign: TextAlign.center),
-              ),
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
-                children: [
-                  _statsRow(),
-                  const SizedBox(height: 12),
-                  Flex(
-                    direction: wide ? Axis.horizontal : Axis.vertical,
-                    children: [
-                      Expanded(
-                        flex: wide ? 1 : 0,
-                        child: FilledButton.icon(
-                          onPressed: _newByPhoto,
-                          icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('New patient by photo'),
-                          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58), textStyle: const TextStyle(fontSize: 16)),
-                        ),
-                      ),
-                      SizedBox(width: wide ? 12 : 0, height: wide ? 0 : 10),
-                      Expanded(
-                        flex: wide ? 1 : 0,
-                        child: OutlinedButton.icon(
-                          onPressed: _newManual,
-                          icon: const Icon(Icons.edit_note),
-                          label: const Text('New patient (type in)'),
-                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(58), textStyle: const TextStyle(fontSize: 16)),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _search,
-                    onChanged: _onSearch,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Find old patient — MR no., name, phone, city',
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_loading) const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator())),
-                  if (_error != null) Padding(padding: const EdgeInsets.all(24), child: Text(_error!, textAlign: TextAlign.center)),
-                  if (!_loading && _error == null && _patients.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(40),
-                      child: Text(
-                        _search.text.isEmpty
-                            ? 'No patients yet.\nTap “New patient by photo” and photograph the file pages.'
-                            : 'No patient matches “${_search.text}”.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.black54),
-                      ),
-                    ),
-                  if (!_loading) ..._patients.map(_patientCard),
-                ],
-              ),
-            ),
-    );
-  }
+    final list = all;
+    final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    bool hit(CaseRecord c) {
+      if (words.isEmpty) return true;
+      final hay = [c.name, c.mrn, c.procedure, c.data['procedure_details'], c.data['surgeon'], c.data['city']]
+          .map((e) => (e ?? '').toString().toLowerCase())
+          .join(' ');
+      return words.every(hay.contains);
+    }
 
-  Widget _statsRow() {
-    Widget tile(String label, Object? value) => Expanded(
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 2),
-                Text('${value ?? '—'}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ),
-        );
-    return Row(children: [
-      tile('Patients', _stats['patients']),
-      tile('Surgeries', _stats['operations']),
-      tile('To verify', _stats['unverified']),
-    ]);
-  }
+    final shown = list?.where((c) => _match(c, filter) && hit(c)).toList() ?? [];
+    final filters = [
+      ('all', 'All patients'),
+      ('check', 'Needs checking'),
+      ('draft', 'Drafts'),
+      ('month', 'This month'),
+      ('cabg', 'CABG'),
+      ('valve', 'Valve'),
+      ('fu', 'Follow-up due'),
+    ];
 
-  Widget _patientCard(Map<String, dynamic> p) {
-    final ops = ((p['operations'] as List?) ?? []).cast<Map<String, dynamic>>().where((o) => o['deleted_at'] == null).toList()
-      ..sort((a, b) => (b['surgery_date'] ?? '').toString().compareTo((a['surgery_date'] ?? '').toString()));
-    final last = ops.isEmpty ? null : ops.first;
-    final toVerify = ops.where((o) => ((o['ai_unverified'] as List?) ?? []).isNotEmpty).length +
-        (((p['ai_unverified'] as List?) ?? []).isNotEmpty ? 1 : 0);
-    final died = ops.any((o) => o['discharge_status'] == 'Died' || o['mortality_30d'] == 'Yes');
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        title: Text((p['name'] as String?) ?? 'Unnamed patient', style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text([
-          'MR# ${p['mrn'] ?? ''}',
-          if (p['sex'] != null) p['sex'],
-          if (last != null && last['procedure_category'] != null) last['procedure_category'],
-          if (last != null && last['surgery_date'] != null) niceDate(last['surgery_date']),
-          if (ops.length > 1) '${ops.length} surgeries',
-        ].join('  ·  ')),
-        trailing: Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          if (toVerify > 0) const Chip(label: Text('to verify'), backgroundColor: aiFill, visualDensity: VisualDensity.compact),
-          if (died) const Chip(label: Text('died'), backgroundColor: Color(0xFFFBE9EC), visualDensity: VisualDensity.compact),
-          const Icon(Icons.chevron_right),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(32, 28, 32, 24),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Patients', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.3)),
+              SizedBox(height: 4),
+              Text('Cardiac surgery registry · stored encrypted on this tablet',
+                  style: TextStyle(fontSize: 15, color: C.ink3)),
+            ]),
+          ),
+          if (list != null)
+            Text('${list.length} ${list.length == 1 ? 'patient' : 'patients'}',
+                style: const TextStyle(fontSize: 15, color: C.ink3, fontFeatures: tabular)),
         ]),
-        onTap: () async {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => PatientScreen(patientId: p['id'] as String, myName: _myName)));
-          _load();
-        },
+        const SizedBox(height: 20),
+        Row(children: [
+          Expanded(
+            child: TextField(
+              controller: search,
+              onChanged: (v) => setState(() => q = v),
+              style: const TextStyle(fontSize: 16),
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search by name, MR number, procedure or surgeon',
+                prefixIcon: const Icon(Icons.search, color: C.ink4),
+                suffixIcon: q.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => setState(() {
+                              q = '';
+                              search.clear();
+                            })),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.borderStrong)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox(
+            height: 56,
+            child: FilledButton.icon(
+              onPressed: _new,
+              icon: const Icon(Icons.add),
+              label: const Text('New patient'),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final f in filters) ...[
+              Pill(
+                label: f.$2,
+                dark: true,
+                selected: filter == f.$1,
+                trailing: f.$1 == 'all' || list == null ? null : '${list.where((c) => _match(c, f.$1)).length}',
+                onTap: () => setState(() => filter = f.$1),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ]),
+        ),
+        const SizedBox(height: 16),
+        Expanded(
+          child: Container(
+            decoration: BoxDecoration(
+                color: C.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
+            clipBehavior: Clip.antiAlias,
+            child: list == null
+                ? const Center(child: CircularProgressIndicator())
+                : list.isEmpty
+                    ? _Empty(onNew: _new)
+                    : shown.isEmpty
+                        ? Center(
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              const Text('No patients match', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 6),
+                              const Text('Try another word or filter.', style: TextStyle(color: C.ink3, fontSize: 15)),
+                              const SizedBox(height: 14),
+                              OutlinedButton(
+                                  onPressed: () => setState(() {
+                                        q = '';
+                                        search.clear();
+                                        filter = 'all';
+                                      }),
+                                  child: const Text('Show all patients')),
+                            ]),
+                          )
+                        : LayoutBuilder(builder: (context, box) {
+                            final wide = box.maxWidth > 980;
+                            return Column(children: [
+                              _HeaderRow(wide: wide),
+                              Expanded(
+                                child: ListView.builder(
+                                  itemCount: shown.length,
+                                  itemBuilder: (_, i) => _Row(record: shown[i], wide: wide, onTap: () => _open(shown[i])),
+                                ),
+                              ),
+                            ]);
+                          }),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+const _headStyle = TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.ink3);
+
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow({required this.wide});
+  final bool wide;
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 44,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: const BoxDecoration(color: Color(0xFFF9FAFB), border: Border(bottom: BorderSide(color: C.border))),
+        child: Row(children: [
+          const SizedBox(width: 116, child: Text('MR No.', style: _headStyle)),
+          const Expanded(flex: 3, child: Text('Patient', style: _headStyle)),
+          if (wide) const SizedBox(width: 84, child: Text('Age / Sex', style: _headStyle)),
+          const Expanded(flex: 4, child: Text('Procedure', style: _headStyle)),
+          const SizedBox(width: 120, child: Text('Surgery date', style: _headStyle)),
+          if (wide) const SizedBox(width: 104, child: Text('EuroSCORE II', style: _headStyle, textAlign: TextAlign.right)),
+          const SizedBox(width: 24),
+          const SizedBox(width: 168, child: Text('Status', style: _headStyle)),
+        ]),
+      );
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.record, required this.wide, required this.onTap});
+  final CaseRecord record;
+  final bool wide;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = record.data;
+    const s = TextStyle(fontSize: 15, color: C.ink2);
+    final proc = [record.procedure, d['procedure_details']].where((e) => e != null && e.toString().isNotEmpty).join(' · ');
+    final es = d['euroscore2'];
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 62),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
+        child: Row(children: [
+          SizedBox(
+              width: 116,
+              child: Text(record.mrn.isEmpty ? '—' : record.mrn,
+                  style: const TextStyle(fontSize: 14, color: C.ink3, fontFeatures: tabular), overflow: TextOverflow.ellipsis)),
+          Expanded(
+              flex: 3,
+              child: Text(record.name.isEmpty ? 'No name yet' : record.name,
+                  style: TextStyle(
+                      fontSize: 15, fontWeight: FontWeight.w600, color: record.name.isEmpty ? C.ink4 : C.ink),
+                  overflow: TextOverflow.ellipsis)),
+          if (wide)
+            SizedBox(
+                width: 84,
+                child: Text(
+                    [d['age'], (d['sex'] ?? '').toString().isEmpty ? null : d['sex'].toString()[0]]
+                        .where((e) => e != null && e.toString().isNotEmpty)
+                        .join(' '),
+                    style: s)),
+          Expanded(flex: 4, child: Text(proc.isEmpty ? '—' : proc, style: s, overflow: TextOverflow.ellipsis, maxLines: 1)),
+          SizedBox(
+              width: 120,
+              child: Text(record.surgeryDate.isEmpty ? '—' : fmtDate(record.surgeryDate),
+                  style: s.copyWith(fontFeatures: tabular))),
+          if (wide)
+            SizedBox(
+                width: 104,
+                child: Text(es == null ? '—' : '$es%',
+                    textAlign: TextAlign.right, style: const TextStyle(fontSize: 15, fontFeatures: tabular))),
+          const SizedBox(width: 24),
+          SizedBox(width: 168, child: Align(alignment: Alignment.centerLeft, child: StatusChip(record))),
+        ]),
       ),
     );
   }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.onNew});
+  final VoidCallback onNew;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: const BoxDecoration(color: C.blueSoft, shape: BoxShape.circle),
+              child: const Icon(Icons.person_add_alt_1_outlined, color: C.blue, size: 34),
+            ),
+            const SizedBox(height: 16),
+            const Text('No patients yet', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            const Text('Add your first patient. Everything saves automatically as you type.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: C.ink3)),
+            const SizedBox(height: 18),
+            FilledButton.icon(onPressed: onNew, icon: const Icon(Icons.add), label: const Text('New patient')),
+          ]),
+        ),
+      );
 }

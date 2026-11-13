@@ -1,0 +1,255 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite_sqlcipher/sqflite.dart';
+import 'package:uuid/uuid.dart';
+
+import '../calc/scores.dart';
+import '../fields.dart';
+
+const _uuid = Uuid();
+
+String nowIso() => DateTime.now().toUtc().toIso8601String();
+
+/// Keys copied when the same patient has another operation.
+const patientKeys = [
+  'mrn', 'name', 'guardian', 'age', 'sex', 'phone', 'city', 'residence', 'education', 'occupation', 'payment',
+  'height_cm', 'weight_kg', 'rheumatic_history', 'hep_b', 'hep_c',
+];
+
+class Person {
+  final String id, name, role;
+  const Person(this.id, this.name, this.role);
+  bool get canDelete => role == Roles.consultant || role == Roles.registrar;
+  bool get canManageTeam => role == Roles.consultant;
+  String get initials {
+    final parts = name.replaceAll('Dr.', '').trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
+  }
+}
+
+class Roles {
+  static const consultant = 'Consultant · full access';
+  static const registrar = 'Registrar · own cases';
+  static const entry = 'Data entry only';
+  static const all = [consultant, registrar, entry];
+}
+
+class CaseRecord {
+  final String id;
+  Map<String, Object?> data;
+  Set<String> unverified;
+  String createdAt, updatedAt;
+  String? createdBy, updatedBy;
+
+  CaseRecord(this.id, this.data, this.unverified, this.createdAt, this.updatedAt, this.createdBy, this.updatedBy);
+
+  String get mrn => (data['mrn'] ?? '').toString();
+  String get name => (data['name'] ?? '').toString();
+  String get procedure => (data['procedure_category'] ?? '').toString();
+  String get surgeryDate => (data['surgery_date'] ?? '').toString();
+
+  bool applies(SectionDef s) => Fields.sectionApplies(s.id, data['procedure_category'], data['pump']);
+
+  /// Filled / applicable input fields.
+  ({int filled, int total}) progress([SectionDef? only]) {
+    var f = 0, t = 0;
+    for (final s in only == null ? Fields.sections : [only]) {
+      if (!applies(s)) continue;
+      for (final d in s.fields) {
+        if (!d.isInput) continue;
+        t++;
+        if (filled(data[d.k])) f++;
+      }
+    }
+    return (filled: f, total: t);
+  }
+
+  int get completeness {
+    final p = progress();
+    return p.total == 0 ? 0 : (p.filled * 100 / p.total).round();
+  }
+
+  CaseStatus get status {
+    if (unverified.isNotEmpty) return CaseStatus.check;
+    if (!filled(data['surgery_date'])) return CaseStatus.draft;
+    if (data['discharge_status'] == 'Alive' && !filled(data['last_followup'])) {
+      final d = DateTime.tryParse(surgeryDate);
+      if (d != null && DateTime.now().difference(d).inDays >= 30) return CaseStatus.followup;
+    }
+    if (filled(data['discharge_status'])) return CaseStatus.complete;
+    return CaseStatus.inProgress;
+  }
+
+  String get statusLabel => switch (status) {
+        CaseStatus.check => '${unverified.length} ${unverified.length == 1 ? 'value' : 'values'} to check',
+        CaseStatus.draft => 'Draft',
+        CaseStatus.followup => 'Follow-up due',
+        CaseStatus.complete => 'Complete',
+        CaseStatus.inProgress => '$completeness% filled',
+      };
+
+  CaseRecord copy() => CaseRecord(id, jsonDecode(jsonEncode(data)) as Map<String, Object?>, {...unverified}, createdAt,
+      updatedAt, createdBy, updatedBy);
+}
+
+enum CaseStatus { check, draft, followup, complete, inProgress }
+
+/// Encrypted on-device storage (SQLCipher). The database key is random and kept in the Android Keystore.
+class Store {
+  Store._(this._db);
+  final Database _db;
+  static Store? _instance;
+  static Store get i => _instance!;
+
+  static const _secure = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
+
+  static Future<Store> open() async {
+    if (_instance != null) return _instance!;
+    var key = await _secure.read(key: 'db_key');
+    if (key == null) {
+      final r = Random.secure();
+      key = base64Url.encode(List<int>.generate(32, (_) => r.nextInt(256)));
+      await _secure.write(key: 'db_key', value: key);
+    }
+    final path = p.join(await getDatabasesPath(), 'cardioreg.db');
+    final db = await openDatabase(path, password: key, version: 1, onCreate: (db, v) async {
+      await db.execute('''CREATE TABLE cases(
+        id TEXT PRIMARY KEY, mrn TEXT, name TEXT, surgery_date TEXT, procedure TEXT,
+        data TEXT NOT NULL, unverified TEXT NOT NULL DEFAULT '[]', completeness INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT, updated_by TEXT,
+        deleted INTEGER NOT NULL DEFAULT 0)''');
+      await db.execute('CREATE INDEX cases_mrn ON cases(mrn)');
+      await db.execute('''CREATE TABLE people(
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL,
+        created_at TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0)''');
+      await db.execute('''CREATE TABLE audit(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, person TEXT, action TEXT NOT NULL,
+        case_id TEXT, detail TEXT)''');
+    });
+    return _instance = Store._(db);
+  }
+
+  // ---------- Cases ----------
+
+  CaseRecord _fromRow(Map<String, Object?> r) => CaseRecord(
+        r['id'] as String,
+        (jsonDecode(r['data'] as String) as Map).cast<String, Object?>(),
+        ((jsonDecode(r['unverified'] as String) as List).map((e) => e.toString())).toSet(),
+        r['created_at'] as String,
+        r['updated_at'] as String,
+        r['created_by'] as String?,
+        r['updated_by'] as String?,
+      );
+
+  Future<List<CaseRecord>> cases() async {
+    final rows = await _db.query('cases', where: 'deleted = 0', orderBy: 'surgery_date DESC, updated_at DESC');
+    return rows.map(_fromRow).toList();
+  }
+
+  Future<List<CaseRecord>> byMrn(String mrn) async {
+    final m = mrn.trim().toUpperCase();
+    if (m.isEmpty) return [];
+    final rows = await _db.query('cases',
+        where: 'deleted = 0 AND UPPER(TRIM(mrn)) = ?', whereArgs: [m], orderBy: 'surgery_date DESC');
+    return rows.map(_fromRow).toList();
+  }
+
+  Future<CaseRecord> create(Map<String, Object?> data, Person by) async {
+    final t = nowIso();
+    final c = CaseRecord(_uuid.v4(), {...data}, {}, t, t, by.name, by.name);
+    await save(c, by, audit: false);
+    await log(by, 'create', c.id, c.mrn);
+    return c;
+  }
+
+  Future<void> save(CaseRecord c, Person by, {bool audit = true, Iterable<String> changed = const []}) async {
+    recalc(c.data);
+    c.updatedAt = nowIso();
+    c.updatedBy = by.name;
+    await _db.insert(
+        'cases',
+        {
+          'id': c.id, 'mrn': c.mrn.trim(), 'name': c.name.trim(), 'surgery_date': c.surgeryDate, 'procedure': c.procedure,
+          'data': jsonEncode(c.data), 'unverified': jsonEncode(c.unverified.toList()), 'completeness': c.completeness,
+          'created_at': c.createdAt, 'updated_at': c.updatedAt, 'created_by': c.createdBy, 'updated_by': c.updatedBy,
+          'deleted': 0,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace);
+    if (audit && changed.isNotEmpty) await log(by, 'edit', c.id, changed.join(', '));
+  }
+
+  /// Soft delete: the record leaves every list but stays recoverable in the database.
+  Future<void> delete(CaseRecord c, Person by) async {
+    await _db.update('cases', {'deleted': 1, 'updated_at': nowIso(), 'updated_by': by.name},
+        where: 'id = ?', whereArgs: [c.id]);
+    await log(by, 'delete', c.id, c.mrn);
+  }
+
+  Future<void> restore(CaseRecord c, Person by) async {
+    await _db.update('cases', {'deleted': 0}, where: 'id = ?', whereArgs: [c.id]);
+    await log(by, 'restore', c.id, c.mrn);
+  }
+
+  // ---------- People & PIN ----------
+
+  Future<List<Person>> people() async {
+    final rows = await _db.query('people', where: 'removed = 0', orderBy: 'created_at');
+    return rows.map((r) => Person(r['id'] as String, r['name'] as String, r['role'] as String)).toList();
+  }
+
+  static String _hash(String salt, String pin) {
+    // 20k rounds of SHA-256 so a copied database file cannot be brute-forced instantly.
+    List<int> h = utf8.encode('$salt:$pin');
+    for (var i = 0; i < 20000; i++) {
+      h = sha256.convert(h).bytes;
+    }
+    return base64.encode(h);
+  }
+
+  Future<Person> addPerson(String name, String role, String pin, Person? by) async {
+    final r = Random.secure();
+    final salt = base64.encode(List<int>.generate(16, (_) => r.nextInt(256)));
+    final id = _uuid.v4();
+    await _db.insert('people', {
+      'id': id, 'name': name.trim(), 'role': role, 'salt': salt, 'pin_hash': _hash(salt, pin), 'created_at': nowIso(),
+    });
+    final p = Person(id, name.trim(), role);
+    await log(by ?? p, 'person added', null, '${p.name} · $role');
+    return p;
+  }
+
+  Future<void> removePerson(Person p, Person by) async {
+    await _db.update('people', {'removed': 1}, where: 'id = ?', whereArgs: [p.id]);
+    await log(by, 'person removed', null, p.name);
+  }
+
+  Future<bool> checkPin(Person p, String pin) async {
+    final rows = await _db.query('people', columns: ['salt', 'pin_hash'], where: 'id = ?', whereArgs: [p.id]);
+    if (rows.isEmpty) return false;
+    final want = rows.first['pin_hash'] as String;
+    final got = _hash(rows.first['salt'] as String, pin);
+    var diff = want.length ^ got.length;
+    for (var i = 0; i < want.length && i < got.length; i++) {
+      diff |= want.codeUnitAt(i) ^ got.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  // ---------- Audit ----------
+
+  Future<void> log(Person by, String action, String? caseId, String? detail) =>
+      _db.insert('audit', {'at': nowIso(), 'person': by.name, 'action': action, 'case_id': caseId, 'detail': detail});
+
+  Future<List<Map<String, Object?>>> auditLog({int limit = 200}) =>
+      _db.query('audit', orderBy: 'id DESC', limit: limit);
+
+  Future<int> caseCount() async {
+    final r = await _db.rawQuery('SELECT COUNT(*) AS n FROM cases WHERE deleted = 0');
+    return (r.first['n'] as num?)?.toInt() ?? 0;
+  }
+}

@@ -1,115 +1,319 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/services.dart';
 
-import '../data.dart';
+import '../data/store.dart';
+import '../main.dart';
 import '../theme.dart';
-
-const roles = ['Consultant surgeon', 'Associate / Assistant professor', 'Registrar / Senior resident', 'Resident / Trainee',
-  'Anaesthetist', 'Perfusionist', 'Data entry'];
+import '../widgets/common.dart';
 
 class SettingsScreen extends StatefulWidget {
-  final Map<String, dynamic>? profile;
-  const SettingsScreen({super.key, this.profile});
+  const SettingsScreen({super.key, required this.person});
+  final Person person;
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
-  List<Map<String, dynamic>> _team = [];
-  final _name = TextEditingController();
-  String _role = roles.first;
+  String sec = 'team';
+  List<Person> team = [];
+  List<Map<String, Object?>> audit = [];
+  int count = 0;
 
   @override
   void initState() {
     super.initState();
-    _loadTeam();
+    _load();
   }
 
-  Future<void> _loadTeam() async {
-    try {
-      final t = await Repo.surgeons();
-      if (mounted) setState(() => _team = t);
-    } catch (_) {}
-  }
-
-  Future<void> _add() async {
-    final n = _name.text.trim();
-    if (n.isEmpty) return;
-    try {
-      await Repo.addSurgeon(n, _role);
-      _name.clear();
-      _loadTeam();
-    } catch (e) {
-      showMessage(context, 'Could not add: that name may already be in the list.', error: true);
+  Future<void> _load() async {
+    final t = await Store.i.people();
+    final a = await Store.i.auditLog(limit: 150);
+    final c = await Store.i.caseCount();
+    if (mounted) {
+      setState(() {
+        team = t;
+        audit = a;
+        count = c;
+      });
     }
+  }
+
+  Future<void> _addPerson() async {
+    final added = await showDialog<bool>(context: context, builder: (_) => _AddPerson(by: widget.person));
+    if (added == true) {
+      await _load();
+      if (mounted) toast(context, 'Person added. They can now unlock with their own PIN.');
+    }
+  }
+
+  Future<void> _remove(Person p) async {
+    final ok = await confirm(context, 'Remove ${p.name}?',
+        'They will no longer be able to unlock CardioReg. Records they entered stay, with their name.', 'Remove',
+        danger: true);
+    if (!ok) return;
+    await Store.i.removePerson(p, widget.person);
+    _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.person_outline),
-              title: Text((widget.profile?['full_name'] as String?)?.isNotEmpty == true ? widget.profile!['full_name'] as String : (user?.email ?? '')),
-              subtitle: Text('${user?.email ?? ''}  ·  role: ${widget.profile?['role'] ?? '—'}'),
-              trailing: TextButton(
-                onPressed: () => Supabase.instance.client.auth.signOut().then((_) {
-                  if (mounted) Navigator.popUntil(context, (r) => r.isFirst);
-                }),
-                child: const Text('Sign out'),
+    final menu = [
+      ('team', 'Team', '${team.length}'),
+      ('security', 'Security & audit log', ''),
+      ('about', 'Storage & about', ''),
+    ];
+    return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        width: 280,
+        padding: const EdgeInsets.fromLTRB(12, 22, 12, 12),
+        decoration: const BoxDecoration(color: C.surface, border: Border(right: BorderSide(color: C.border))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(8, 0, 8, 12),
+            child: Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+          ),
+          for (final m in menu)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Material(
+                color: sec == m.$1 ? C.blueSoft : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => setState(() => sec = m.$1),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(m.$2,
+                            style: TextStyle(
+                                fontSize: 15,
+                                color: sec == m.$1 ? C.blueDark : C.ink2,
+                                fontWeight: sec == m.$1 ? FontWeight.w600 : FontWeight.w500)),
+                      ),
+                      Text(m.$3, style: const TextStyle(fontSize: 13, color: C.ink4)),
+                    ]),
+                  ),
+                ),
               ),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text('Surgeons & team', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-          const Text('These names appear in the operating surgeon, assistant and “data entered by” fields.',
-              style: TextStyle(color: Colors.black54)),
+          const Spacer(),
+          OutlinedButton.icon(onPressed: Session.i.lock, icon: const Icon(Icons.lock_outline), label: const Text('Lock now')),
           const SizedBox(height: 8),
-          Card(
-            child: Column(children: [
-              ..._team.map((s) => ListTile(
-                    title: Text(s['name'] as String),
-                    subtitle: Text((s['role_title'] as String?) ?? ''),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: 'Remove',
-                      onPressed: () async {
-                        await Repo.removeSurgeon(s['id'] as String);
-                        _loadTeam();
-                      },
-                    ),
-                  )),
-              if (_team.isEmpty) const ListTile(title: Text('No team members yet.')),
-              Padding(
-                padding: const EdgeInsets.all(12),
+          Text('Signed in as ${widget.person.name}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: C.ink3)),
+        ]),
+      ),
+      Expanded(
+        child: ListView(padding: const EdgeInsets.fromLTRB(32, 26, 32, 32), children: [
+          if (sec == 'team') ..._team(),
+          if (sec == 'security') ..._security(),
+          if (sec == 'about') ..._about(),
+        ]),
+      ),
+    ]);
+  }
+
+  List<Widget> _team() => [
+        Row(children: [
+          const Expanded(child: Text('Team', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+          if (widget.person.canManageTeam)
+            FilledButton.icon(onPressed: _addPerson, icon: const Icon(Icons.person_add_alt), label: const Text('Add person')),
+        ]),
+        const SizedBox(height: 16),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (final p in team)
+              Container(
+                constraints: const BoxConstraints(minHeight: 72),
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
                 child: Row(children: [
-                  Expanded(child: TextField(controller: _name, decoration: const InputDecoration(labelText: 'Dr name'))),
-                  const SizedBox(width: 8),
+                  CircleAvatar(
+                      radius: 22,
+                      backgroundColor: C.muted,
+                      child: Text(p.initials, style: const TextStyle(fontWeight: FontWeight.w700, color: C.ink2))),
+                  const SizedBox(width: 14),
                   Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: _role,
-                      isExpanded: true,
-                      items: roles.map((r) => DropdownMenuItem(value: r, child: Text(r, overflow: TextOverflow.ellipsis))).toList(),
-                      onChanged: (v) => setState(() => _role = v ?? roles.first),
-                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.id == widget.person.id ? '${p.name} (you)' : p.name,
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                      Text(p.role, style: const TextStyle(fontSize: 13, color: C.ink3)),
+                    ]),
                   ),
-                  const SizedBox(width: 8),
-                  FilledButton(onPressed: _add, child: const Text('Add')),
+                  if (widget.person.canManageTeam && p.id != widget.person.id)
+                    TextButton(
+                        style: TextButton.styleFrom(foregroundColor: C.red),
+                        onPressed: () => _remove(p),
+                        child: const Text('Remove')),
                 ]),
               ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        const Text(
+            'Each person unlocks with their own PIN. Every record shows who created it and who changed it last. '
+            'Data entry accounts cannot delete records or manage the team.',
+            style: TextStyle(fontSize: 14, color: C.ink3, height: 1.45)),
+      ];
+
+  List<Widget> _security() => [
+        const Text('Security', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 16),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            _infoRow('Encryption', 'All records are in an encrypted database (SQLCipher, AES-256). The key is kept in the Android Keystore.'),
+            _infoRow('Auto-lock', 'Locks after 2 minutes without a touch, and when the app is left in the background.'),
+            _infoRow('Wrong PINs', 'After 5 wrong PINs, unlocking pauses for 30 seconds.'),
+          ]),
+        ),
+        const SizedBox(height: 24),
+        const Text('Audit log', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text('Most recent first', style: TextStyle(fontSize: 13, color: C.ink3)),
+        const SizedBox(height: 10),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            if (audit.isEmpty)
+              const Padding(padding: EdgeInsets.all(18), child: Text('Nothing yet.', style: TextStyle(color: C.ink3))),
+            for (final a in audit)
+              Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(
+                      width: 150,
+                      child: Text(_when(a['at']), style: const TextStyle(fontSize: 13, color: C.ink3, fontFeatures: tabular))),
+                  SizedBox(width: 160, child: Text('${a['person'] ?? ''}', style: const TextStyle(fontSize: 14))),
+                  SizedBox(
+                      width: 110,
+                      child: Text('${a['action']}', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600))),
+                  Expanded(
+                      child: Text('${a['detail'] ?? ''}',
+                          style: const TextStyle(fontSize: 13, color: C.ink3), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                ]),
+              ),
+          ]),
+        ),
+      ];
+
+  List<Widget> _about() => [
+        const Text('Storage & about', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 16),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            _infoRow('Records on this tablet', '$count'),
+            _infoRow('Where data is kept', 'Only on this tablet. Nothing is sent anywhere. Google Drive backup comes in the next update.'),
+            _infoRow('Version', 'CardioReg 2.1 · step 1 (records, scores, team)'),
+          ]),
+        ),
+      ];
+
+  Widget _infoRow(String a, String b) => Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 220, child: Text(a, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
+          Expanded(child: Text(b, style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.4))),
+        ]),
+      );
+
+  static String _when(Object? iso) {
+    final d = DateTime.tryParse('${iso ?? ''}')?.toLocal();
+    if (d == null) return '';
+    return '${fmtDate(isoDate(d))} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+  }
+}
+
+class _AddPerson extends StatefulWidget {
+  const _AddPerson({required this.by});
+  final Person by;
+  @override
+  State<_AddPerson> createState() => _AddPersonState();
+}
+
+class _AddPersonState extends State<_AddPerson> {
+  final name = TextEditingController();
+  final pin = TextEditingController();
+  final pin2 = TextEditingController();
+  String role = Roles.registrar;
+  String? error;
+  bool busy = false;
+
+  Future<void> _save() async {
+    final problem = name.text.trim().isEmpty
+        ? 'Enter a name.'
+        : !RegExp(r'^\d{6}$').hasMatch(pin.text)
+            ? 'The PIN must be 6 digits.'
+            : pin.text != pin2.text
+                ? 'The two PINs are different.'
+                : null;
+    if (problem != null) {
+      setState(() => error = problem);
+      return;
+    }
+    setState(() => busy = true);
+    await Store.i.addPerson(name.text, role, pin.text, widget.by);
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final digits = [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)];
+    return AlertDialog(
+      title: const Text('Add person', style: TextStyle(fontWeight: FontWeight.w700)),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(
+                controller: name,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Name')),
+            const SizedBox(height: 16),
+            const Text('Access', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final r in Roles.all) Pill(label: r, selected: role == r, onTap: () => setState(() => role = r)),
             ]),
-          ),
-          const SizedBox(height: 24),
-          const Text('Photos are read by Claude on the server to fill fields and are never stored. '
-              'Always check purple (AI-filled) fields before saving. Use with patient consent and your hospital’s ethics approval.',
-              style: TextStyle(color: Colors.black54, fontSize: 12)),
-        ],
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                    controller: pin,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: digits,
+                    decoration: const InputDecoration(labelText: '6-digit PIN')),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                    controller: pin2,
+                    obscureText: true,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: digits,
+                    decoration: const InputDecoration(labelText: 'Same PIN again')),
+              ),
+            ]),
+            if (error != null) ...[
+              const SizedBox(height: 12),
+              Text(error!, style: const TextStyle(color: C.red, fontWeight: FontWeight.w600)),
+            ],
+          ]),
+        ),
       ),
+      actions: [
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: busy ? null : _save, child: const Text('Add person')),
+      ],
     );
   }
 }

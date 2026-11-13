@@ -17,25 +17,21 @@ class FieldDef {
   final List<FieldCol>? cols;
   final String? help;
   const FieldDef(this.k, this.label, this.type, this.section, this.opts, this.cols, this.help);
+  bool get isCalc => type == 'c';
+  bool get isInput => type != 'c';
 }
 
 class SectionDef {
   final String id, title;
   final List<FieldDef> fields;
   const SectionDef(this.id, this.title, this.fields);
+  int get inputCount => fields.where((f) => f.isInput).length;
 }
 
-/// The same 225-field list as the database (tools/fields.json).
+/// The 225-field registry (assets/fields.json, same list as the v1 web app).
 class Fields {
   static List<SectionDef> sections = [];
   static final Map<String, FieldDef> byKey = {};
-
-  static const patientKeys = {'mrn', 'name', 'guardian', 'phone', 'sex', 'city', 'residence', 'education', 'occupation',
-    'payment', 'hep_b', 'hep_c', 'rheumatic_history'};
-  static const peopleKeys = {'surgeon', 'assistant', 'entered_by'};
-  static const peopleColumn = {'surgeon': 'surgeon_id', 'assistant': 'assistant_id', 'entered_by': 'entered_by'};
-  static const listTable = {'graft_list': 'grafts', 'inr_log': 'inr_readings'};
-  static Set<String> followupKeys = {};
 
   static Future<void> load() async {
     final raw = jsonDecode(await rootBundle.loadString('assets/fields.json')) as List;
@@ -54,19 +50,43 @@ class Fields {
     byKey
       ..clear()
       ..addEntries(sections.expand((s) => s.fields).map((f) => MapEntry(f.k, f)));
-    followupKeys = sections.firstWhere((s) => s.id == 'fu').fields.map((f) => f.k).toSet();
   }
 
-  /// Which table a field is stored in.
-  static String table(String k) {
-    if (patientKeys.contains(k)) return 'patients';
-    if (followupKeys.contains(k)) return 'followups';
-    return 'operations';
+  /// Procedure templates: which sections apply. Hidden sections keep their data.
+  static bool sectionApplies(String sectionId, Object? procedure, Object? pump) {
+    final p = (procedure ?? '').toString();
+    if (p.isEmpty || p == 'Other') return true;
+    final cabg = p.contains('CABG');
+    final valve = p.contains('Valve');
+    switch (sectionId) {
+      case 'cabg':
+        return cabg;
+      case 'valve':
+      case 'ac':
+        return valve;
+      case 'cpb':
+        return pump != 'Off-pump';
+      default:
+        return true;
+    }
   }
 
-  /// Operation columns the app writes (not calculated, not people, not lists, not follow-up).
-  static Iterable<FieldDef> get operationInputs => byKey.values.where((f) =>
-      f.type != 'c' && f.type != 'l' && !patientKeys.contains(f.k) && !peopleKeys.contains(f.k) && !followupKeys.contains(f.k));
+  static const procedures = ['CABG', 'Valve', 'CABG + Valve', 'Congenital', 'Aortic', 'Other'];
 
-  static int get inputCount => byKey.values.where((f) => f.type != 'c').length;
+  static const templateNotes = {
+    'CABG': 'Shows coronary anatomy, SYNTAX and grafts. Hides valve and anticoagulation.',
+    'Valve': 'Shows valve details and anticoagulation with INR tracking. Hides grafts.',
+    'CABG + Valve': 'Shows everything for both.',
+    'Congenital': 'Hides grafts, valve and anticoagulation sections.',
+    'Aortic': 'Hides grafts, valve and anticoagulation sections.',
+    'Other': 'Shows all sections.',
+  };
+}
+
+/// Whether a value counts as filled.
+bool filled(Object? v) {
+  if (v == null) return false;
+  if (v is List) return v.isNotEmpty;
+  if (v is Map) return v.isNotEmpty;
+  return v.toString().trim().isNotEmpty;
 }

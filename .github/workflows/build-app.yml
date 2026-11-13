@@ -27,21 +27,20 @@ jobs:
           cache: true
       - name: Build
         working-directory: app
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -o pipefail
           {
             flutter --version
             flutter create --platforms=android --org pk.cardioreg --project-name cardioreg .
-            rm -rf test
+            rm -f test/widget_test.dart
+            # Same signing key on every build, so a new APK installs over the old one and keeps the data.
+            mkdir -p ~/.android && cp signing/cardioreg.keystore ~/.android/debug.keystore
             M=android/app/src/main/AndroidManifest.xml
-            grep -q 'android.permission.INTERNET' $M || sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' $M
             sed -i 's#android:label="cardioreg"#android:label="CardioReg"#' $M
             flutter pub get
             flutter analyze --no-fatal-infos --no-fatal-warnings
-            flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+            flutter test
+            flutter build apk --release
           } 2>&1 | tee ../build.log
       - name: Publish APK
         uses: softprops/action-gh-release@v2

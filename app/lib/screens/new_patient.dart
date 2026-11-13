@@ -1,0 +1,205 @@
+import 'package:flutter/material.dart';
+
+import '../data/store.dart';
+import '../fields.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+
+/// Step 1: MR number (finds old patients first). Step 2: procedure template.
+/// Returns the new record to the caller, which opens it.
+class NewPatientScreen extends StatefulWidget {
+  const NewPatientScreen({super.key, required this.person});
+  final Person person;
+  @override
+  State<NewPatientScreen> createState() => _NewPatientScreenState();
+}
+
+class _NewPatientScreenState extends State<NewPatientScreen> {
+  final mr = TextEditingController();
+  final name = TextEditingController();
+  List<CaseRecord> matches = [];
+  String? proc;
+  bool busy = false;
+  int _lookup = 0;
+
+  Future<void> _check(String v) async {
+    final n = ++_lookup;
+    final m = await Store.i.byMrn(v);
+    if (mounted && n == _lookup) setState(() => matches = m);
+  }
+
+  Future<void> _create({CaseRecord? from}) async {
+    setState(() => busy = true);
+    final data = <String, Object?>{
+      'mrn': mr.text.trim().toUpperCase(),
+      if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
+      if (proc != null) 'procedure_category': proc,
+      'surgeon': widget.person.name,
+      'entered_by': widget.person.name,
+    };
+    if (from != null) {
+      for (final k in patientKeys) {
+        if (filled(from.data[k])) data[k] = from.data[k];
+      }
+    }
+    final c = await Store.i.create(data, widget.person);
+    if (mounted) Navigator.of(context).pop(c);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasMr = mr.text.trim().length >= 2;
+    final old = matches.isEmpty ? null : matches.first;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(children: [
+          Container(
+            height: 76,
+            padding: const EdgeInsets.only(left: 12, right: 28),
+            decoration: const BoxDecoration(color: C.surface, border: Border(bottom: BorderSide(color: C.border))),
+            child: Row(children: [
+              IconButton(
+                  tooltip: 'Cancel',
+                  iconSize: 24,
+                  style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close)),
+              const SizedBox(width: 8),
+              const Text('Add a patient', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const _Step('1 · MR number', '— we check for old patients first'),
+                    TextField(
+                      controller: mr,
+                      autofocus: true,
+                      textCapitalization: TextCapitalization.characters,
+                      style: const TextStyle(fontSize: 20, fontFeatures: tabular),
+                      decoration: const InputDecoration(hintText: 'e.g. MR-240871', labelText: 'MR / Hospital number'),
+                      onChanged: (v) {
+                        setState(() {});
+                        _check(v);
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    if (old != null)
+                      _OldPatient(
+                        record: old,
+                        count: matches.length,
+                        onOpen: () => Navigator.of(context).pop(old),
+                        onNewOp: busy ? null : () => _create(from: old),
+                      )
+                    else if (hasMr) ...[
+                      const Text('New patient — not found on this tablet',
+                          style: TextStyle(fontSize: 14, color: C.greenInk, fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: name,
+                        textCapitalization: TextCapitalization.words,
+                        style: const TextStyle(fontSize: 18),
+                        decoration: const InputDecoration(labelText: 'Patient name (optional now)'),
+                      ),
+                    ],
+                    const SizedBox(height: 28),
+                    const _Step('2 · Procedure', '— hides sections that don’t apply'),
+                    Wrap(spacing: 10, runSpacing: 10, children: [
+                      for (final p in Fields.procedures)
+                        Pill(label: p, dark: true, selected: proc == p, onTap: () => setState(() => proc = proc == p ? null : p)),
+                    ]),
+                    const SizedBox(height: 10),
+                    Text(proc == null ? 'You can choose this later. All sections show until you do.' : Fields.templateNotes[proc]!,
+                        style: const TextStyle(fontSize: 14, color: C.ink3)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            height: 84,
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            decoration: const BoxDecoration(color: C.surface, border: Border(top: BorderSide(color: C.border))),
+            child: Row(children: [
+              const Expanded(
+                child: Text('Everything saves automatically. You can leave any field empty and come back.',
+                    style: TextStyle(fontSize: 14, color: C.ink3)),
+              ),
+              SizedBox(
+                height: 56,
+                child: FilledButton(
+                  onPressed: !hasMr || busy || old != null ? null : () => _create(),
+                  child: const Text('Create record'),
+                ),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Step extends StatelessWidget {
+  const _Step(this.title, this.note);
+  final String title, note;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Text.rich(TextSpan(children: [
+          TextSpan(text: title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          TextSpan(text: ' $note', style: const TextStyle(fontSize: 16, color: C.ink3)),
+        ])),
+      );
+}
+
+class _OldPatient extends StatelessWidget {
+  const _OldPatient({required this.record, required this.count, required this.onOpen, required this.onNewOp});
+  final CaseRecord record;
+  final int count;
+  final VoidCallback onOpen;
+  final VoidCallback? onNewOp;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = record.data;
+    final who = [record.name.isEmpty ? 'No name' : record.name, d['age'], d['sex']]
+        .where((e) => e != null && e.toString().isNotEmpty)
+        .join(', ');
+    final last = [record.procedure, record.surgeryDate.isEmpty ? null : 'on ${fmtDate(record.surgeryDate)}']
+        .where((e) => e != null && e.isNotEmpty)
+        .join(' ');
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+            color: C.blueSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFA4BCFD))),
+        child: Row(children: [
+          CircleAvatar(
+              radius: 22,
+              backgroundColor: C.blue,
+              child: Text(Person('', record.name.isEmpty ? '?' : record.name, '').initials,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Already in CardioReg: $who', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(
+                  [if (last.isNotEmpty) last, if (count > 1) '$count operations on record'].join(' · '),
+                  style: const TextStyle(fontSize: 13, color: C.ink2)),
+            ]),
+          ),
+          OutlinedButton(onPressed: onOpen, child: const Text('Open record')),
+          const SizedBox(width: 10),
+          FilledButton(onPressed: onNewOp, child: const Text('Add new operation')),
+        ]),
+      ),
+    );
+  }
+}
