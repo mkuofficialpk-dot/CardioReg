@@ -2,6 +2,8 @@
 // Ported one-to-one from CardioReg v1 (checked against the same reference values).
 import 'dart:math' as math;
 
+import '../data/icu.dart' show applyIcu;
+
 /// Reads a number from a form value ("1.4", 1.4, "", null).
 double? toNum(Object? v) {
   if (v == null) return null;
@@ -163,4 +165,5 @@ void recalc(Map<String, Object?> f) {
       f[e.key] = v is double && (e.key == 'crcl' || e.key == 'ttr') ? v.toInt() : v;
     }
   }
+  applyIcu(f); // ICU timeline → ICU results + fills ventilation hours, AKI, drains… (never over typed values)
 }

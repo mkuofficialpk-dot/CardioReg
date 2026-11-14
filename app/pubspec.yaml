@@ -1,7 +1,7 @@
 name: cardioreg
 description: CardioReg — cardiac surgery registry for patient records and research. Data stays on the tablet, encrypted.
 publish_to: 'none'
-version: 2.7.1+12
+version: 2.8.0+13
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

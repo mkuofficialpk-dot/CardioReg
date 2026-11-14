@@ -9,6 +9,7 @@ import '../main.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup.dart';
+import 'icu_panel.dart' show IcuDrugSettings;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.person});
@@ -81,6 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('reader', 'Claude Reader setup', ''),
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
+      ('icu', 'ICU drugs', ''),
       ('help', 'Help: how to…', ''),
       ('about', 'Storage & about', ''),
     ];
@@ -106,6 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (sec == 'reader') ..._reader(),
         if (sec == 'team') ..._team(),
         if (sec == 'security') ..._security(),
+        if (sec == 'icu') const IcuDrugSettings(),
         if (sec == 'help') ..._help(),
         if (sec == 'about') ..._about(),
       ]);
@@ -159,7 +162,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (sec == 'reader') ..._reader(),
         if (sec == 'team') ..._team(),
           if (sec == 'security') ..._security(),
-          if (sec == 'help') ..._help(),
+          if (sec == 'icu') const IcuDrugSettings(),
+        if (sec == 'help') ..._help(),
         if (sec == 'about') ..._about(),
         ]),
       ),
@@ -444,6 +448,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'Send photos of the file to that project. Copy Claude’s reply.',
       'New patient › Import from Claude. Review New / Different / Same values, then Add.',
       'Confirm each amber value in the record.',
+    ]),
+    (Icons.monitor_heart_outlined, 'Record an ICU stay', [
+      'Open the patient › ICU stay › Start ICU record.',
+      'Set the ICU arrival time first (written at the top of the flow sheet). Every hour is counted from it.',
+      'Add hour for each column of the sheet: vitals, GCS, support, urine, drains and infusions in mL/h.',
+      'Add events (intubated, extubated, blood, back to theatre), ABG / labs, and shift fluid totals.',
+      'Ventilation hours, ICU hours, VIS, AKI, drains and fluid balance are worked out and filled in for you.',
     ]),
     (Icons.manage_search, 'Find a group of patients', [
       'Explore › Filter. Tap a quick filter or Add filter for any field.',

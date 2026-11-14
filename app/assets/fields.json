@@ -1731,6 +1731,60 @@
   ]
  },
  {
+  "id": "icu",
+  "title": "ICU stay",
+  "fields": [
+   {
+    "k": "icu_vis_max",
+    "label": "Max VIS in ICU",
+    "type": "c",
+    "help": "Highest vasoactive-inotropic score from the drug chart"
+   },
+   {
+    "k": "icu_inotrope_hrs",
+    "label": "Hours on inotropes",
+    "type": "c",
+    "help": "Hourly readings with any inotrope or vasopressor running"
+   },
+   {
+    "k": "icu_uo_aki_stage",
+    "label": "AKI stage by urine (KDIGO)",
+    "type": "c",
+    "help": "From hourly urine mL/kg/h"
+   },
+   {
+    "k": "icu_peak_lactate",
+    "label": "Peak ICU lactate (mmol/L)",
+    "type": "c",
+    "help": "Highest lactate in ICU ABGs"
+   },
+   {
+    "k": "icu_balance_d1",
+    "label": "Fluid balance, day 1 (mL)",
+    "type": "c",
+    "help": "Intake minus output, first flow sheet"
+   },
+   {
+    "k": "icu_balance_d2",
+    "label": "Cumulative balance to day 2 (mL)",
+    "type": "c",
+    "help": "Days 1–2"
+   },
+   {
+    "k": "icu_balance_d3",
+    "label": "Cumulative balance to day 3 (mL)",
+    "type": "c",
+    "help": "Days 1–3"
+   },
+   {
+    "k": "icu_prbc_units",
+    "label": "PRBC units in ICU",
+    "type": "c",
+    "help": "From blood events"
+   }
+  ]
+ },
+ {
   "id": "postop",
   "title": "Post-op course & outcome",
   "fields": [

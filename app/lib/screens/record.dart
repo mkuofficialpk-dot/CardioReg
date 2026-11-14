@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' as calc;
 import '../data/checks.dart';
+import '../data/icu.dart' show icuFilledKeys;
 import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'case_summary.dart';
+import 'icu_panel.dart';
 import 'import.dart';
 import 'scan.dart';
 import 'syntax.dart';
@@ -83,6 +85,13 @@ class _RecordScreenState extends State<RecordScreen> {
     }
     rec.unverified.remove(k);
     calc.recalc(rec.data);
+    if (k == '_icu') {
+      // The ICU timeline may have filled other fields (ventilation hours, drains…): refresh their boxes.
+      for (final e in ctrls.entries) {
+        final t = filled(rec.data[e.key]) ? '${rec.data[e.key]}' : '';
+        if (e.value.text != t) e.value.text = t;
+      }
+    }
     _changed.add(k);
     setState(() => save = _Save.pending);
     _timer?.cancel();
@@ -375,7 +384,7 @@ class _RecordScreenState extends State<RecordScreen> {
         children: [
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Expanded(child: Text(sec.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
-            Text('${p.filled} of ${p.total} filled', style: const TextStyle(fontSize: 14, color: C.ink3)),
+            if (p.total > 0) Text('${p.filled} of ${p.total} filled', style: const TextStyle(fontSize: 14, color: C.ink3)),
           ]),
           if (toCheck > 0) ...[
             const SizedBox(height: 14),
@@ -415,6 +424,16 @@ class _RecordScreenState extends State<RecordScreen> {
             ),
           ],
           const SizedBox(height: 18),
+          if (sec.id == 'icu') ...[
+            IcuPanel(data: rec.data, onChanged: (v) => _set('_icu', v)),
+            const SizedBox(height: 22),
+            const Text('Worked out from the ICU record', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            const Text('Ventilation hours, ICU hours, re-intubation, drains, peak creatinine and AKI are also filled in '
+                'Post-op course (marked “from ICU”). Typing your own value there always wins.',
+                style: TextStyle(fontSize: 13, color: C.ink3)),
+            const SizedBox(height: 14),
+          ],
           Wrap(spacing: 18, runSpacing: 18, children: [
             for (final f in sec.fields)
               SizedBox(width: _fullWidth(f) || !twoCol ? box.maxWidth - pad : colW, child: _field(f)),
@@ -511,6 +530,16 @@ class _RecordScreenState extends State<RecordScreen> {
           child: Text(f.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2))),
       if (f.k == 'syntax_score')
         TextButton.icon(onPressed: _openSyntax, icon: const Icon(Icons.calculate_outlined, size: 18), label: const Text('Calculator')),
+      if (icuFilledKeys(rec.data).contains(f.k))
+        InkWell(
+          onTap: () => _go('icu'),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: C.autoBg, borderRadius: BorderRadius.circular(20)),
+            child: const Text('from ICU', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: C.autoInk)),
+          ),
+        ),
     ]);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       labelRow,
