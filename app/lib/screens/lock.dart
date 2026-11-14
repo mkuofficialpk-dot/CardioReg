@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/biometric.dart';
 import '../data/store.dart';
 import '../main.dart';
 import '../theme.dart';
@@ -20,6 +21,8 @@ class _LockScreenState extends State<LockScreen> {
   int fails = 0;
   DateTime? waitUntil;
   bool checking = false;
+  bool bioOn = false;
+  bool _autoTried = false;
 
   @override
   void initState() {
@@ -34,7 +37,43 @@ class _LockScreenState extends State<LockScreen> {
     if (waitUntil != null && waitUntil!.isAfter(DateTime.now())) {
       error = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.';
     }
-    if (mounted) setState(() => people = p);
+    final last = await Prefs.get('last_person');
+    final idx = p.indexWhere((x) => x.id == last);
+    if (mounted) {
+      setState(() {
+        people = p;
+        if (idx >= 0) who = idx;
+      });
+    }
+    await _checkBio(autoPrompt: true);
+  }
+
+  Future<void> _checkBio({bool autoPrompt = false}) async {
+    final list = people;
+    if (list == null || list.isEmpty) return;
+    final p = list[who.clamp(0, list.length - 1)];
+    final on = await Biometric.enabledFor(p) && await Biometric.available();
+    if (!mounted) return;
+    setState(() => bioOn = on);
+    if (on && autoPrompt && !_autoTried) {
+      _autoTried = true;
+      _bio();
+    }
+  }
+
+  Future<void> _bio() async {
+    final p = people![who];
+    final ok = await Biometric.verify('Unlock CardioReg as ${p.name}');
+    if (!ok || !mounted) return;
+    await _unlocked(p, 'fingerprint');
+  }
+
+  Future<void> _unlocked(Person p, String how) async {
+    await Prefs.set('pin_fails', null);
+    await Prefs.set('pin_wait', null);
+    await Prefs.set('last_person', p.id);
+    await Store.i.log(p, 'unlock', null, how);
+    Session.i.unlock(p);
   }
 
   static String _clock(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
@@ -61,10 +100,7 @@ class _LockScreenState extends State<LockScreen> {
     final ok = await Store.i.checkPin(p, pin);
     if (!mounted) return;
     if (ok) {
-      await Prefs.set('pin_fails', null);
-      await Prefs.set('pin_wait', null);
-      await Store.i.log(p, 'unlock', null, null);
-      Session.i.unlock(p);
+      await _unlocked(p, 'PIN');
       return;
     }
     // Wrong PIN. The count survives closing the app. From the 5th wrong PIN the wait doubles each time, up to 1 hour.
@@ -117,11 +153,14 @@ class _LockScreenState extends State<LockScreen> {
           const SizedBox(height: 24),
           Wrap(spacing: 14, runSpacing: 14, alignment: WrapAlignment.center, children: [
             for (var i = 0; i < list.length; i++)
-              _PersonTile(person: list[i], selected: i == who, onTap: () => setState(() {
-                    who = i;
-                    pin = '';
-                    error = null;
-                  })),
+              _PersonTile(person: list[i], selected: i == who, onTap: () {
+                setState(() {
+                  who = i;
+                  pin = '';
+                  error = null;
+                });
+                _checkBio();
+              }),
           ]),
           const SizedBox(height: 28),
           Text('Enter PIN for ${p.name}', style: const TextStyle(fontSize: 15, color: C.ink2)),
@@ -150,6 +189,15 @@ class _LockScreenState extends State<LockScreen> {
             ),
           ),
           PinPad(onKey: _press),
+          if (bioOn) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
+              onPressed: _bio,
+              icon: const Icon(Icons.fingerprint),
+              label: const Text('Use fingerprint'),
+            ),
+          ],
         ]),
       ),
     );

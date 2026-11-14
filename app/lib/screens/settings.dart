@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/biometric.dart';
 import '../data/import_parser.dart';
 import '../data/secure_window.dart';
 import '../data/store.dart';
@@ -20,6 +21,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String sec = 'backup';
   bool shots = false;
   String unit = '';
+  bool bioAvail = false, bioOn = false;
   List<Person> team = [];
   List<Map<String, Object?>> audit = [];
   List<CaseRecord> trash = [];
@@ -37,11 +39,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final c = await Store.i.caseCount();
     final sh = await Prefs.allowScreenshots();
     final un = await Prefs.get('unit_name') ?? '';
+    final ba = await Biometric.available();
+    final bo = await Biometric.enabledFor(widget.person);
     final tr = (await Store.i.deletedCases()).where(widget.person.canSee).toList();
     if (mounted) {
       setState(() {
         shots = sh;
         unit = un;
+        bioAvail = ba;
+        bioOn = bo;
         trash = tr;
         team = t;
         audit = a;
@@ -75,6 +81,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('reader', 'Claude Reader setup', ''),
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
+      ('help', 'Help: how to…', ''),
       ('about', 'Storage & about', ''),
     ];
     if (isPhone(context)) {
@@ -99,6 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (sec == 'reader') ..._reader(),
         if (sec == 'team') ..._team(),
         if (sec == 'security') ..._security(),
+        if (sec == 'help') ..._help(),
         if (sec == 'about') ..._about(),
       ]);
     }
@@ -151,7 +159,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           if (sec == 'reader') ..._reader(),
         if (sec == 'team') ..._team(),
           if (sec == 'security') ..._security(),
-          if (sec == 'about') ..._about(),
+          if (sec == 'help') ..._help(),
+        if (sec == 'about') ..._about(),
         ]),
       ),
     ]);
@@ -342,6 +351,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: SwitchListTile(
+            value: bioOn,
+            onChanged: !bioAvail
+                ? null
+                : (v) async {
+                    if (v) {
+                      final ok = await Biometric.verify('Confirm your fingerprint to turn on fingerprint unlock');
+                      if (!ok) return;
+                    }
+                    await Biometric.setEnabled(widget.person, v);
+                    await Store.i.log(widget.person, v ? 'fingerprint on' : 'fingerprint off', null, null);
+                    setState(() => bioOn = v);
+                  },
+            secondary: const Icon(Icons.fingerprint, color: C.blue),
+            title: Text('Fingerprint unlock for ${widget.person.name}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            subtitle: Text(
+                bioAvail
+                    ? 'Unlock with your fingerprint. Your PIN keeps working too. Each person turns this on for themselves.'
+                    : 'This device has no fingerprint set up. Add one in Android settings first.',
+                style: const TextStyle(fontSize: 14, color: C.ink3)),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: SwitchListTile(
             value: shots,
             onChanged: widget.person.canManageTeam
                 ? (v) async {
@@ -392,6 +426,107 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ];
 
+  static const _guides = <(IconData, String, List<String>)>[
+    (Icons.person_add_alt, 'Add a patient', [
+      'Patients › New patient.',
+      'Type the MR number. If the patient already exists, open the record or add a new operation.',
+      'Choose the procedure — sections that don’t apply are hidden.',
+      'Choose how to fill it: type, scan a printed form, or import from Claude. Everything saves as you type.',
+    ]),
+    (Icons.document_scanner_outlined, 'Scan a printed form', [
+      'New patient › Scan printed form (or ⋮ › Scan inside a record).',
+      'Photograph the pages flat and well lit. The text is read on the tablet — no internet.',
+      'Check each value against the page (tap a page to zoom), then Add values.',
+      'In the record, amber values still need Confirm. Handwriting reads better with Import from Claude.',
+    ]),
+    (Icons.content_paste_go_outlined, 'Import a handwritten file with Claude', [
+      'One time: Settings › Claude Reader setup › Copy instructions, and paste them into a Claude project.',
+      'Send photos of the file to that project. Copy Claude’s reply.',
+      'New patient › Import from Claude. Review New / Different / Same values, then Add.',
+      'Confirm each amber value in the record.',
+    ]),
+    (Icons.manage_search, 'Find a group of patients', [
+      'Explore › Filter. Tap a quick filter or Add filter for any field.',
+      'The count updates instantly. Combine filters; use Match any for “either”.',
+      'Save group keeps the rule; new matching patients join automatically.',
+    ]),
+    (Icons.insights_outlined, 'Analyse a group', [
+      'Explore › Analyse. Describe gives a Table 1; Compare splits by any field and picks the right test.',
+      'Outcomes shows rates with 95% confidence intervals; Trends and Risk check show charts.',
+      'PDF report, CSV or Copy shares the result. Ask Claude sends the data without names.',
+    ]),
+    (Icons.ios_share, 'Give evidence or data to someone', [
+      'Patients › Export (or Explore › Export for a filtered group).',
+      'Case log for evidence, Full dataset for research, or Columns I choose.',
+      'Turn on Hide names before sharing outside the team.',
+    ]),
+    (Icons.picture_as_pdf_outlined, 'Print a case summary', [
+      'Open the patient › ⋮ › Case summary.',
+      'Print or share the PDF. You can hide the name or leave out unchecked values.',
+    ]),
+    (Icons.event_note_outlined, 'Do follow-ups', [
+      'Patients › Follow-ups shows overdue, this week and later.',
+      'Tap a patient, enter the visit date and findings in the Follow-up section. The next review is scheduled automatically.',
+    ]),
+    (Icons.cloud_done_outlined, 'Keep data safe', [
+      'Settings › Backup & restore › Turn on automatic backup, and choose Google Drive once.',
+      'Write the backup password on paper. Without it, backups cannot be opened.',
+      'New tablet: install CardioReg › Restore from a backup.',
+    ]),
+    (Icons.delete_outline, 'Undo or recover', [
+      'Undo in the record reverses recent changes.',
+      'Deleted records go to Settings › Recently deleted, where they can be restored.',
+    ]),
+  ];
+
+  List<Widget> _help() => [
+        const Text('Help: how to…', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        const Text('Short steps for every feature.', style: TextStyle(fontSize: 14, color: C.ink3)),
+        const SizedBox(height: 16),
+        Panel(
+          padding: EdgeInsets.zero,
+          child: Column(children: [
+            for (final g in _guides)
+              Theme(
+                data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  leading: Icon(g.$1, color: C.blue),
+                  title: Text(g.$2, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                  childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0; i < g.$3.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          CircleAvatar(
+                              radius: 12,
+                              backgroundColor: C.blueSoft,
+                              child: Text('${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.blueDark))),
+                          const SizedBox(width: 10),
+                          Expanded(child: Text(g.$3[i], style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.45))),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () async {
+              await Prefs.set('explore_tip_seen', null);
+              if (mounted) toast(context, 'The Explore tip will show again next time you open Explore.');
+            },
+            icon: const Icon(Icons.lightbulb_outline),
+            label: const Text('Show the Explore tip again'),
+          ),
+        ),
+      ];
+
   List<Widget> _about() => [
         const Text('Storage & about', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 16),
@@ -418,7 +553,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             _infoRow('Records on this tablet', '$count'),
             _infoRow('Where data is kept', 'Only on this tablet, plus the encrypted backup files you save.'),
-            _infoRow('Version', 'CardioReg 2.5 · records, scores, import & scan, backup, exports, follow-ups'),
+            _infoRow('Version', 'CardioReg 2.7 · records, scores, import & scan, backup, exports, follow-ups, explore & analyse'),
           ]),
         ),
       ];

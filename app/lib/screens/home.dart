@@ -62,6 +62,55 @@ class _HomeScreenState extends State<HomeScreen> {
     if (c != null && mounted) _open(c);
   }
 
+  /// "Search anything": typing an action word shows it as a shortcut above the patients.
+  List<Widget> _actionMatches(String query) {
+    final w = query.toLowerCase().trim();
+    final actions = <(List<String>, IconData, String, VoidCallback)>[
+      (['new', 'add', 'patient', 'register'], Icons.add, 'New patient', _new),
+      (['follow', 'review', 'due', 'visit'], Icons.event_note_outlined, 'Follow-ups', () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FollowupsScreen(person: widget.person)));
+        _load();
+      }),
+      (['export', 'excel', 'csv', 'pdf', 'log', 'evidence', 'dataset'], Icons.ios_share, 'Export data',
+          () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExportsScreen(person: widget.person)))),
+      (['backup', 'back up', 'drive', 'save'], Icons.cloud_upload_outlined, 'Back up now', () async {
+        if (!AutoBackup.i.on) {
+          await Backup.setupAuto(context, widget.person);
+        } else {
+          final ok = await AutoBackup.i.run(force: true);
+          if (mounted) toast(context, ok ? 'Backed up.' : (AutoBackup.i.error ?? 'Backup failed.'));
+        }
+        _load();
+      }),
+      (['overdue', 'late'], Icons.warning_amber_rounded, 'Show follow-ups due', () => setState(() {
+            filter = 'fu';
+            q = '';
+            search.clear();
+          })),
+      (['check', 'unchecked', 'confirm', 'amber'], Icons.fact_check_outlined, 'Show records needing checking', () => setState(() {
+            filter = 'check';
+            q = '';
+            search.clear();
+          })),
+    ];
+    final hits = actions.where((a) => a.$1.any((k) => k.startsWith(w) || w.startsWith(k))).toList();
+    if (hits.isEmpty) return const [];
+    return [
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final a in hits)
+          ActionChip(
+            avatar: Icon(a.$2, size: 20, color: C.blue),
+            label: Text(a.$3, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            backgroundColor: C.blueSoft,
+            shape: const StadiumBorder(side: BorderSide(color: C.blue)),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            onPressed: a.$4,
+          ),
+      ]),
+    ];
+  }
+
   bool _match(CaseRecord c, String f) {
     switch (f) {
       case 'check':
@@ -89,7 +138,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final words = q.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
     bool hit(CaseRecord c) {
       if (words.isEmpty) return true;
-      final hay = [c.name, c.mrn, c.procedure, c.data['procedure_details'], c.data['surgeon'], c.data['city']]
+      final hay = [
+        c.name, c.mrn, c.procedure, c.data['procedure_details'], c.data['surgeon'], c.data['assistant'], c.data['city'],
+        c.data['guardian'], c.data['phone'], c.data['cath_findings'], c.data['valve_lesion'], c.data['intraop_events'],
+        c.data['cause_of_death'], c.surgeryDate,
+      ]
           .map((e) => (e ?? '').toString().toLowerCase())
           .join(' ');
       return words.every(hay.contains);
@@ -113,7 +166,7 @@ class _HomeScreenState extends State<HomeScreen> {
       style: const TextStyle(fontSize: 16),
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
-        hintText: phone ? 'Search name, MR, procedure' : 'Search by name, MR number, procedure or surgeon',
+        hintText: phone ? 'Search patients or actions' : 'Search patients, notes, surgeon — or type an action like “export”',
         prefixIcon: const Icon(Icons.search, color: C.ink4),
         suffixIcon: q.isEmpty
             ? null
@@ -163,6 +216,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SizedBox(height: phone ? 14 : 20),
         if (phone) ...[searchBox, const SizedBox(height: 10), newBtn]
         else Row(children: [Expanded(child: searchBox), const SizedBox(width: 12), newBtn]),
+        if (q.trim().length >= 2) ..._actionMatches(q),
         if (backupChecked && (list?.isNotEmpty ?? false))
           ListenableBuilder(
             listenable: AutoBackup.i,

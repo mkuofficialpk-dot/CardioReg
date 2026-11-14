@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' as calc;
+import '../data/checks.dart';
 import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
@@ -13,17 +14,6 @@ import 'case_summary.dart';
 import 'import.dart';
 import 'scan.dart';
 import 'syntax.dart';
-
-/// Values outside these ranges get a gentle "check this" note (never blocked).
-const _ranges = <String, (double, double)>{
-  'age': (0, 100), 'height_cm': (40, 220), 'weight_kg': (2, 200), 'creatinine': (0.2, 15), 'hb': (3, 22),
-  'hba1c': (3, 20), 'platelets': (10, 1000), 'albumin': (1, 6), 'bilirubin': (0.1, 40), 'inr_preop': (0.8, 10),
-  'lvef': (5, 85), 'postop_lvef': (5, 85), 'followup_lvef': (5, 85), 'pasp': (10, 130), 'lvedd': (20, 100),
-  'cpb_time': (0, 600), 'xclamp_time': (0, 400), 'lowest_temp': (10, 38), 'lowest_hct': (10, 50),
-  'ventilation_hrs': (0, 2000), 'icu_hrs': (0, 3000), 'los_days': (0, 200), 'mv_size': (15, 40), 'av_size': (15, 35),
-  'grafts': (0, 8), 'arterial_grafts': (0, 6), 'syntax_score': (0, 120), 'op_duration': (0, 1000),
-  'inr_discharge': (0.8, 10), 'peak_creatinine': (0.2, 20), 'drain_24h': (0, 6000),
-};
 
 /// "62" → 62, "1.4" → 1.4, anything else stays as typed.
 Object numOrText(String v) {
@@ -445,24 +435,7 @@ class _RecordScreenState extends State<RecordScreen> {
     return o.length <= 4 && o.every((e) => e.length <= 14);
   }
 
-  String? _warning(FieldDef f) {
-    final v = calc.toNum(rec.data[f.k]);
-    if (f.type == 'n' && filled(rec.data[f.k]) && v == null) return 'Not a number';
-    final r = _ranges[f.k];
-    if (v != null && r != null && (v < r.$1 || v > r.$2)) return 'Unusual value — please check';
-    if (f.k == 'xclamp_time') {
-      final cpb = calc.toNum(rec.data['cpb_time']);
-      if (v != null && cpb != null && v > cpb) return 'Cross-clamp time is longer than bypass time';
-    }
-    if (f.k == 'discharge_date' || f.k == 'surgery_date') {
-      final s = DateTime.tryParse('${rec.data['surgery_date'] ?? ''}');
-      final a = DateTime.tryParse('${rec.data['admission_date'] ?? ''}');
-      final dd = DateTime.tryParse('${rec.data['discharge_date'] ?? ''}');
-      if (f.k == 'discharge_date' && dd != null && s != null && dd.isBefore(s)) return 'Discharge is before surgery';
-      if (f.k == 'surgery_date' && s != null && a != null && s.isBefore(a)) return 'Surgery is before admission';
-    }
-    return null;
-  }
+  String? _warning(FieldDef f) => fieldWarning(f.k, rec.data);
 
   Widget _field(FieldDef f) {
     final unverified = rec.unverified.contains(f.k);
@@ -512,6 +485,12 @@ class _RecordScreenState extends State<RecordScreen> {
         }
       case 'l':
         input = _ListInput(def: f, value: (rec.data[f.k] as List?) ?? const [], onChanged: (v) => _set(f.k, v));
+        if (f.k == 'inr_log') {
+          input = Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            _InrChart(readings: (rec.data['inr_log'] as List?) ?? const [], target: rec.data['target_inr'], ttr: rec.data['ttr']),
+            input,
+          ]);
+        }
         if (unverified) {
           input = Container(
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 6),
@@ -695,7 +674,7 @@ class _ListInput extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final rows = value.whereType<Map>().toList();
-    final addLabel = def.k == 'graft_list' ? 'Add graft' : def.k == 'inr_log' ? 'Add INR reading' : 'Add row';
+    final addLabel = def.k == 'graft_list' ? 'Add with details' : def.k == 'inr_log' ? 'Add INR reading' : 'Add row';
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       for (var i = 0; i < rows.length; i++)
         Container(
@@ -712,6 +691,7 @@ class _ListInput extends StatelessWidget {
                 icon: const Icon(Icons.close)),
           ]),
         ),
+      if (def.k == 'graft_list') _GraftQuickAdd(onAdd: (c, t) => onChanged([...value, {'conduit': c, 'target': t, 'config': 'Single'}])),
       Align(
         alignment: Alignment.centerLeft,
         child: OutlinedButton.icon(onPressed: () => _edit(context), icon: const Icon(Icons.add), label: Text(addLabel)),
@@ -968,4 +948,135 @@ class _ScoreStrip extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// One-tap graft entry: pick the conduit, then tap a target — each tap adds a graft.
+class _GraftQuickAdd extends StatefulWidget {
+  const _GraftQuickAdd({required this.onAdd});
+  final void Function(String conduit, String target) onAdd;
+  @override
+  State<_GraftQuickAdd> createState() => _GraftQuickAddState();
+}
+
+class _GraftQuickAddState extends State<_GraftQuickAdd> {
+  String conduit = 'SVG';
+  @override
+  Widget build(BuildContext context) {
+    final cols = Fields.byKey['graft_list']?.cols ?? const <FieldCol>[];
+    final conduits = cols.firstWhere((c) => c.k == 'conduit', orElse: () => const FieldCol('', '', '', [])).opts ?? const [];
+    final targets = cols.firstWhere((c) => c.k == 'target', orElse: () => const FieldCol('', '', '', [])).opts ?? const [];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+          color: const Color(0xFFF9FAFB), borderRadius: BorderRadius.circular(12), border: Border.all(color: C.borderStrong)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Quick add: choose the conduit, then tap each target', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.ink3)),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final c in conduits) Pill(label: c, selected: conduit == c, onTap: () => setState(() => conduit = c)),
+        ]),
+        const SizedBox(height: 10),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in targets)
+            ActionChip(
+              label: Text('$conduit → $t', style: const TextStyle(fontSize: 14)),
+              avatar: const Icon(Icons.add, size: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              backgroundColor: C.surface,
+              shape: const StadiumBorder(side: BorderSide(color: C.borderStrong)),
+              onPressed: () {
+                widget.onAdd(conduit, t);
+                toast(context, 'Added $conduit → $t');
+              },
+            ),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// INR over time with the target range shaded; out-of-range readings in red.
+class _InrChart extends StatelessWidget {
+  const _InrChart({required this.readings, required this.target, required this.ttr});
+  final List readings;
+  final Object? target, ttr;
+
+  @override
+  Widget build(BuildContext context) {
+    final pts = <(DateTime, double)>[
+      for (final r in readings.whereType<Map>())
+        if (DateTime.tryParse('${r['date'] ?? ''}') case final d?)
+          if (calc.toNum(r['inr']) case final v?) (d, v),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (pts.length < 2) return const SizedBox.shrink();
+    final rg = calc.parseRange(target);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.border)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: Text('INR over time', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
+          if (filled(ttr)) Text('TTR $ttr%', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: C.blueDark)),
+        ]),
+        if (rg == null)
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text('Set the target INR to see the range and TTR.', style: TextStyle(fontSize: 12, color: C.amberInk)),
+          ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: 'INR chart, ${pts.length} readings${rg == null ? '' : ', target ${rg.$1} to ${rg.$2}'}',
+          child: SizedBox(height: 150, width: double.infinity, child: CustomPaint(painter: _InrPainter(pts, rg))),
+        ),
+        const SizedBox(height: 4),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(fmtDate(isoDate(pts.first.$1)), style: const TextStyle(fontSize: 11, color: C.ink3)),
+          Text(fmtDate(isoDate(pts.last.$1)), style: const TextStyle(fontSize: 11, color: C.ink3)),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _InrPainter extends CustomPainter {
+  _InrPainter(this.pts, this.range);
+  final List<(DateTime, double)> pts;
+  final (double, double)? range;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const lo = 1.0, hi = 5.0;
+    final t0 = pts.first.$1.millisecondsSinceEpoch.toDouble();
+    final span = (pts.last.$1.millisecondsSinceEpoch - t0).toDouble().clamp(1, double.infinity);
+    double x(DateTime d) => 8 + (size.width - 16) * (d.millisecondsSinceEpoch - t0) / span;
+    double y(double v) => size.height - 8 - (size.height - 16) * ((v.clamp(lo, hi) - lo) / (hi - lo));
+    final grid = Paint()
+      ..color = const Color(0xFFEEF1F4)
+      ..strokeWidth = 1;
+    for (var v = 1.0; v <= 5; v++) {
+      canvas.drawLine(Offset(0, y(v)), Offset(size.width, y(v)), grid);
+    }
+    if (range != null) {
+      canvas.drawRect(Rect.fromLTRB(0, y(range!.$2), size.width, y(range!.$1)), Paint()..color = const Color(0x3316A34A));
+    }
+    final line = Paint()
+      ..color = C.blue
+      ..strokeWidth = 2
+      ..style = PaintingStyle.stroke;
+    final path = Path()..moveTo(x(pts.first.$1), y(pts.first.$2));
+    for (final p in pts.skip(1)) {
+      path.lineTo(x(p.$1), y(p.$2));
+    }
+    canvas.drawPath(path, line);
+    for (final p in pts) {
+      final inRange = range == null || (p.$2 >= range!.$1 && p.$2 <= range!.$2);
+      canvas.drawCircle(Offset(x(p.$1), y(p.$2)), 5, Paint()..color = Colors.white);
+      canvas.drawCircle(Offset(x(p.$1), y(p.$2)), 4, Paint()..color = inRange ? C.blue : C.red);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_InrPainter old) => old.pts != pts || old.range != range;
 }

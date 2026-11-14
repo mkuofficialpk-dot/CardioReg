@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../calc/scores.dart' show toNum;
 import '../data/analysis.dart';
@@ -12,6 +13,7 @@ import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'exports.dart';
+import 'quality.dart';
 import 'record.dart';
 
 /// Shared state so the group stays the same while switching between Filter and Analyse (and between tabs).
@@ -76,15 +78,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
       builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(
           padding: EdgeInsets.fromLTRB(phone ? 16 : 32, phone ? 16 : 26, phone ? 16 : 32, 12),
-          child: Row(children: [
-            const Expanded(child: Text('Explore', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.3))),
-            Segmented(
-              options: const ['Filter', 'Analyse'],
-              value: tab == 'filter' ? 'Filter' : 'Analyse',
+          child: () {
+            final title = const Text('Explore', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, letterSpacing: -0.3));
+            final seg = Segmented(
+              options: const ['Filter', 'Analyse', 'Quality'],
+              value: const {'filter': 'Filter', 'analyse': 'Analyse', 'quality': 'Quality'}[tab],
               clearable: false,
-              onChanged: (v) => setState(() => tab = v == 'Filter' ? 'filter' : 'analyse'),
-            ),
-          ]),
+              expand: phone,
+              onChanged: (v) => setState(() => tab = v!.toLowerCase()),
+            );
+            return phone
+                ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [title, const SizedBox(height: 12), seg])
+                : Row(children: [Expanded(child: title), seg]);
+          }(),
         ),
         Expanded(
           child: !st.loaded
@@ -97,7 +103,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             textAlign: TextAlign.center, style: TextStyle(fontSize: 16, color: C.ink3)),
                       ),
                     )
-                  : tab == 'filter'
+                  : tab == 'quality'
+                      ? QualityView(person: widget.person, records: st.matches, onChanged: _load)
+                      : tab == 'filter'
                       ? _FilterTab(
                           person: widget.person,
                           saved: saved,
@@ -1082,10 +1090,50 @@ class _AnalyseTabState extends State<_AnalyseTab> {
               icon: const Icon(Icons.copy),
               label: const Text('Copy'),
             ),
+            OutlinedButton.icon(
+              onPressed: () => _askClaude(g.length),
+              icon: const Icon(Icons.auto_awesome_outlined),
+              label: const Text('Ask Claude'),
+            ),
           ]),
         ),
       ],
     ]);
+  }
+
+  /// Copies an anonymised data table plus a ready question, then opens Claude. Names and MR numbers are never included.
+  Future<void> _askClaude(int n) async {
+    const questions = [
+      ('Describe this group', 'Describe this cohort as a Table 1 (mean ± SD or median [IQR] for numbers, n (%) for categories), then summarise the key features in plain language.'),
+      ('Compare groups', 'Compare clinically meaningful subgroups in this data (for example by procedure, pump use or diabetes). Choose the correct statistical test for each variable and report p-values and effect sizes.'),
+      ('What predicts the outcome', 'Which variables are associated with death, AKI or prolonged ICU stay? Use univariate tests first, then a multivariable logistic regression only if the number of events allows it. State the limitations clearly.'),
+      ('Draft methods and results', 'Write a methods and results section in journal style for a study based on this data, including the statistical methods used.'),
+    ];
+    final pick = await showOptionSheet<int>(
+      context,
+      title: 'Ask Claude about this group',
+      message: '$n patients · ${st.vars.length} variables. Names, MR numbers, phone numbers and guardian names are always removed — patients appear as case codes.',
+      options: [for (var i = 0; i < questions.length; i++) SheetOption(i, Icons.chat_bubble_outline, questions[i].$1, primary: i == 0)],
+    );
+    if (pick == null) return;
+    final recs = st.matches;
+    final table = customTable(recs, [...st.vars, for (final k in outcomeKeys()) if (!st.vars.contains(k)) k],
+        hideNames: true, codes: caseCodes(st.all));
+    final csv = toCsv(table).replaceFirst('\uFEFF', '');
+    final prompt = StringBuffer()
+      ..writeln('You are helping a cardiac surgeon analyse registry data from his unit.')
+      ..writeln()
+      ..writeln('Question: ${questions[pick].$2}')
+      ..writeln()
+      ..writeln('Group: ${st.query.describe()} (${recs.length} patients).')
+      ..writeln('Data below is CSV, one row per operation. Empty cells mean not recorded. Patients are anonymous case codes.')
+      ..writeln()
+      ..write(csv);
+    await Clipboard.setData(ClipboardData(text: prompt.toString()));
+    await Store.i.log(widget.person, 'sent to Claude', null, '${questions[pick].$1} · ${recs.length} patients · anonymous');
+    if (!mounted) return;
+    toast(context, 'Copied. In Claude, paste it into a new chat and send.');
+    await launchUrl(Uri.parse('https://claude.ai/new'), mode: LaunchMode.externalApplication);
   }
 }
 
