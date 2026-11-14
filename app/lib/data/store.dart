@@ -138,7 +138,10 @@ class Store {
       await _secure.write(key: 'db_key', value: key);
     }
     final path = p.join(await getDatabasesPath(), 'cardioreg.db');
-    final db = await openDatabase(path, password: key, version: 1, onCreate: (db, v) async {
+    final db = await openDatabase(path, password: key, version: 2, onUpgrade: (db, from, to) async {
+      if (from < 2) await _createCohorts(db);
+    }, onCreate: (db, v) async {
+      await _createCohorts(db);
       await db.execute('''CREATE TABLE cases(
         id TEXT PRIMARY KEY, mrn TEXT, name TEXT, surgery_date TEXT, procedure TEXT,
         data TEXT NOT NULL, unverified TEXT NOT NULL DEFAULT '[]', completeness INTEGER NOT NULL DEFAULT 0,
@@ -153,6 +156,24 @@ class Store {
         case_id TEXT, detail TEXT)''');
     });
     return _instance = Store._(db);
+  }
+
+  static Future<void> _createCohorts(Database db) => db.execute('''CREATE TABLE IF NOT EXISTS cohorts(
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, rules TEXT NOT NULL, created_by TEXT, created_at TEXT NOT NULL)''');
+
+  // ---------- Saved groups (filter rules) ----------
+
+  Future<List<Map<String, Object?>>> cohorts() => _db.query('cohorts', orderBy: 'created_at DESC');
+
+  Future<void> saveCohort(String name, String rules, Person by) async {
+    await _db.insert('cohorts', {'id': _uuid.v4(), 'name': name.trim(), 'rules': rules, 'created_by': by.name, 'created_at': nowIso()});
+    await log(by, 'group saved', null, name.trim());
+    _changed();
+  }
+
+  Future<void> deleteCohort(String id, Person by) async {
+    await _db.delete('cohorts', where: 'id = ?', whereArgs: [id]);
+    _changed();
   }
 
   // ---------- Cases ----------
@@ -300,6 +321,7 @@ class Store {
         'created_at': nowIso(),
         'cases': await _db.query('cases'),
         'people': await _db.query('people'),
+        'cohorts': await _db.query('cohorts'),
         'audit': await _db.query('audit', orderBy: 'id DESC', limit: 5000),
       };
 
@@ -324,6 +346,10 @@ class Store {
           await tx.insert('people', r);
           nPeople++;
         }
+      }
+      for (final raw in (snap['cohorts'] as List? ?? const [])) {
+        final r = (raw as Map).cast<String, Object?>();
+        await tx.insert('cohorts', r, conflictAlgorithm: ConflictAlgorithm.ignore);
       }
       // The old audit log comes across only onto a new, empty tablet (so repeated restores don't duplicate it).
       if (freshTablet) {

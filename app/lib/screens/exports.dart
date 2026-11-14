@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/analysis.dart';
 import '../data/export_files.dart';
+import '../data/filters.dart';
 import '../data/reports.dart';
 import '../data/store.dart';
+import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -28,8 +31,10 @@ Future<bool> saveBytes(Uint8List bytes, String fileName) async {
 }
 
 class ExportsScreen extends StatefulWidget {
-  const ExportsScreen({super.key, required this.person});
+  const ExportsScreen({super.key, required this.person, this.records, this.groupLabel});
   final Person person;
+  final List<CaseRecord>? records; // a filtered group from Explore
+  final String? groupLabel;
   @override
   State<ExportsScreen> createState() => _ExportsScreenState();
 }
@@ -42,10 +47,16 @@ class _ExportsScreenState extends State<ExportsScreen> {
   bool mine = false;
   DateTime? from, to;
   bool busy = false;
+  List<String> cols = [...defaultVariables];
+  bool get fixed => widget.records != null;
 
   @override
   void initState() {
     super.initState();
+    if (fixed) {
+      all = widget.records;
+      return;
+    }
     Store.i.cases().then((c) {
       if (mounted) setState(() => all = c.where(widget.person.canSee).toList());
     });
@@ -53,6 +64,7 @@ class _ExportsScreenState extends State<ExportsScreen> {
 
   List<CaseRecord> get chosen {
     final list = all ?? const <CaseRecord>[];
+    if (fixed) return [...list]..sort((a, b) => a.surgeryDate.compareTo(b.surgeryDate));
     return list.where((r) {
       if (mine && r.data['surgeon'] != widget.person.name && r.createdBy != widget.person.name) return false;
       final d = DateTime.tryParse(r.surgeryDate);
@@ -64,13 +76,14 @@ class _ExportsScreenState extends State<ExportsScreen> {
   }
 
   String get period {
+    if (fixed) return 'Filtered group';
     if (from == null && to == null) return 'All dates';
     return '${from == null ? 'Start' : niceDate(isoDate(from!))} – ${to == null ? 'today' : niceDate(isoDate(to!))}';
   }
 
   String _name(String ext) {
     final n = DateTime.now();
-    final kind = type == 'log' ? 'case-log' : 'dataset';
+    final kind = type == 'log' ? 'case-log' : type == 'cols' ? 'group' : 'dataset';
     return 'CardioReg-$kind-${isoDate(n)}${hide ? '-anonymous' : ''}.$ext';
   }
 
@@ -85,6 +98,10 @@ class _ExportsScreenState extends State<ExportsScreen> {
       }
       return excelFile([t]);
     }
+    if (type == 'cols') {
+      final t = customTable(recs, cols, hideNames: hide, codes: codes);
+      return format == 'CSV' ? csvFile(t) : excelFile([t]);
+    }
     final (data, dict) = fullDataset(recs, hideNames: hide, codes: codes);
     return format == 'CSV' ? csvFile(data) : excelFile([data, dict]);
   }
@@ -98,13 +115,13 @@ class _ExportsScreenState extends State<ExportsScreen> {
       final name = _name(ext);
       var done = true;
       if (share) {
-        await shareBytes(bytes, name, type == 'log' ? 'CardioReg case log' : 'CardioReg dataset');
+        await shareBytes(bytes, name, 'CardioReg export');
       } else {
         done = await saveBytes(bytes, name);
       }
       if (done) {
         await Store.i.log(widget.person, 'export', null,
-            '${type == 'log' ? 'Case log' : 'Full dataset'} · $format · ${chosen.length} records · $period${hide ? ' · names hidden' : ''}');
+            '${type == 'log' ? 'Case log' : type == 'cols' ? 'Chosen columns' : 'Full dataset'} · $format · ${chosen.length} records · $period${hide ? ' · names hidden' : ''}');
         if (mounted && !share) toast(context, 'Saved $name');
       }
     } catch (e) {
@@ -112,6 +129,69 @@ class _ExportsScreenState extends State<ExportsScreen> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  Future<void> _chooseCols() async {
+    final picked = {...cols};
+    final r = await showModalBottomSheet<List<String>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: C.surface,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (c) => StatefulBuilder(
+        builder: (c, set) => SizedBox(
+          height: MediaQuery.sizeOf(c).height * .85,
+          child: Column(children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Choose columns', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700))),
+            ),
+            Expanded(
+              child: ListView(children: [
+                for (final g in <String, List<String>>{
+                  'Groupings': Derived.labels.keys.toList(),
+                  for (final s in Fields.sections) s.title: [for (final f in s.fields) f.k],
+                }.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+                    child: Text(g.key.toUpperCase(),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.ink3, letterSpacing: .5)),
+                  ),
+                  for (final k in g.value)
+                    CheckboxListTile(
+                      value: picked.contains(k),
+                      onChanged: (v) => set(() => v == true ? picked.add(k) : picked.remove(k)),
+                      title: Text(labelOf(k), style: const TextStyle(fontSize: 15)),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    ),
+                ],
+              ]),
+            ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                child: Row(children: [
+                  TextButton(onPressed: () => set(() => picked..clear()..addAll(defaultVariables)), child: const Text('Reset')),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: picked.isEmpty
+                        ? null
+                        : () => Navigator.pop(c, [for (final k in filterableKeys()) if (picked.contains(k)) k]),
+                    child: Text('Use ${picked.length}'),
+                  ),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (r != null) setState(() => cols = r);
   }
 
   Future<void> _pickDate(bool isFrom) async {
@@ -129,8 +209,9 @@ class _ExportsScreenState extends State<ExportsScreen> {
     final phone = isPhone(context);
     final n = chosen.length;
     final formats = type == 'log' ? const ['Excel', 'PDF', 'CSV'] : const ['Excel', 'CSV'];
+    // (columns and full dataset are data files; PDF is for the printable case log)
     if (!formats.contains(format)) format = 'Excel';
-    final cols = type == 'log' ? (hide ? 16 : 17) : null;
+    final colCount = type == 'log' ? (hide ? 16 : 17) : type == 'cols' ? cols.length + (hide ? 1 : 2) : null;
     return Scaffold(
       body: SafeArea(
         child: Column(children: [
@@ -164,6 +245,30 @@ class _ExportsScreenState extends State<ExportsScreen> {
                               hide = true;
                             }),
                           ),
+                          const SizedBox(height: 10),
+                          _TypeCard(
+                            title: 'Columns I choose',
+                            note: 'Only the fields you pick — ideal for a focused question or to paste into ChatGPT or Claude.',
+                            selected: type == 'cols',
+                            onTap: () => setState(() => type = 'cols'),
+                          ),
+                          if (type == 'cols') ...[
+                            const SizedBox(height: 10),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: OutlinedButton.icon(
+                                onPressed: _chooseCols,
+                                icon: const Icon(Icons.view_column_outlined),
+                                label: Text('Columns · ${cols.length}'),
+                              ),
+                            ),
+                          ],
+                          if (fixed) ...[
+                            const SizedBox(height: 22),
+                            const _Label('Group'),
+                            Text(widget.groupLabel ?? 'Filtered group', style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.4)),
+                          ],
+                          if (!fixed) ...[
                           const SizedBox(height: 22),
                           const _Label('Which operations'),
                           Wrap(spacing: 10, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -171,6 +276,7 @@ class _ExportsScreenState extends State<ExportsScreen> {
                             _DateChip(label: 'To', value: to, onTap: () => _pickDate(false), onClear: () => setState(() => to = null)),
                             Pill(label: 'Only my cases', selected: mine, onTap: () => setState(() => mine = !mine)),
                           ]),
+                          ],
                           const SizedBox(height: 22),
                           Panel(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -200,7 +306,7 @@ class _ExportsScreenState extends State<ExportsScreen> {
                                   Text(
                                       [
                                         period,
-                                        if (cols != null) '$cols columns' else 'all fields + dictionary',
+                                        if (colCount != null) '$colCount columns' else 'all fields + dictionary',
                                       ].join(' · '),
                                       style: const TextStyle(fontSize: 14, color: C.ink3)),
                                 ]),

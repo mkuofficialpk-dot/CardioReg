@@ -7,6 +7,7 @@ import 'data/auto_backup.dart';
 import 'data/secure_window.dart';
 import 'data/store.dart';
 import 'fields.dart';
+import 'screens/explore.dart';
 import 'screens/home.dart';
 import 'screens/lock.dart';
 import 'screens/settings.dart';
@@ -131,7 +132,8 @@ class _ShellState extends State<Shell> {
   Widget build(BuildContext context) {
     final page = switch (index) {
       0 => HomeScreen(person: widget.person),
-      1 => SyntaxScreen(person: widget.person),
+      1 => ExploreScreen(person: widget.person),
+      2 => SyntaxScreen(person: widget.person),
       _ => SettingsScreen(person: widget.person),
     };
     if (isPhone(context)) {

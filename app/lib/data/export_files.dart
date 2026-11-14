@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../fields.dart';
+import 'analysis.dart';
 import 'reports.dart';
 import 'store.dart';
 
@@ -185,6 +186,40 @@ Future<Uint8List> caseSummaryPdf(CaseRecord r,
           pw.Text('Signature', style: const pw.TextStyle(fontSize: 8, color: _ink3)),
         ]),
       ]),
+    ],
+  ));
+  return doc.save();
+}
+
+/// Analysis report: group description, findings, table and method notes.
+Future<Uint8List> analysisPdf(Analysis a, {required String group, required String unit, required String by}) async {
+  final doc = pw.Document(theme: await _theme(), title: a.table.title);
+  final wide = a.table.headers.length > 5;
+  doc.addPage(pw.MultiPage(
+    pageFormat: wide ? PdfPageFormat.a4.landscape : PdfPageFormat.a4,
+    margin: const pw.EdgeInsets.all(30),
+    footer: (c) => _footer(c, by),
+    build: (c) => [
+      if (unit.isNotEmpty) pw.Text(unit, style: const pw.TextStyle(fontSize: 9, color: _ink3)),
+      pw.Text(a.table.title, style: pw.TextStyle(fontSize: 17, fontWeight: pw.FontWeight.bold)),
+      pw.SizedBox(height: 2),
+      pw.Text(group, style: const pw.TextStyle(fontSize: 9, color: _ink3)),
+      if (a.findings.isNotEmpty) ...[
+        pw.SizedBox(height: 10),
+        for (final f in a.findings) pw.Bullet(text: f, style: const pw.TextStyle(fontSize: 9.5)),
+      ],
+      pw.SizedBox(height: 10),
+      pw.TableHelper.fromTextArray(
+        headers: a.table.headers,
+        data: [for (final r in a.table.rows) r.map((v) => v?.toString() ?? '').toList()],
+        headerStyle: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
+        headerDecoration: const pw.BoxDecoration(color: _soft),
+        cellStyle: const pw.TextStyle(fontSize: 8),
+        cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+        border: const pw.TableBorder(horizontalInside: pw.BorderSide(color: _line, width: .4)),
+      ),
+      pw.SizedBox(height: 10),
+      for (final n in a.notes) pw.Text(n, style: const pw.TextStyle(fontSize: 8, color: _ink3)),
     ],
   ));
   return doc.save();

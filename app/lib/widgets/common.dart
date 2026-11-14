@@ -14,6 +14,7 @@ class NavRail extends StatelessWidget {
 
   static const items = [
     (Icons.people_alt_outlined, 'Patients'),
+    (Icons.manage_search, 'Explore'),
     (Icons.calculate_outlined, 'Scores'),
     (Icons.settings_outlined, 'Settings'),
   ];
