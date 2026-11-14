@@ -14,6 +14,7 @@ class Derived {
   static const efBand = '_ef_band';
   static const bmiGroup = '_bmi_group';
   static const died = '_died';
+  static const hospDeath = '_hosp_death';
 
   static const labels = {
     year: 'Year of surgery',
@@ -22,6 +23,7 @@ class Derived {
     efBand: 'LVEF band',
     bmiGroup: 'BMI group',
     died: 'Died (in hospital or late)',
+    hospDeath: 'Died in hospital',
   };
   static const options = {
     ageGroup: ['Under 40', '40–59', '60–69', '70+'],
@@ -29,6 +31,7 @@ class Derived {
     efBand: ['Over 50%', '31–50%', '21–30%', '20% or less'],
     bmiGroup: ['Underweight', 'Normal', 'Overweight', 'Obese (30+)'],
     died: ['Yes', 'No'],
+    hospDeath: ['Yes', 'No'],
   };
 
   static Object? value(String key, Map<String, Object?> d) {
@@ -52,6 +55,10 @@ class Derived {
         if (d['discharge_status'] == 'Died' || d['mortality_30d'] == 'Yes' || d['late_death'] == 'Yes') return 'Yes';
         if (filled(d['discharge_status'])) return 'No';
         return null;
+      case hospDeath:
+        // What EuroSCORE II predicts: death before leaving hospital. Late deaths are not counted.
+        final ds = d['discharge_status'];
+        return ds == 'Died' ? 'Yes' : ds == 'Alive' ? 'No' : null;
     }
     return null;
   }

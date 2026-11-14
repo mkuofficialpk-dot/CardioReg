@@ -1208,14 +1208,17 @@ class _Chart extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = analysis.table.rows.where((r) => r.first != 'All').toList();
     if (rows.isEmpty) return const SizedBox.shrink();
-    final bars = <(String, double, double?)>[
+    // (label, value, expected, patients). A band with no patients is shown as "no patients", never as 0%.
+    final bars = <(String, double, double?, int)>[
       for (final r in rows)
-        mode == 'trends' ? ('${r[0]}', (r[1] as num).toDouble(), null) : ('${r[0]}', _pct(r[2]), _pct(r[3])),
+        mode == 'trends'
+            ? ('${r[0]}', (r[1] as num).toDouble(), null, (r[1] as num).toInt())
+            : ('${r[0]}', _pct(r[2]), _pct(r[3]), (r[1] as num).toInt()),
     ];
     final top = bars.fold<double>(0, (m, b) => [m, b.$2, b.$3 ?? 0].reduce((x, y) => x > y ? x : y));
     return Panel(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(mode == 'trends' ? 'Operations per year' : 'Mortality: observed vs expected',
+        Text(mode == 'trends' ? 'Operations per year' : 'In-hospital mortality: observed vs expected',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
         if (mode == 'risk')
           const Padding(
@@ -1235,12 +1238,19 @@ class _Chart extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
-                    Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.center, children: [
-                      _Bar(value: b.$2, top: top, color: C.blue, suffix: mode == 'risk' ? '%' : ''),
-                      if (b.$3 != null) ...[const SizedBox(width: 4), _Bar(value: b.$3!, top: top, color: const Color(0xFFF5A524), suffix: '%')],
-                    ]),
+                    if (b.$4 == 0)
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 8),
+                        child: Text('no patients', style: TextStyle(fontSize: 11, color: C.ink3), textAlign: TextAlign.center),
+                      )
+                    else
+                      Row(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.center, children: [
+                        _Bar(value: b.$2, top: top, color: C.blue, suffix: mode == 'risk' ? '%' : ''),
+                        if (b.$3 != null) ...[const SizedBox(width: 4), _Bar(value: b.$3!, top: top, color: const Color(0xFFF5A524), suffix: '%')],
+                      ]),
                     const SizedBox(height: 6),
                     Text(b.$1, style: const TextStyle(fontSize: 12, color: C.ink3), textAlign: TextAlign.center, maxLines: 2),
+                    if (mode == 'risk') Text('n=${b.$4}', style: const TextStyle(fontSize: 11, color: C.ink3, fontFeatures: tabular)),
                   ]),
                 ),
               ),

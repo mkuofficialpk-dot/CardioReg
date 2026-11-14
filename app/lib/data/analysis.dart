@@ -18,11 +18,12 @@ class Analysis {
 const defaultVariables = [
   'age', 'sex', 'bmi', 'diabetes', 'hypertension', 'smoking', 'copd', 'nyha', 'lvef', 'euroscore2', 'urgency',
   'procedure_category', 'cpb_time', 'xclamp_time', 'ventilation_hrs', 'icu_hrs', 'los_days', 'aki', 'stroke',
-  'reexploration', Derived.died,
+  'reexploration', Derived.hospDeath, Derived.died,
 ];
 
 /// Yes/No outcomes after surgery, for outcome rates.
 List<String> outcomeKeys() => [
+      Derived.hospDeath,
       Derived.died,
       'mortality_30d',
       for (final f in Fields.sections.firstWhere((s) => s.id == 'postop').fields)
@@ -98,13 +99,24 @@ Analysis compare(Map<String, List<Map<String, Object?>>> groups, List<String> va
         continue;
       }
       final usable = [for (final v in vals) if (v.length >= 2) v];
+      // Means are compared only when every group is large and roughly symmetric; skewed data such as
+      // ICU hours or length of stay is compared by ranks (medians), as journals expect.
       final big = usable.every((v) => v.length >= 30);
-      final r = usable.length == 2 ? (big ? welch(usable[0], usable[1]) : mannWhitney(usable[0], usable[1])) : (big ? anova(usable) : kruskal(usable));
+      final skewed = usable.any((v) => skewness(v).abs() > 1);
+      final parametric = big && !skewed;
+      if (big && skewed) notes.add('Skewed numbers (e.g. hours or days) were compared with rank tests, even in large groups.');
+      final r = usable.length == 2
+          ? (parametric ? welch(usable[0], usable[1]) : mannWhitney(usable[0], usable[1]))
+          : (parametric ? anova(usable) : kruskal(usable));
       tests++;
       rows.add([labelOf(k), for (final v in vals) _numSummary(v), fmtP(r.p), r.test]);
       if (r.p < 0.05) {
-        final ms = [for (var i = 0; i < names.length; i++) if (vals[i].isNotEmpty) '${names[i]} ${fmt(quantile(vals[i], .5))}'];
-        findings.add('${labelOf(k)} differs between groups (median ${ms.join(' vs ')}; p = ${fmtP(r.p)}).');
+        // Describe the difference with the same statistic the test compared.
+        final ms = [
+          for (var i = 0; i < names.length; i++)
+            if (vals[i].isNotEmpty) '${names[i]} ${fmt(parametric ? mean(vals[i]) : quantile(vals[i], .5))}',
+        ];
+        findings.add('${labelOf(k)} differs between groups (${parametric ? 'mean' : 'median'} ${ms.join(' vs ')}; p = ${fmtP(r.p)}).');
       }
     } else {
       final levels = _levels(k, gs.expand((g) => g).toList());
@@ -137,8 +149,9 @@ Analysis compare(Map<String, List<Map<String, Object?>>> groups, List<String> va
     notes.add('Many comparisons were made ($tests). About 1 in 20 can look “significant” by chance — confirm key findings.');
   }
   if (gs.any((g) => g.length < 10)) notes.add('At least one group has fewer than 10 patients; results are not reliable.');
-  notes.add('Numbers: Welch t-test or ANOVA when every group has 30+ values, otherwise Mann–Whitney or Kruskal–Wallis. '
-      'Categories: Fisher’s exact (2×2 with small counts) or chi-square.');
+  notes.add('Numbers: Welch t-test or ANOVA when every group has 30+ values and the data is not skewed, '
+      'otherwise Mann–Whitney (exact for small groups) or Kruskal–Wallis. '
+      'Categories: Fisher’s exact (2×2 with small counts) or Pearson chi-square.');
   return Analysis(Table2('Compare by $splitLabel', headers, rows), findings: findings, notes: notes.toList());
 }
 
@@ -189,8 +202,8 @@ Analysis trends(List<Map<String, Object?>> g) {
     for (final y in keys)
       () {
         final list = years[y]!;
-        final known = list.where((d) => Derived.value(Derived.died, d) != null).toList();
-        final died = known.where((d) => Derived.value(Derived.died, d) == 'Yes').length;
+        final known = list.where((d) => Derived.value(Derived.hospDeath, d) != null).toList();
+        final died = known.where((d) => Derived.value(Derived.hospDeath, d) == 'Yes').length;
         final es = _nums('euroscore2', list);
         return [
           y, list.length, known.isEmpty ? '—' : '${(died * 100 / known.length).toStringAsFixed(1)}%',
@@ -198,46 +211,61 @@ Analysis trends(List<Map<String, Object?>> g) {
         ];
       }(),
   ];
-  return Analysis(Table2('Operations by year', ['Year', 'Operations', 'Mortality', 'Mean EuroSCORE II'], rows),
-      notes: const ['Mortality counts in-hospital, 30-day and late deaths, among patients with an outcome recorded.']);
+  return Analysis(Table2('Operations by year', ['Year', 'Operations', 'In-hospital mortality', 'Mean EuroSCORE II'], rows),
+      notes: const [
+        'In-hospital mortality: deaths before discharge, among patients with a discharge status recorded. '
+            'Late deaths are left out so that older years are not penalised for longer follow-up.',
+      ]);
 }
 
 /// Observed vs expected (EuroSCORE II) mortality by risk band — local validation of the score.
+/// EuroSCORE II predicts in-hospital death, so only deaths before discharge count as observed.
 Analysis riskCheck(List<Map<String, Object?>> g) {
   final bands = Derived.options[Derived.esBand]!;
   final rows = <List<Object?>>[];
   var obsAll = 0, nAll = 0;
   var expAll = 0.0;
+  String ci(int obs, double exp) {
+    final (lo, hi) = oeInterval(obs, exp);
+    return '${fmt(obs / exp)} (${fmt(lo)}–${fmt(hi)})';
+  }
+
   for (final b in bands) {
-    final list = g.where((d) => Derived.value(Derived.esBand, d) == b && Derived.value(Derived.died, d) != null).toList();
+    final list = g.where((d) => Derived.value(Derived.esBand, d) == b && Derived.value(Derived.hospDeath, d) != null).toList();
     if (list.isEmpty) {
       rows.add([b, 0, '—', '—', '—']);
       continue;
     }
-    final obs = list.where((d) => Derived.value(Derived.died, d) == 'Yes').length;
+    final obs = list.where((d) => Derived.value(Derived.hospDeath, d) == 'Yes').length;
     final exp = _nums('euroscore2', list).fold<double>(0, (a, v) => a + v / 100);
     obsAll += obs;
     expAll += exp;
     nAll += list.length;
     rows.add([
       b, list.length, '${(obs * 100 / list.length).toStringAsFixed(1)}%', '${(exp * 100 / list.length).toStringAsFixed(1)}%',
-      exp == 0 ? '—' : fmt(obs / exp),
+      exp == 0 ? '—' : ci(obs, exp),
     ]);
   }
   rows.add(['All', nAll, nAll == 0 ? '—' : '${(obsAll * 100 / nAll).toStringAsFixed(1)}%',
-      nAll == 0 ? '—' : '${(expAll * 100 / nAll).toStringAsFixed(1)}%', expAll == 0 ? '—' : fmt(obsAll / expAll)]);
+      nAll == 0 ? '—' : '${(expAll * 100 / nAll).toStringAsFixed(1)}%', expAll == 0 ? '—' : ci(obsAll, expAll)]);
   final findings = <String>[];
-  if (expAll > 0 && nAll >= 20) {
+  if (expAll > 0 && nAll > 0) {
     final r = obsAll / expAll;
-    findings.add(r < 0.8
-        ? 'Fewer deaths than EuroSCORE II predicts (O/E ${fmt(r)}).'
-        : r > 1.2
-            ? 'More deaths than EuroSCORE II predicts (O/E ${fmt(r)}).'
-            : 'Deaths are close to what EuroSCORE II predicts (O/E ${fmt(r)}).');
+    final (lo, hi) = oeInterval(obsAll, expAll);
+    final range = 'O/E ${fmt(r)}, 95% CI ${fmt(lo)}–${fmt(hi)}';
+    findings.add(hi < 1
+        ? 'Fewer in-hospital deaths than EuroSCORE II predicts ($range).'
+        : lo > 1
+            ? 'More in-hospital deaths than EuroSCORE II predicts ($range).'
+            : 'In-hospital deaths are not clearly different from what EuroSCORE II predicts ($range).');
   }
-  return Analysis(Table2('Observed vs expected mortality', ['EuroSCORE II band', 'Patients', 'Observed', 'Expected', 'O/E'], rows),
+  return Analysis(
+      Table2('Observed vs expected in-hospital mortality', ['EuroSCORE II band', 'Patients', 'Observed', 'Expected', 'O/E (95% CI)'], rows),
       findings: findings,
-      notes: const ['Patients with both a EuroSCORE II and a recorded outcome. O/E below 1 means fewer deaths than predicted.']);
+      notes: const [
+        'Patients with a EuroSCORE II and a discharge status. Observed = deaths before discharge (what EuroSCORE II predicts). '
+            'O/E below 1 means fewer deaths than predicted; the result is only clear when the whole 95% CI is below or above 1.',
+      ]);
 }
 
 /// Splits records by a field's values (only values with patients).

@@ -93,6 +93,41 @@ double fp(double f, double d1, double d2) => betai(d2 / 2, d1 / 2, d2 / (d2 + d1
 /// Two-sided p from a z score.
 double zp(double z) => chi2p(z * z, 1);
 
+/// Sample skewness (adjusted Fisher–Pearson, as Excel SKEW and SPSS). 0 when it cannot be worked out.
+double skewness(List<double> v) {
+  final n = v.length;
+  if (n < 3) return 0;
+  final m = mean(v), s = sd(v);
+  if (s == 0) return 0;
+  final m3 = v.fold<double>(0, (a, x) => a + math.pow((x - m) / s, 3).toDouble());
+  return n / ((n - 1) * (n - 2)) * m3;
+}
+
+/// Inverse of the chi-square upper tail: x with chi2p(x, df) == p.
+double chi2Inv(double p, double df) {
+  var lo = 0.0, hi = math.max(10.0, df * 10);
+  while (chi2p(hi, df) > p) {
+    hi *= 2;
+  }
+  for (var i = 0; i < 200; i++) {
+    final mid = (lo + hi) / 2;
+    if (chi2p(mid, df) > p) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
+}
+
+/// Exact 95% interval for observed/expected deaths (Poisson on the observed count, Ulm / Garwood method).
+(double, double) oeInterval(int observed, double expected) {
+  if (expected <= 0) return (double.nan, double.nan);
+  final lo = observed == 0 ? 0.0 : chi2Inv(0.975, 2.0 * observed) / 2;
+  final hi = chi2Inv(0.025, 2.0 * observed + 2) / 2;
+  return (lo / expected, hi / expected);
+}
+
 double mean(List<double> v) => v.reduce((a, b) => a + b) / v.length;
 
 double sd(List<double> v) {
@@ -169,7 +204,8 @@ double _tieTerm(List<double> all) {
   return counts.values.fold<double>(0, (s, t) => s + (t * t * t - t).toDouble());
 }
 
-/// Mann–Whitney U, normal approximation with tie and continuity correction (as SciPy's asymptotic method).
+/// Mann–Whitney U, as SciPy's default: the exact p when the smaller group has 8 or fewer values and no
+/// values are tied; otherwise the normal approximation with tie and continuity correction.
 TestResult mannWhitney(List<double> a, List<double> b) {
   final all = [...a, ...b];
   final r = _ranks(all);
@@ -177,10 +213,42 @@ TestResult mannWhitney(List<double> a, List<double> b) {
   final n1 = a.length.toDouble(), n2 = b.length.toDouble(), n = n1 + n2;
   final u1 = r1 - n1 * (n1 + 1) / 2;
   final mu = n1 * n2 / 2;
-  final sigma = math.sqrt(n1 * n2 / 12 * ((n + 1) - _tieTerm(all) / (n * (n - 1))));
+  final tieTerm = _tieTerm(all);
+  if (tieTerm == 0 && math.min(a.length, b.length) <= 8) {
+    final u = math.max(u1, n1 * n2 - u1).round();
+    return TestResult('Mann–Whitney U (exact)', (2 * _uUpperTail(a.length, b.length, u)).clamp(0.0, 1.0));
+  }
+  final sigma = math.sqrt(n1 * n2 / 12 * ((n + 1) - tieTerm / (n * (n - 1))));
   if (sigma == 0) return const TestResult('Mann–Whitney U', 1);
   final z = ((u1 - mu).abs() - 0.5) / sigma;
   return TestResult('Mann–Whitney U', zp(z < 0 ? 0 : z));
+}
+
+/// P(U >= u) under no difference, from the exact distribution of U (no ties).
+/// Counts come from the Gaussian binomial [m+n choose m], built factor by factor.
+double _uUpperTail(int n1, int n2, int u) {
+  final m = math.min(n1, n2), n = math.max(n1, n2);
+  final deg = m * n;
+  // Work with probabilities scaled per step to stay inside double range.
+  var c = List<double>.filled(deg + 1, 0)..[0] = 1;
+  for (var i = 1; i <= m; i++) {
+    // multiply by (1 - q^(n+i)) then divide by (1 - q^i); result stays a polynomial with non-negative terms
+    final k = n + i;
+    for (var j = deg; j >= k; j--) {
+      c[j] -= c[j - k];
+    }
+    for (var j = i; j <= deg; j++) {
+      c[j] += c[j - i];
+    }
+    // scale to probabilities of this step's distribution to avoid overflow
+    final total = c.fold<double>(0, (s, v) => s + v);
+    c = [for (final v in c) v / total];
+  }
+  var tail = 0.0;
+  for (var j = u; j <= deg; j++) {
+    tail += c[j] < 0 ? 0.0 : c[j];
+  }
+  return tail;
 }
 
 /// One-way ANOVA.

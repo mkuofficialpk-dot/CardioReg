@@ -60,6 +60,62 @@ void main() {
     });
   });
 
+  group('mortality fixes', () {
+    Map<String, Object?> pt(String status, {String late = 'No', double es = 4, String year = '2024'}) =>
+        {'discharge_status': status, 'late_death': late, 'euroscore2': es, 'surgery_date': '$year-05-01'};
+
+    test('risk check counts only in-hospital deaths', () {
+      final g = [
+        for (var i = 0; i < 18; i++) pt('Alive'),
+        pt('Alive', late: 'Yes'), // late death: must NOT count as observed
+        pt('Died'),
+      ];
+      final all = riskCheck(g).table.rows.last;
+      expect(all[1], 20);
+      expect(all[2], '5.0%'); // 1 of 20, not 2 of 20
+    });
+
+    test('yearly mortality leaves out late deaths', () {
+      final g = [pt('Alive', late: 'Yes', year: '2020'), pt('Alive', year: '2020'), pt('Died', year: '2021'), pt('Alive', year: '2021')];
+      final rows = trends(g).table.rows;
+      expect(rows[0][2], '0.0%');
+      expect(rows[1][2], '50.0%');
+    });
+
+    test('empty band stays empty, never 0%', () {
+      final rows = riskCheck([pt('Alive', es: 1)]).table.rows;
+      expect(rows[1][1], 0);
+      expect(rows[1][2], '—');
+    });
+
+    test('O/E finding uses the confidence interval', () {
+      // 2 deaths when 2 were expected: not clearly different.
+      final g = [for (var i = 0; i < 48; i++) pt('Alive'), pt('Died'), pt('Died')];
+      expect(riskCheck(g).findings.single, startsWith('In-hospital deaths are not clearly different'));
+    });
+  });
+
+  group('test choice', () {
+    test('skewed numbers in large groups use a rank test', () {
+      final g = <Map<String, Object?>>[
+        for (var i = 0; i < 80; i++) {'sex': i.isEven ? 'Male' : 'Female', 'icu_hrs': i % 10 == 0 ? 400.0 + i : 20.0 + i % 7},
+      ];
+      final row = compare(splitBy('sex', g), ['icu_hrs'], splitLabel: 'Sex').table.rows.single;
+      expect(row.last, startsWith('Mann–Whitney'));
+    });
+    test('symmetric numbers in large groups use Welch', () {
+      final g = <Map<String, Object?>>[
+        for (var i = 0; i < 80; i++) {'sex': i.isEven ? 'Male' : 'Female', 'age': 40.0 + (i * 7) % 30},
+      ];
+      final row = compare(splitBy('sex', g), ['age'], splitLabel: 'Sex').table.rows.single;
+      expect(row.last, 'Welch t-test');
+    });
+    test('small groups without ties get the exact Mann–Whitney', () {
+      expect(mannWhitney([1.1, 2.3, 3.2], [4.4, 5.1, 6.9, 7.2]).test, 'Mann–Whitney U (exact)');
+      expect(mannWhitney([1.1, 2.3, 3.2], [4.4, 5.1, 6.9, 7.2]).p, closeTo(0.05714285714285714, 1e-12));
+    });
+  });
+
   test('analysis tables are built', () {
     final g = [
       for (var i = 0; i < 40; i++)
