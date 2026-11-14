@@ -5,6 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:cardioreg/calc/scores.dart' show recalc;
 import 'package:cardioreg/data/icu.dart';
 import 'package:cardioreg/data/import_parser.dart';
+import 'package:cardioreg/data/icu_export.dart';
+import 'package:cardioreg/data/filters.dart';
+import 'package:cardioreg/data/store.dart';
 import 'package:cardioreg/fields.dart';
 
 Map<String, Object?> rec({Map<String, Object?>? icu, Map<String, Object?> extra = const {}}) => {
@@ -284,6 +287,51 @@ void main() {
     test('reader instructions include the ICU format', () {
       expect(readerInstructions(), contains('"_icu"'));
       expect(readerInstructions(), contains('norad, adr, dobu, dopa, vaso, milri'));
+    });
+  });
+  group('time points and research export', () {
+    Map<String, Object?> patient() => rec(icu: {
+          'readings': hours(26, (i) => {'hr': 80 + i, 'sbp': 120, 'dbp': 60, 'urine': 70, 'drain': 20, 'drugs': {'norad': i < 6 ? 5 : 0}}),
+          'labs': [
+            {'t': '2026-11-11T19:10', 'lactate': 3.1},
+          ],
+        });
+
+    test('nearest reading and running totals', () {
+      final d = patient();
+      final s6 = snapshotAt(d, 6);
+      expect(s6.at, DateTime(2026, 11, 11, 19));
+      expect(s6.hr, 85);
+      expect(s6.map, 80);
+      expect(s6.cumUrine, 420);
+      expect(s6.cumUrinePerKg, closeTo(6.0, 1e-9));
+      expect(s6.cumDrain, 120);
+      expect(s6.lactate, 3.1);
+      expect(s6.vis, closeTo(19.0476, 1e-3)); // noradrenaline 5 mL/h for the first 6 readings
+      expect(snapshotAt(d, 12).vis, 0);
+      expect(snapshotAt(d, 1).vis, closeTo(19.0476, 1e-3));
+      expect(snapshotAt(d, 0).at, isNull); // nothing within 30 min of arrival
+      expect(snapshotAt(d, 72).at, isNull);
+    });
+
+    test('one row per patient; records without ICU are skipped', () {
+      final a = CaseRecord('a', patient()..['mrn'] = 'M1', <String>{}, '', '', null, null);
+      final b = CaseRecord('b', {'mrn': 'M2'}, <String>{}, '', '', null, null);
+      final t = icuTimePointsTable([a, b], hideNames: true, codes: {'a': 'C-001', 'b': 'C-002'});
+      expect(t.rows.length, 1);
+      expect(t.rows.first.first, 'C-001');
+      expect(t.headers.length, t.rows.first.length);
+      final long = icuReadingsTable([a, b], hideNames: true, codes: {'a': 'C-001'});
+      expect(long.rows.length, 26);
+      expect(long.headers.length, long.rows.first.length);
+    });
+
+    test('VIS and ventilation bands for Explore', () {
+      expect(Derived.value(Derived.visBand, {'icu_vis_max': 0}), 'No inotropes');
+      expect(Derived.value(Derived.visBand, {'icu_vis_max': 19.5}), '10–19');
+      expect(Derived.value(Derived.visBand, {'icu_vis_max': 25}), '20 or more');
+      expect(Derived.value(Derived.ventBand, {'ventilation_hrs': 30}), 'Over 24 h');
+      expect(Derived.value(Derived.ventBand, {}), isNull);
     });
   });
 }

@@ -455,6 +455,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'Add hour for each column of the sheet: vitals, GCS, support, urine, drains and infusions in mL/h.',
       'Add events (intubated, extubated, blood, back to theatre), ABG / labs, and shift fluid totals.',
       'Ventilation hours, ICU hours, VIS, AKI, drains and fluid balance are worked out and filled in for you.',
+      'Read flow sheets with Claude: send the sheet photos to your Reader project, copy the reply, then ICU stay › Read flow sheet with Claude.',
+      'For research: Explore filters (VIS band, ventilation band, fluid balance) and Export › ICU research data (time points 0–72 h).',
     ]),
     (Icons.manage_search, 'Find a group of patients', [
       'Explore › Filter. Tap a quick filter or Add filter for any field.',

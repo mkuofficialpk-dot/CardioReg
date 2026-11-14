@@ -15,6 +15,8 @@ class Derived {
   static const bmiGroup = '_bmi_group';
   static const died = '_died';
   static const hospDeath = '_hosp_death';
+  static const visBand = '_vis_band';
+  static const ventBand = '_vent_band';
 
   static const labels = {
     year: 'Year of surgery',
@@ -24,6 +26,8 @@ class Derived {
     bmiGroup: 'BMI group',
     died: 'Died (in hospital or late)',
     hospDeath: 'Died in hospital',
+    visBand: 'Max VIS in ICU (band)',
+    ventBand: 'Ventilation time (band)',
   };
   static const options = {
     ageGroup: ['Under 40', '40–59', '60–69', '70+'],
@@ -32,6 +36,8 @@ class Derived {
     bmiGroup: ['Underweight', 'Normal', 'Overweight', 'Obese (30+)'],
     died: ['Yes', 'No'],
     hospDeath: ['Yes', 'No'],
+    visBand: ['No inotropes', 'Under 10', '10–19', '20 or more'],
+    ventBand: ['12 h or less', '12–24 h', 'Over 24 h'],
   };
 
   static Object? value(String key, Map<String, Object?> d) {
@@ -59,6 +65,12 @@ class Derived {
         // What EuroSCORE II predicts: death before leaving hospital. Late deaths are not counted.
         final ds = d['discharge_status'];
         return ds == 'Died' ? 'Yes' : ds == 'Alive' ? 'No' : null;
+      case visBand:
+        final v = toNum(d['icu_vis_max']);
+        return v == null ? null : v == 0 ? 'No inotropes' : v < 10 ? 'Under 10' : v < 20 ? '10–19' : '20 or more';
+      case ventBand:
+        final h = toNum(d['ventilation_hrs']);
+        return h == null ? null : h <= 12 ? '12 h or less' : h <= 24 ? '12–24 h' : 'Over 24 h';
     }
     return null;
   }
@@ -257,4 +269,9 @@ const numberPresets = <String, List<(String, double?, double?)>>{
   'los_days': [('over 10 days', 11, null)],
   'ttr': [('under 60%', null, 59), ('60% or more', 60, null)],
   'pasp': [('55 mmHg or more', 55, null)],
+  'icu_vis_max': [('under 10', null, 9.99), ('10–19', 10, 19.99), ('20 or more', 20, null)],
+  'icu_inotrope_hrs': [('over 24 h', 24.01, null), ('over 48 h', 48.01, null)],
+  'icu_peak_lactate': [('4 or more', 4, null)],
+  'icu_balance_d1': [('over +1000 mL', 1000.01, null), ('negative', null, -0.01)],
+  'icu_balance_d3': [('over +2000 mL', 2000.01, null)],
 };

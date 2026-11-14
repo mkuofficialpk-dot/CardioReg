@@ -8,6 +8,8 @@ import 'package:share_plus/share_plus.dart';
 
 import '../data/analysis.dart';
 import '../data/export_files.dart';
+import '../data/icu.dart' show icuOf;
+import '../data/icu_export.dart';
 import '../data/filters.dart';
 import '../data/reports.dart';
 import '../data/store.dart';
@@ -83,7 +85,7 @@ class _ExportsScreenState extends State<ExportsScreen> {
 
   String _name(String ext) {
     final n = DateTime.now();
-    final kind = type == 'log' ? 'case-log' : type == 'cols' ? 'group' : 'dataset';
+    final kind = type == 'log' ? 'case-log' : type == 'cols' ? 'group' : type == 'icu' ? 'icu' : 'dataset';
     return 'CardioReg-$kind-${isoDate(n)}${hide ? '-anonymous' : ''}.$ext';
   }
 
@@ -101,6 +103,16 @@ class _ExportsScreenState extends State<ExportsScreen> {
     if (type == 'cols') {
       final t = customTable(recs, cols, hideNames: hide, codes: codes);
       return format == 'CSV' ? csvFile(t) : excelFile([t]);
+    }
+    if (type == 'icu') {
+      final tp = icuTimePointsTable(recs, hideNames: hide, codes: codes);
+      if (format == 'CSV') return csvFile(tp);
+      return excelFile([
+        tp,
+        icuReadingsTable(recs, hideNames: hide, codes: codes),
+        icuEventsTable(recs, hideNames: hide, codes: codes),
+        icuLabsTable(recs, hideNames: hide, codes: codes),
+      ]);
     }
     final (data, dict) = fullDataset(recs, hideNames: hide, codes: codes);
     return format == 'CSV' ? csvFile(data) : excelFile([data, dict]);
@@ -121,7 +133,7 @@ class _ExportsScreenState extends State<ExportsScreen> {
       }
       if (done) {
         await Store.i.log(widget.person, 'export', null,
-            '${type == 'log' ? 'Case log' : type == 'cols' ? 'Chosen columns' : 'Full dataset'} · $format · ${chosen.length} records · $period${hide ? ' · names hidden' : ''}');
+            '${type == 'log' ? 'Case log' : type == 'cols' ? 'Chosen columns' : type == 'icu' ? 'ICU research data' : 'Full dataset'} · $format · ${chosen.length} records · $period${hide ? ' · names hidden' : ''}');
         if (mounted && !share) toast(context, 'Saved $name');
       }
     } catch (e) {
@@ -251,6 +263,18 @@ class _ExportsScreenState extends State<ExportsScreen> {
                             note: 'Only the fields you pick — ideal for a focused question or to paste into ChatGPT or Claude.',
                             selected: type == 'cols',
                             onTap: () => setState(() => type = 'cols'),
+                          ),
+                          const SizedBox(height: 10),
+                          _TypeCard(
+                            title: 'ICU research data',
+                            note: 'One row per patient with ventilation, VIS, AKI, fluid balance and HR / MAP / urine / lactate at '
+                                '0, 1, 2, 6, 12, 24, 48 and 72 h. Excel adds every hourly reading, event and lab. '
+                                '${chosen.where((r) => icuOf(r.data) != null).length} of ${chosen.length} have an ICU record.',
+                            selected: type == 'icu',
+                            onTap: () => setState(() {
+                              type = 'icu';
+                              hide = true;
+                            }),
                           ),
                           if (type == 'cols') ...[
                             const SizedBox(height: 10),

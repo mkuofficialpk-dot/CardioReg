@@ -742,3 +742,78 @@ ICU RULES
 - tlc and plt in ×10⁹/L (25,400/cmm → 25.4; 221,000/cmm → 221).
 - Leave out anything not written. Never fill an hour from the hours around it.
 ''';
+
+// ---------- time points (research snapshots) ----------
+
+/// Hours after ICU arrival that research tables report.
+const icuTimePoints = [0, 1, 2, 6, 12, 24, 48, 72];
+
+class IcuSnapshot {
+  final int hour;
+  final DateTime? at; // time of the reading used
+  final Object? hr, spo2, support;
+  final int? map;
+  final double? vis, urineRate, cumUrine, cumUrinePerKg, cumDrain, lactate;
+  const IcuSnapshot(this.hour,
+      {this.at, this.hr, this.spo2, this.support, this.map, this.vis, this.urineRate, this.cumUrine, this.cumUrinePerKg, this.cumDrain, this.lactate});
+}
+
+/// The reading nearest to arrival + [hour] (within ±30 min up to 2 h, ±1 h up to 12 h, ±2 h after),
+/// plus urine and drain totals from arrival to that hour, and the nearest lactate (±2 h).
+IcuSnapshot snapshotAt(Map<String, Object?> data, int hour) {
+  final icu = icuOf(data);
+  final arrival = icu == null ? null : parseT(icu['arrival']);
+  if (icu == null || arrival == null) return IcuSnapshot(hour);
+  final target = arrival.add(Duration(hours: hour));
+  final tol = hour <= 2 ? 30 : hour <= 12 ? 60 : 120;
+  final kg = icuWeight(data);
+  final rs = sortedByTime(_list(icu, 'readings'));
+  Map<String, Object?>? best;
+  var bestD = 1 << 30;
+  for (final r in rs) {
+    final d = parseT(r['t'])!.difference(target).inMinutes.abs();
+    if (d <= tol && d < bestD) {
+      best = r;
+      bestD = d;
+    }
+  }
+  double? cum(String k) {
+    if (hour == 0) return null;
+    final inWin = rs.where((r) {
+      final off = _hours(arrival, parseT(r['t'])!);
+      return off > 0 && off <= hour + 0.01 && toNum(r[k]) != null;
+    }).toList();
+    final reaches = rs.any((r) => _hours(arrival, parseT(r['t'])!) >= hour - 1 && toNum(r[k]) != null);
+    if (inWin.isEmpty || !reaches) return null;
+    return inWin.fold<double>(0, (a, r) => a + toNum(r[k])!);
+  }
+
+  double? lactate;
+  var lD = 1 << 30;
+  for (final l in _list(icu, 'labs')) {
+    final t = parseT(l['t']);
+    final v = toNum(l['lactate']);
+    if (t == null || v == null) continue;
+    final d = t.difference(target).inMinutes.abs();
+    if (d <= 120 && d < lD) {
+      lactate = v;
+      lD = d;
+    }
+  }
+  final cu = cum('urine');
+  final u = best == null ? null : toNum(best['urine']);
+  return IcuSnapshot(
+    hour,
+    at: best == null ? null : parseT(best['t']),
+    hr: best?['hr'],
+    spo2: best?['spo2'],
+    support: best?['support'],
+    map: best == null ? null : mapOf(best),
+    vis: best == null ? null : visOf(icu, best, kg),
+    urineRate: u == null || kg == null ? null : u / kg,
+    cumUrine: cu,
+    cumUrinePerKg: cu == null || kg == null ? null : cu / kg,
+    cumDrain: cum('drain'),
+    lactate: lactate,
+  );
+}

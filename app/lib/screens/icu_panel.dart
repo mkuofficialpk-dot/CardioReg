@@ -127,7 +127,7 @@ class _IcuPanelState extends State<IcuPanel> {
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Segmented(
-          options: const ['Hourly', 'Chart', 'Events', 'Labs', 'Fluids', 'Drugs'],
+          options: const ['Hourly', 'Chart', 'Time points', 'Events', 'Labs', 'Fluids', 'Drugs'],
           value: tab,
           clearable: false,
           onChanged: (v) => setState(() => tab = v ?? tab),
@@ -140,6 +140,7 @@ class _IcuPanelState extends State<IcuPanel> {
         'Fluids' => _fluids(m, s),
         'Drugs' => _drugs(m),
         'Chart' => IcuChart(data: widget.data),
+        'Time points' => _timePoints(m),
         _ => _hourly(m),
       },
     ]);
@@ -417,6 +418,65 @@ class _IcuPanelState extends State<IcuPanel> {
       if (res['_delete'] != true) list.add(res);
       x['readings'] = sortedByTime(list);
     });
+  }
+
+  // ---------- time points ----------
+
+  Widget _timePoints(Map<String, Object?> m) {
+    if (parseT(m['arrival']) == null) {
+      return const Panel(child: Text('Set the ICU arrival time to see values at 0, 1, 2, 6, 12, 24, 48 and 72 h.',
+          style: TextStyle(fontSize: 15, color: C.ink3)));
+    }
+    final snaps = [for (final h in icuTimePoints) snapshotAt(widget.data, h)];
+    String f(double? v, [int dp = 1]) => v == null ? '' : v.toStringAsFixed(dp);
+    final rowDefs = <(String, String Function(IcuSnapshot))>[
+      ('Reading at', (p) => p.at == null ? '' : _hm(p.at!)),
+      ('HR', (p) => _n(p.hr)),
+      ('MAP', (p) => p.map?.toString() ?? ''),
+      ('SpO₂', (p) => _n(p.spo2)),
+      ('Support', (p) => switch (p.support) { 'Ventilator' => 'Vent', 'Oxygen' => 'O₂', 'Room air' => 'RA', _ => '' }),
+      ('VIS', (p) => p.vis == null ? '' : _n(p.vis)),
+      ('Urine mL/kg/h', (p) => f(p.urineRate, 2)),
+      ('Urine total mL', (p) => p.cumUrine == null ? '' : _n(p.cumUrine)),
+      ('Drain total mL', (p) => p.cumDrain == null ? '' : _n(p.cumDrain)),
+      ('Lactate', (p) => p.lactate == null ? '' : _n(p.lactate)),
+    ];
+    const cw = 64.0, rh = 38.0, lw = 118.0;
+    Widget cell(String t, {double w = cw, Color? bg, bool bold = false, Color ink = C.ink}) => Container(
+          width: w,
+          height: rh,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: bg, border: const Border(bottom: BorderSide(color: C.divider))),
+          child: Text(t, style: TextStyle(fontSize: 13, color: ink, fontWeight: bold ? FontWeight.w700 : FontWeight.w500, fontFeatures: tabular)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Container(
+        decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
+        clipBehavior: Clip.antiAlias,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(children: [
+            cell('Hours after arrival', w: lw, bg: C.muted, bold: true, ink: C.ink2),
+            for (final r in rowDefs) cell(r.$1, w: lw, bg: C.muted, ink: C.ink2),
+          ]),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final p in snaps)
+                  Column(children: [
+                    cell('${p.hour} h', bg: C.blueSoft, bold: true),
+                    for (final r in rowDefs) cell(r.$2(p)),
+                  ]),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 8),
+      const Text('Each column uses the reading nearest that hour (±30 min up to 2 h, ±1 h up to 12 h, ±2 h after). '
+          'Totals run from ICU arrival. The same table, for every patient, is in Export › ICU research data.',
+          style: TextStyle(fontSize: 13, color: C.ink3)),
+    ]);
   }
 
   // ---------- events ----------
