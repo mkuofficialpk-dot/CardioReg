@@ -5,6 +5,8 @@ import '../data/store.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup.dart';
+import 'exports.dart';
+import 'followups.dart';
 import 'new_patient.dart';
 import 'record.dart';
 
@@ -143,10 +145,21 @@ class _HomeScreenState extends State<HomeScreen> {
               Text('Stored encrypted on this device', style: TextStyle(fontSize: 15, color: C.ink3)),
             ]),
           ),
-          if (list != null)
+          if (list != null && !phone)
             Text('${list.length} ${list.length == 1 ? 'patient' : 'patients'}',
                 style: const TextStyle(fontSize: 15, color: C.ink3, fontFeatures: tabular)),
         ]),
+        if (list != null && list.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _QuickActions(
+            dueSoon: followupsDueSoon(list),
+            onFollowups: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => FollowupsScreen(person: widget.person)));
+              _load();
+            },
+            onExport: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ExportsScreen(person: widget.person))),
+          ),
+        ],
         SizedBox(height: phone ? 14 : 20),
         if (phone) ...[searchBox, const SizedBox(height: 10), newBtn]
         else Row(children: [Expanded(child: searchBox), const SizedBox(width: 12), newBtn]),
@@ -425,5 +438,45 @@ class _BackupBanner extends StatelessWidget {
               ]),
       ),
     );
+  }
+}
+
+/// Two everyday shortcuts under the title: follow-ups (with a due count) and exports.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({required this.dueSoon, required this.onFollowups, required this.onExport});
+  final int dueSoon;
+  final VoidCallback onFollowups, onExport;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget chip(IconData icon, String label, VoidCallback onTap, {int? badge}) => Material(
+          color: C.surface,
+          shape: StadiumBorder(side: BorderSide(color: badge != null && badge > 0 ? C.blue : C.borderStrong)),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, size: 20, color: C.blue),
+                const SizedBox(width: 8),
+                Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.ink)),
+                if (badge != null && badge > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(10)),
+                    child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ]),
+            ),
+          ),
+        );
+    return Wrap(spacing: 10, runSpacing: 10, children: [
+      chip(Icons.event_note_outlined, 'Follow-ups', onFollowups, badge: dueSoon),
+      chip(Icons.ios_share, 'Export', onExport),
+    ]);
   }
 }

@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 
 import '../calc/scores.dart';
 import '../fields.dart';
+import 'reports.dart';
 
 const _uuid = Uuid();
 
@@ -95,10 +96,8 @@ class CaseRecord {
   CaseStatus get status {
     if (unverified.isNotEmpty) return CaseStatus.check;
     if (!filled(data['surgery_date'])) return CaseStatus.draft;
-    if (data['discharge_status'] == 'Alive' && !filled(data['last_followup'])) {
-      final d = DateTime.tryParse(surgeryDate);
-      if (d != null && DateTime.now().difference(d).inDays >= 30) return CaseStatus.followup;
-    }
+    final fu = nextFollowup(data);
+    if (fu != null && !fu.due.isAfter(DateTime.now())) return CaseStatus.followup;
     if (filled(data['discharge_status'])) return CaseStatus.complete;
     return CaseStatus.inProgress;
   }

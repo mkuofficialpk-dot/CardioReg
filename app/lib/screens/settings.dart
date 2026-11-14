@@ -19,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   String sec = 'backup';
   bool shots = false;
+  String unit = '';
   List<Person> team = [];
   List<Map<String, Object?>> audit = [];
   List<CaseRecord> trash = [];
@@ -35,10 +36,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final a = await Store.i.auditLog(limit: 150);
     final c = await Store.i.caseCount();
     final sh = await Prefs.allowScreenshots();
+    final un = await Prefs.get('unit_name') ?? '';
     final tr = (await Store.i.deletedCases()).where(widget.person.canSee).toList();
     if (mounted) {
       setState(() {
         shots = sh;
+        unit = un;
         trash = tr;
         team = t;
         audit = a;
@@ -395,12 +398,57 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Panel(
           padding: EdgeInsets.zero,
           child: Column(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: C.divider))),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Hospital / unit name', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(unit.isEmpty ? 'Not set · printed at the top of case summaries and case logs' : unit,
+                        style: const TextStyle(fontSize: 15, color: C.ink2)),
+                  ]),
+                ),
+                OutlinedButton(
+                  onPressed: widget.person.canManageTeam ? _editUnit : null,
+                  child: Text(unit.isEmpty ? 'Set' : 'Change'),
+                ),
+              ]),
+            ),
             _infoRow('Records on this tablet', '$count'),
             _infoRow('Where data is kept', 'Only on this tablet, plus the encrypted backup files you save.'),
-            _infoRow('Version', 'CardioReg 2.2 · records, scores, team, encrypted backup'),
+            _infoRow('Version', 'CardioReg 2.5 · records, scores, import & scan, backup, exports, follow-ups'),
           ]),
         ),
       ];
+
+  Future<void> _editUnit() async {
+    final c = TextEditingController(text: unit);
+    final v = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Hospital / unit name', style: TextStyle(fontWeight: FontWeight.w700)),
+        content: SizedBox(
+          width: 460,
+          child: TextField(
+            controller: c,
+            autofocus: true,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(hintText: 'e.g. Department of Cardiac Surgery, City Hospital'),
+            onSubmitted: (t) => Navigator.pop(d, t),
+          ),
+        ),
+        actions: [
+          OutlinedButton(onPressed: () => Navigator.pop(d), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (v == null) return;
+    await Prefs.set('unit_name', v.trim().isEmpty ? null : v.trim());
+    _load();
+  }
 
   Widget _infoRow(String a, String b) {
     final ta = Text(a, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600));

@@ -9,6 +9,7 @@ import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'case_summary.dart';
 import 'import.dart';
 import 'scan.dart';
 import 'syntax.dart';
@@ -164,6 +165,16 @@ class _RecordScreenState extends State<RecordScreen> {
     if (mounted) Navigator.of(context).pop(rec);
   }
 
+  Future<void> _summary() async {
+    if (_timer?.isActive ?? false) {
+      _timer!.cancel();
+      await _flush();
+    }
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => CaseSummaryScreen(record: rec.copy(), person: widget.person)));
+  }
+
   Future<void> _import({bool scan = false}) async {
     if (_timer?.isActive ?? false) {
       _timer!.cancel();
@@ -295,8 +306,10 @@ class _RecordScreenState extends State<RecordScreen> {
             if (v == 'syntax') _openSyntax();
             if (v == 'import') _import();
             if (v == 'scan') _import(scan: true);
+            if (v == 'summary') _summary();
           },
           itemBuilder: (_) => [
+            const PopupMenuItem(value: 'summary', height: 52, child: Text('Case summary (print or share PDF)')),
             const PopupMenuItem(value: 'syntax', height: 52, child: Text('SYNTAX calculator')),
             const PopupMenuItem(value: 'scan', height: 52, child: Text('Scan printed form into this record')),
             const PopupMenuItem(value: 'import', height: 52, child: Text('Import from Claude into this record')),
