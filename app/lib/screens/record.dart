@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' as calc;
 import '../data/checks.dart';
-import '../data/icu.dart' show icuFilledKeys;
+import '../data/icu.dart' show icuFilledKeys, icuHasUnchecked;
 import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
@@ -86,6 +86,8 @@ class _RecordScreenState extends State<RecordScreen> {
     rec.unverified.remove(k);
     calc.recalc(rec.data);
     if (k == '_icu') {
+      // Still "to check" while any flow-sheet row read automatically is unconfirmed.
+      if (icuHasUnchecked(rec.data)) rec.unverified.add('_icu');
       // The ICU timeline may have filled other fields (ventilation hours, drains…): refresh their boxes.
       for (final e in ctrls.entries) {
         final t = filled(rec.data[e.key]) ? '${rec.data[e.key]}' : '';
@@ -425,7 +427,7 @@ class _RecordScreenState extends State<RecordScreen> {
           ],
           const SizedBox(height: 18),
           if (sec.id == 'icu') ...[
-            IcuPanel(data: rec.data, onChanged: (v) => _set('_icu', v)),
+            IcuPanel(data: rec.data, onChanged: (v) => _set('_icu', v), onImport: () => _import()),
             const SizedBox(height: 22),
             const Text('Worked out from the ICU record', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),

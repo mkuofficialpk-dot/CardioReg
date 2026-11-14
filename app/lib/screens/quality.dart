@@ -127,7 +127,7 @@ class _QualityViewState extends State<QualityView> {
               borderRadius: BorderRadius.circular(12),
               onTap: () async {
                 await Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => RecordScreen(record: r, person: widget.person, startSection: Fields.byKey[i.key]?.section)));
+                    builder: (_) => RecordScreen(record: r, person: widget.person, startSection: Fields.byKey[i.key]?.section ?? (i.key == '_icu' ? 'icu' : null))));
                 widget.onChanged();
               },
               child: Padding(

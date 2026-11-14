@@ -70,7 +70,8 @@ List<Issue> recordIssues(CaseRecord r) {
     if (!filled(r.data[k])) out.add(Issue(k, '${Fields.byKey[k]?.label ?? k} is missing', 'missing'));
   }
   for (final k in r.unverified) {
-    out.add(Issue(k, '${Fields.byKey[k]?.label ?? k} was filled automatically and not yet checked', 'unchecked'));
+    out.add(Issue(k, k == '_icu' ? 'ICU flow sheet rows were read automatically and not yet checked'
+        : '${Fields.byKey[k]?.label ?? k} was filled automatically and not yet checked', 'unchecked'));
   }
   return out;
 }

@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/icu.dart';
 import '../data/import_parser.dart';
 import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'icu_panel.dart' show unitStrengths;
 
 /// Review values that came from Claude/ChatGPT (or the scanner) before they go into a record.
 /// Pops with the record that was written, or null.
@@ -188,6 +190,10 @@ class _ImportScreenState extends State<ImportScreen> {
         rec.data[k] = r.values[k];
         rec.unverified.add(k);
       }
+      if (r.icu != null) {
+        rec.data['_icu'] = mergeIcu(icuOf(rec.data), r.icu!, await unitStrengths()).icu;
+        if (icuHasUnchecked(rec.data)) rec.unverified.add('_icu');
+      }
       await Store.i.save(rec, widget.person, audit: false);
     } else {
       final data = <String, Object?>{
@@ -202,11 +208,14 @@ class _ImportScreenState extends State<ImportScreen> {
       for (final k in take) {
         data[k] = r.values[k];
       }
+      if (r.icu != null) data['_icu'] = mergeIcu(null, r.icu!, await unitStrengths()).icu;
       rec = await Store.i.create(data, widget.person);
       rec.unverified.addAll(take);
+      if (icuHasUnchecked(rec.data)) rec.unverified.add('_icu');
       await Store.i.save(rec, widget.person, audit: false);
     }
-    await Store.i.log(widget.person, 'import', rec.id, '${widget.sourceLabel}: ${take.length} values');
+    await Store.i.log(widget.person, 'import', rec.id,
+        '${widget.sourceLabel}: ${take.length} values${r.icu == null ? '' : ' + ICU flow sheet (${describeIcu(r.icu!)})'}');
     if (mounted) Navigator.of(context).pop(rec);
   }
 
@@ -402,6 +411,7 @@ class _ImportScreenState extends State<ImportScreen> {
           ].join('\n'),
           actions: const [],
         ),
+      if (r.icu != null) _icuBanner(r.icu!),
       const SizedBox(height: 6),
       Row(children: [
         Expanded(
@@ -552,11 +562,36 @@ class _ImportScreenState extends State<ImportScreen> {
     );
   }
 
+  Widget _icuBanner(Map<String, Object?> icu) {
+    final preview = mergeIcu(icuOf(_against?.data ?? const {}), icu, defaultStrengths());
+    final arr = parseT(icu['arrival']);
+    return _banner(
+      color: C.blueSoft,
+      border: const Color(0xFFA4BCFD),
+      ink: C.ink,
+      text: [
+        'ICU flow sheet: ${describeIcu(icu)}${arr == null ? '' : ' · arrival ${fmtDate(icu['arrival'].toString().substring(0, 10))} '
+            '${icu['arrival'].toString().substring(11)}'}.',
+        'Added to ICU stay as amber rows — open ICU stay and check each hour against the sheet.',
+        if (preview.keptChecked > 0) '${preview.keptChecked} rows you already checked are kept as they are.',
+        if (preview.arrivalConflict != null) preview.arrivalConflict!,
+      ].join('\n'),
+      actions: const [],
+    );
+  }
+
+  int get _icuRows {
+    final icu = result?.icu;
+    if (icu == null) return 0;
+    return const ['readings', 'events', 'labs', 'fluids'].fold(0, (a, k) => a + ((icu[k] as List?)?.length ?? 0));
+  }
+
   Widget _footer() {
     final rows = _rows();
     final undecided = rows.where((e) => e.$2 == _Kind.diff && !picks.containsKey(e.$1)).length;
     final n = rows.where((e) => e.$2 == _Kind.fresh).length + rows.where((e) => e.$2 == _Kind.diff && picks[e.$1] == true).length;
-    final blocked = !mrConfirmed || undecided > 0 || busy || n == 0;
+    final icuN = _icuRows;
+    final blocked = !mrConfirmed || undecided > 0 || busy || (n == 0 && icuN == 0);
     final msg = !mrConfirmed
         ? 'Confirm the patient first.'
         : undecided > 0
@@ -564,7 +599,13 @@ class _ImportScreenState extends State<ImportScreen> {
             : 'Imported values are marked “to check” in the record until confirmed.';
     final btn = SizedBox(
       height: 56,
-      child: FilledButton(onPressed: blocked ? null : _apply, child: Text(n == 0 ? 'Nothing new to add' : 'Add $n values')),
+      child: FilledButton(
+          onPressed: blocked ? null : _apply,
+          child: Text(icuN > 0
+              ? (n == 0 ? 'Add ICU flow sheet' : 'Add $n values + ICU sheet')
+              : n == 0
+                  ? 'Nothing new to add'
+                  : 'Add $n values')),
     );
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),

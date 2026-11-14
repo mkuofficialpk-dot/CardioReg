@@ -1,7 +1,11 @@
 // ICU calculations: doctor's dose formula, VIS, ventilation, KDIGO, fills that never overwrite typed values.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cardioreg/calc/scores.dart' show recalc;
 import 'package:cardioreg/data/icu.dart';
+import 'package:cardioreg/data/import_parser.dart';
+import 'package:cardioreg/fields.dart';
 
 Map<String, Object?> rec({Map<String, Object?>? icu, Map<String, Object?> extra = const {}}) => {
       'weight_kg': 70,
@@ -15,6 +19,8 @@ List<Map<String, Object?>> hours(int n, Map<String, Object?> Function(int i) f, 
     ];
 
 void main() {
+  setUpAll(() => Fields.loadFromString(File('assets/fields.json').readAsStringSync()));
+
   group('doses (doctor\'s formula)', () {
     test('noradrenaline single 4 mg/50 mL at 5 mL/h, 70 kg', () {
       expect(doseOf('norad', 5, 4, 70), closeTo(0.095238, 1e-6));
@@ -189,6 +195,95 @@ void main() {
       final d = <String, Object?>{'ventilation_hrs': 5};
       recalc(d);
       expect(d, {'ventilation_hrs': 5});
+    });
+  });
+  group('reading a flow sheet', () {
+    const reply = """```json
+{"mrn": "7591126", "name": "Rahmat Gul",
+ "_icu": {"arrival": "11/11/2026 13:00",
+  "readings": [
+   {"t": "2026-11-11 14:00", "hr": 90, "sbp": 118, "dbp": 67, "spo2": 100, "e": 4, "v": "T", "m": 6, "support": "Intubated", "urine": 150, "drain": 80, "drugs": {"Nor-Adr": 5, "Dobutamine": 4}},
+   {"t": "2026-11-11 15:00", "hr": 92, "support": "RA", "drugs": {"Levophed X": 3}},
+   {"time": "unclear", "hr": 80}
+  ],
+  "events": [{"t": "2026-11-11 18:00", "type": "Extubation"}, {"t": "2026-11-11 20:00", "type": "transfusion", "product": "ffp", "units": 2}],
+  "labs": [{"t": "2026-11-11 18:59", "pH": 7.316, "pCO2": 38, "Lac": 4.88, "HCO3-act": 18.8}],
+  "fluids": [{"date": "11/11/2026", "shift": "7-3", "in_iv": 2000, "out_urine": 1650}]
+ },
+ "_notes": "test"}
+```""";
+
+    test('parses and cleans the ICU part', () {
+      final r = ImportParser.parse(reply);
+      final icu = r.icu!;
+      expect(icu['arrival'], '2026-11-11T13:00');
+      final rs = icu['readings'] as List;
+      expect(rs.length, 2);
+      final first = rs.first as Map;
+      expect(first['support'], 'Ventilator');
+      expect(first['v'], 'T');
+      expect(first['drugs'], {'norad': 5, 'dobu': 4});
+      expect(first['ok'], false);
+      expect((rs[1] as Map)['support'], 'Room air');
+      expect(r.problems.any((p) => p.contains('Levophed')), isTrue);
+      expect(r.problems.any((p) => p.contains('without a clear time')), isTrue);
+      final ev = icu['events'] as List;
+      expect((ev[0] as Map)['type'], 'extubated');
+      expect((ev[1] as Map)['product'], 'FFP');
+      final lab = (icu['labs'] as List).first as Map;
+      expect(lab['ph'], 7.316);
+      expect(lab['lactate'], 4.88);
+      expect(lab['hco3'], 18.8);
+      final f = (icu['fluids'] as List).first as Map;
+      expect(f['shift'], '07–15');
+      expect(f['date'], '2026-11-11');
+      expect(r.values['mrn'], '7591126');
+    });
+
+    test('an ICU-only reply is accepted', () {
+      final r = ImportParser.parse('{"_icu": {"arrival": "2026-11-11 13:00", "readings": [{"t": "2026-11-11 14:00", "hr": 88}]}}');
+      expect(r.values, isEmpty);
+      expect(r.icu, isNotNull);
+    });
+
+    test('merge never replaces checked rows; arrival kept and flagged', () {
+      final existing = <String, Object?>{
+        'arrival': '2026-11-11T12:30',
+        'readings': [
+          {'t': '2026-11-11T14:00', 'hr': 85, 'ok': true},
+          {'t': '2026-11-11T15:00', 'hr': 70, 'ok': false},
+        ],
+      };
+      final incoming = <String, Object?>{
+        'arrival': '2026-11-11T13:00',
+        'readings': [
+          {'t': '2026-11-11T14:00', 'hr': 90, 'ok': false},
+          {'t': '2026-11-11T15:00', 'hr': 92, 'ok': false},
+          {'t': '2026-11-11T16:00', 'hr': 95, 'ok': false},
+        ],
+      };
+      final m = mergeIcu(existing, incoming, defaultStrengths());
+      final rs = m.icu['readings'] as List;
+      expect(rs.length, 3);
+      expect((rs[0] as Map)['hr'], 85);
+      expect((rs[1] as Map)['hr'], 92);
+      expect(m.added, 1);
+      expect(m.replaced, 1);
+      expect(m.keptChecked, 1);
+      expect(m.icu['arrival'], '2026-11-11T12:30');
+      expect(m.arrivalConflict, isNotNull);
+    });
+
+    test('new stay: arrival read from the sheet must be checked', () {
+      final m = mergeIcu(null, {'arrival': '2026-11-11T13:00'}, defaultStrengths());
+      expect(m.icu['arrival_ok'], false);
+      expect(icuHasUnchecked({'_icu': m.icu}), isTrue);
+      expect(icuHasUnchecked({'_icu': {...m.icu}..remove('arrival_ok')}), isFalse);
+    });
+
+    test('reader instructions include the ICU format', () {
+      expect(readerInstructions(), contains('"_icu"'));
+      expect(readerInstructions(), contains('norad, adr, dobu, dopa, vaso, milri'));
     });
   });
 }

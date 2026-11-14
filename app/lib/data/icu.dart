@@ -427,3 +427,318 @@ Set<String> icuFilledKeys(Map<String, Object?> data) {
   final m = ((data['_icu_filled'] as Map?) ?? const {}).cast<String, Object?>();
   return {for (final e in m.entries) if (_same(data[e.key], e.value)) e.key};
 }
+
+// ---------- reading a flow sheet (Claude reply → ICU rows) ----------
+
+const _drugAliases = {
+  'norad': ['norad', 'noradrenaline', 'norepinephrine', 'noradr', 'noradren', 'na', 'nor'],
+  'adr': ['adr', 'adrenaline', 'adrenalin', 'epinephrine', 'adren', 'epi'],
+  'dobu': ['dobu', 'dobutamine', 'dobut'],
+  'dopa': ['dopa', 'dopamine', 'dop'],
+  'vaso': ['vaso', 'vasopressin', 'vasopresin', 'pitressin'],
+  'milri': ['milri', 'milrinone', 'mil'],
+};
+
+String _k(Object? s) => s.toString().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+
+String? drugKey(Object? name) {
+  final n = _k(name);
+  for (final e in _drugAliases.entries) {
+    if (e.value.contains(n)) return e.key;
+  }
+  for (final e in _drugAliases.entries) {
+    if (e.value.any((a) => a.length >= 4 && n.startsWith(a))) return e.key;
+  }
+  return null;
+}
+
+String? _support(Object? v) {
+  final n = _k(v);
+  if (n.isEmpty) return null;
+  if (const ['ventilator', 'vent', 'mv', 'intubated', 'ett', 'invasive', 'ippv', 'simv', 'cmv', 'psv', 'cpapett'].contains(n)) return 'Ventilator';
+  if (const ['ra', 'roomair', 'air'].contains(n)) return 'Room air';
+  if (const ['oxygen', 'o2', 'nc', 'nasalcannula', 'mask', 'facemask', 'nrb', 'venturi', 'hfnc', 'niv', 'bipap', 'cpap', 'tpiece'].contains(n)) {
+    return 'Oxygen';
+  }
+  return null;
+}
+
+String? _shift(Object? v) {
+  final n = _k(v);
+  if (const ['0715', '715', '73', '0703', 'morning', 'm', 'day', '1'].contains(n)) return icuShifts[0];
+  if (const ['1522', '322', '1510', 'evening', 'e', '2'].contains(n)) return icuShifts[1];
+  if (const ['2207', '227', '1007', 'night', 'n', '3'].contains(n)) return icuShifts[2];
+  return icuShifts.contains(v?.toString()) ? v.toString() : null;
+}
+
+const _eventAliases = {
+  'intubated': ['intubated', 'intubation', 'intubate'],
+  'extubated': ['extubated', 'extubation', 'extubate'],
+  'reintubated': ['reintubated', 'reintubation', 'reintubate'],
+  'blood': ['blood', 'bloodgiven', 'transfusion', 'prbc', 'ffp', 'platelets', 'cryo'],
+  'theatre': ['theatre', 'backtotheatre', 'reexploration', 'returntotheatre', 'ot', 'reopening'],
+  'arrhythmia': ['arrhythmia', 'af', 'vt', 'vf', 'svt', 'chb', 'heartblock'],
+  'other': ['other'],
+};
+
+const _labAliases = {
+  'ph': ['ph'], 'pco2': ['pco2', 'paco2'], 'po2': ['po2', 'pao2'], 'hco3': ['hco3', 'bicarbonate', 'hco3act', 'hco3std', 'chco3st'],
+  'be': ['be', 'basedeficit', 'baseexcess', 'beecf', 'beb'], 'lactate': ['lactate', 'lac'], 'na': ['na', 'sodium'],
+  'k': ['k', 'potassium'], 'hb': ['hb', 'haemoglobin', 'hemoglobin'], 'creatinine': ['creatinine', 'creat', 'cr'],
+  'urea': ['urea', 'bun'], 'tlc': ['tlc', 'wbc', 'leucocytes', 'totalleucocytes'], 'plt': ['plt', 'platelets', 'platelet'],
+};
+
+/// '2026-11-11T13:00', '2026-11-11 13:00', '11/11/2026 13:00', '11-11-26 1300' → DateTime (day first).
+DateTime? parseSheetTime(Object? raw) {
+  if (raw == null) return null;
+  final s = raw.toString().trim();
+  final iso = DateTime.tryParse(s.replaceFirst(' ', 'T'));
+  if (iso != null) return DateTime(iso.year, iso.month, iso.day, iso.hour, iso.minute);
+  final m = RegExp(r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2,4})[\sT,]+(\d{1,2}):?(\d{2})').firstMatch(s);
+  if (m == null) return null;
+  var y = int.parse(m[3]!);
+  if (y < 100) y += 2000;
+  final mo = int.parse(m[2]!), d = int.parse(m[1]!), h = int.parse(m[4]!), mi = int.parse(m[5]!);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 24 || mi > 59) return null;
+  return DateTime(y, mo, d).add(Duration(hours: h, minutes: mi));
+}
+
+Object? _numIn(Object? raw) {
+  if (raw == null) return null;
+  if (raw is num) return raw == raw.roundToDouble() ? raw.toInt() : raw;
+  final m = RegExp(r'^\s*-?\d+(\.\d+)?').firstMatch(raw.toString());
+  if (m == null) return null;
+  final n = double.parse(m[0]!.trim());
+  return m[1] == null ? n.toInt() : n;
+}
+
+/// Cleans the "_icu" object Claude returns. Every row comes in as "to check" (ok: false).
+/// Anything that cannot be placed exactly goes into [problems], never guessed.
+Map<String, Object?>? normalizeIcu(Object? raw, List<String> problems) {
+  if (raw is! Map) {
+    problems.add('ICU flow sheet: not in the expected format — left out.');
+    return null;
+  }
+  final out = <String, Object?>{};
+  final arrival = parseSheetTime(raw['arrival'] ?? raw['icu_arrival']);
+  if (arrival != null) out['arrival'] = fmtT(arrival);
+  if ((raw['arrival'] ?? raw['icu_arrival']) != null && arrival == null) {
+    problems.add('ICU arrival "${raw['arrival'] ?? raw['icu_arrival']}" is not a clear date and time — left out.');
+  }
+  final discharge = parseSheetTime(raw['discharge']);
+  if (discharge != null) out['discharge'] = fmtT(discharge);
+  if (_numIn(raw['weight']) case final w?) out['weight'] = w;
+
+  if (raw['strengths'] is Map) {
+    final st = <String, Object?>{};
+    (raw['strengths'] as Map).forEach((k, v) {
+      final dk = drugKey(k);
+      final n = _numIn(v);
+      if (dk != null && n != null) st[dk] = n;
+    });
+    if (st.isNotEmpty) out['strengths'] = st;
+  }
+
+  final readings = <Map<String, Object?>>[];
+  for (final r in (raw['readings'] as List?) ?? const []) {
+    if (r is! Map) continue;
+    final t = parseSheetTime(r['t'] ?? r['time']);
+    if (t == null) {
+      problems.add('ICU: a reading without a clear time was left out (${r['t'] ?? r['time'] ?? 'no time'}).');
+      continue;
+    }
+    final row = <String, Object?>{'t': fmtT(t), 'ok': false};
+    for (final k in const ['hr', 'sbp', 'dbp', 'spo2', 'e', 'm', 'rbs', 'urine', 'drain']) {
+      if (_numIn(r[k]) case final n?) row[k] = n;
+    }
+    final v = r['v']?.toString().trim().toUpperCase();
+    if (v == 'T') {
+      row['v'] = 'T';
+    } else if (_numIn(v) case final n?) {
+      row['v'] = n;
+    }
+    if (_support(r['support']) case final s?) row['support'] = s;
+    if (r['support'] != null && row['support'] == null) problems.add('ICU ${fmtT(t)}: support "${r['support']}" not recognised — left out.');
+    if (r['drugs'] is Map) {
+      final drugs = <String, Object?>{};
+      (r['drugs'] as Map).forEach((k, val) {
+        final dk = drugKey(k);
+        final n = _numIn(val);
+        if (dk == null) {
+          problems.add('ICU ${fmtT(t)}: drug "$k" is not in the ICU drug list — left out.');
+        } else if (n != null) {
+          drugs[dk] = n;
+        }
+      });
+      if (drugs.isNotEmpty) row['drugs'] = drugs;
+    }
+    if (row.length > 2) readings.add(row);
+  }
+  if (readings.isNotEmpty) out['readings'] = sortedByTime(readings);
+
+  final events = <Map<String, Object?>>[];
+  for (final e in (raw['events'] as List?) ?? const []) {
+    if (e is! Map) continue;
+    final t = parseSheetTime(e['t'] ?? e['time']);
+    final type = _eventAliases.entries.where((a) => a.value.contains(_k(e['type']))).map((a) => a.key).firstOrNull;
+    if (t == null || type == null) {
+      problems.add('ICU event "${e['type']}" at "${e['t'] ?? e['time']}" could not be placed — left out.');
+      continue;
+    }
+    final row = <String, Object?>{'t': fmtT(t), 'type': type, 'ok': false};
+    if (type == 'blood') {
+      final p = e['product']?.toString() ?? '';
+      row['product'] = bloodProducts.firstWhere((b) => _k(b) == _k(p), orElse: () => 'PRBC');
+      row['units'] = _numIn(e['units']) ?? 1;
+    }
+    if ((e['note'] ?? '').toString().trim().isNotEmpty) row['note'] = e['note'].toString().trim();
+    events.add(row);
+  }
+  if (events.isNotEmpty) out['events'] = sortedByTime(events);
+
+  final labs = <Map<String, Object?>>[];
+  for (final l in (raw['labs'] as List?) ?? const []) {
+    if (l is! Map) continue;
+    final t = parseSheetTime(l['t'] ?? l['time']);
+    if (t == null) {
+      problems.add('ICU: a lab result without a clear time was left out.');
+      continue;
+    }
+    final row = <String, Object?>{'t': fmtT(t), 'ok': false};
+    l.forEach((k, v) {
+      final key = _labAliases.entries.where((a) => a.value.contains(_k(k))).map((a) => a.key).firstOrNull;
+      if (key != null && _numIn(v) != null) row[key] = _numIn(v);
+    });
+    if (row.length > 2) labs.add(row);
+  }
+  if (labs.isNotEmpty) out['labs'] = sortedByTime(labs);
+
+  final fluids = <Map<String, Object?>>[];
+  for (final f in (raw['fluids'] as List?) ?? const []) {
+    if (f is! Map) continue;
+    final d = parseSheetTime('${f['date']} 00:00');
+    final sh = _shift(f['shift']);
+    if (d == null || sh == null) {
+      problems.add('ICU fluids for "${f['date']} ${f['shift']}" could not be placed — left out.');
+      continue;
+    }
+    final row = <String, Object?>{'date': fmtT(d).substring(0, 10), 'shift': sh, 'ok': false};
+    for (final k in const ['in_iv', 'in_oral', 'in_blood', 'out_urine', 'out_drain', 'out_other']) {
+      if (_numIn(f[k]) case final n?) row[k] = n;
+    }
+    if (row.length > 3) fluids.add(row);
+  }
+  if (fluids.isNotEmpty) out['fluids'] = fluids;
+
+  final rows = readings.length + events.length + labs.length + fluids.length;
+  if (rows == 0 && arrival == null) {
+    problems.add('ICU flow sheet: nothing usable was found.');
+    return null;
+  }
+  return out;
+}
+
+class IcuMerge {
+  final Map<String, Object?> icu;
+  final int added, replaced, keptChecked;
+  final String? arrivalConflict;
+  const IcuMerge(this.icu, this.added, this.replaced, this.keptChecked, this.arrivalConflict);
+}
+
+/// Adds a read flow sheet to the patient's ICU record. Rows already checked by a person are never replaced;
+/// unchecked rows at the same time are refreshed. The arrival time is set only if the record has none.
+IcuMerge mergeIcu(Map<String, Object?>? existing, Map<String, Object?> incoming, Map<String, double> unitDefaults) {
+  final m = existing == null
+      ? <String, Object?>{'strengths': unitDefaults, 'readings': <Object?>[], 'events': <Object?>[], 'labs': <Object?>[], 'fluids': <Object?>[]}
+      : (jsonDecode(jsonEncode(existing)) as Map).cast<String, Object?>();
+  var added = 0, replaced = 0, kept = 0;
+  String? conflict;
+
+  final inArr = incoming['arrival']?.toString();
+  if (inArr != null) {
+    if (m['arrival'] == null) {
+      m['arrival'] = inArr;
+      m['arrival_ok'] = false;
+    } else if (m['arrival'] != inArr) {
+      conflict = 'The sheet says ICU arrival ${inArr.replaceFirst('T', ' ')}; the record has '
+          '${m['arrival'].toString().replaceFirst('T', ' ')}. The record’s time was kept.';
+    }
+  }
+  if (incoming['discharge'] != null && m['discharge'] == null) m['discharge'] = incoming['discharge'];
+  if (incoming['weight'] != null && m['weight'] == null) m['weight'] = incoming['weight'];
+  if (incoming['strengths'] is Map) {
+    m['strengths'] = {...((m['strengths'] as Map?) ?? unitDefaults), ...(incoming['strengths'] as Map)};
+  }
+
+  void mergeList(String list, String Function(Map<String, Object?>) id) {
+    final cur = _list(m, list);
+    for (final row in _list(incoming, list)) {
+      final i = cur.indexWhere((c) => id(c) == id(row));
+      if (i < 0) {
+        cur.add(row);
+        added++;
+      } else if (cur[i]['ok'] == false) {
+        cur[i] = row;
+        replaced++;
+      } else {
+        kept++;
+      }
+    }
+    m[list] = list == 'fluids' ? cur : sortedByTime(cur);
+  }
+
+  mergeList('readings', (r) => '${r['t']}');
+  mergeList('events', (r) => '${r['t']}|${r['type']}');
+  mergeList('labs', (r) => '${r['t']}');
+  mergeList('fluids', (r) => '${r['date']}|${r['shift']}');
+  return IcuMerge(m, added, replaced, kept, conflict);
+}
+
+/// True while any ICU row (or the arrival time) still needs a person to check it.
+bool icuHasUnchecked(Map<String, Object?> data) {
+  final icu = icuOf(data);
+  if (icu == null) return false;
+  if (icu['arrival_ok'] == false) return true;
+  return const ['readings', 'events', 'labs', 'fluids'].any((k) => _list(icu, k).any((r) => r['ok'] == false));
+}
+
+/// "24 hours, 3 events, 2 ABG/labs, 3 shift totals"
+String describeIcu(Map<String, Object?> icu) {
+  String n(String k, String one, String many) {
+    final c = _list(icu, k).length;
+    return c == 0 ? '' : '$c ${c == 1 ? one : many}';
+  }
+
+  return [
+    n('readings', 'hour', 'hours'), n('events', 'event', 'events'), n('labs', 'ABG / lab', 'ABGs / labs'),
+    n('fluids', 'shift total', 'shift totals'),
+  ].where((s) => s.isNotEmpty).join(', ');
+}
+
+/// The ICU part of the Claude Reader instructions.
+String icuReaderInstructions() => '''
+ICU FLOW SHEET (only when the photos include an ICU flow sheet)
+Add an "_icu" object to the same JSON:
+"_icu": {
+  "arrival": "YYYY-MM-DD HH:MM",   ← ICU arrival time, usually handwritten at the top of the first sheet
+  "readings": [ one object per hourly column:
+    {"t": "YYYY-MM-DD HH:MM", "hr": 92, "sbp": 118, "dbp": 64, "spo2": 98, "e": 4, "v": "T", "m": 6,
+     "support": "Ventilator | Oxygen | Room air", "rbs": 160, "urine": 80, "drain": 50,
+     "drugs": {"norad": 5, "adr": 3, "dobu": 4, "dopa": 0, "vaso": 7, "milri": 3}} ],
+  "events": [ {"t": "YYYY-MM-DD HH:MM", "type": "intubated | extubated | reintubated | blood | theatre | arrhythmia | other",
+               "product": "PRBC | FFP | Platelets | Cryo", "units": 1, "note": "…"} ],
+  "labs": [ {"t": "YYYY-MM-DD HH:MM", "ph": 7.31, "pco2": 38, "po2": 230, "hco3": 19.3, "be": -7, "lactate": 3.8,
+             "na": 144, "k": 4.2, "hb": 9.5, "creatinine": 1.2, "urea": 48, "tlc": 11.2, "plt": 154} ],
+  "fluids": [ {"date": "YYYY-MM-DD", "shift": "07–15 | 15–22 | 22–07", "in_iv": 100, "in_oral": 400, "in_blood": 0,
+               "out_urine": 1300, "out_drain": 250, "out_other": 0} ],
+  "strengths": {"norad": 8}   ← only if the sheet says the strength (mg per 50 mL); otherwise leave out
+}
+ICU RULES
+- Use the date written on each sheet with the hour of each column (columns run 07:00 to 06:00; hours after midnight are the next date).
+- Drug values are the infusion rate in mL/h exactly as written. Drug keys: norad, adr, dobu, dopa, vaso, milri.
+- GCS: "e", "v", "m" as written; verbal "T" when intubated.
+- Urine and drain are the amount for that hour (mL).
+- "Intubated" on the sheet means support "Ventilator"; "RA" means "Room air"; any oxygen device means "Oxygen".
+- tlc and plt in ×10⁹/L (25,400/cmm → 25.4; 221,000/cmm → 221).
+- Leave out anything not written. Never fill an hour from the hours around it.
+''';

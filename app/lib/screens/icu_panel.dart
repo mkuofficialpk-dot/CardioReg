@@ -56,9 +56,10 @@ Future<DateTime?> pickDateTime(BuildContext context, DateTime? initial) async {
 }
 
 class IcuPanel extends StatefulWidget {
-  const IcuPanel({super.key, required this.data, required this.onChanged});
+  const IcuPanel({super.key, required this.data, required this.onChanged, this.onImport});
   final Map<String, Object?> data;
   final ValueChanged<Map<String, Object?>?> onChanged;
+  final VoidCallback? onImport; // Import from Claude (flow-sheet photos), same path as the rest of the record
   @override
   State<IcuPanel> createState() => _IcuPanelState();
 }
@@ -108,7 +109,12 @@ class _IcuPanelState extends State<IcuPanel> {
               'drains and inotrope scores are then worked out and filled in for you.',
               style: TextStyle(fontSize: 15, color: C.ink2, height: 1.45)),
           const SizedBox(height: 16),
-          FilledButton.icon(onPressed: _start, icon: const Icon(Icons.add), label: const Text('Start ICU record')),
+          Wrap(spacing: 10, runSpacing: 10, children: [
+            FilledButton.icon(onPressed: _start, icon: const Icon(Icons.add), label: const Text('Start ICU record')),
+            if (widget.onImport != null)
+              OutlinedButton.icon(
+                  onPressed: widget.onImport, icon: const Icon(Icons.content_paste_go_outlined), label: const Text('Read flow sheet with Claude')),
+          ]),
         ]),
       );
     }
@@ -121,7 +127,7 @@ class _IcuPanelState extends State<IcuPanel> {
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Segmented(
-          options: const ['Hourly', 'Events', 'Labs', 'Fluids', 'Drugs'],
+          options: const ['Hourly', 'Chart', 'Events', 'Labs', 'Fluids', 'Drugs'],
           value: tab,
           clearable: false,
           onChanged: (v) => setState(() => tab = v ?? tab),
@@ -133,6 +139,7 @@ class _IcuPanelState extends State<IcuPanel> {
         'Labs' => _labs(m),
         'Fluids' => _fluids(m, s),
         'Drugs' => _drugs(m),
+        'Chart' => IcuChart(data: widget.data),
         _ => _hourly(m),
       },
     ]);
@@ -156,7 +163,12 @@ class _IcuPanelState extends State<IcuPanel> {
               ),
               onPressed: () async {
                 final v = await pickDateTime(context, t ?? (key == 'discharge' ? arrival : null));
-                if (v != null) _update((x) => x[key] = fmtT(v));
+                if (v != null) {
+                  _update((x) {
+                    x[key] = fmtT(v);
+                    if (key == 'arrival') x.remove('arrival_ok');
+                  });
+                }
               },
               icon: const Icon(Icons.schedule, size: 20),
               label: Text(t == null ? 'Set time' : _dayHm(t), style: const TextStyle(fontSize: 16, fontFeatures: tabular)),
@@ -170,6 +182,20 @@ class _IcuPanelState extends State<IcuPanel> {
           const SizedBox(width: 12),
           timeBox('Left ICU', discharge, 'discharge'),
         ]),
+        if (arrival != null && m['arrival_ok'] == false)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+              decoration: BoxDecoration(color: C.amberSoft, borderRadius: BorderRadius.circular(12), border: Border.all(color: C.amber)),
+              child: Row(children: [
+                const Expanded(
+                    child: Text('Arrival time was read from the sheet. Check it — every ICU hour depends on it.',
+                        style: TextStyle(fontSize: 13, color: C.amberInk))),
+                TextButton(onPressed: () => _update((x) => x.remove('arrival_ok')), child: const Text('Confirm')),
+              ]),
+            ),
+          ),
         if (arrival == null)
           const Padding(
             padding: EdgeInsets.only(top: 8),
@@ -360,6 +386,9 @@ class _IcuPanelState extends State<IcuPanel> {
           icon: const Icon(Icons.add),
           label: const Text('Add hour'),
         ),
+        if (widget.onImport != null)
+          OutlinedButton.icon(
+              onPressed: widget.onImport, icon: const Icon(Icons.content_paste_go_outlined), label: const Text('Read flow sheet with Claude')),
       ], unchecked: unchecked, onConfirmAll: () => _confirmAll('readings')),
       const SizedBox(height: 12),
       grid,
@@ -987,4 +1016,193 @@ class _IcuDrugSettingsState extends State<IcuDrugSettings> {
         ),
     ]);
   }
+}
+
+// ---------- chart: one timeline ----------
+
+class IcuChart extends StatelessWidget {
+  const IcuChart({super.key, required this.data});
+  final Map<String, Object?> data;
+
+  static const red = Color(0xFFD92D20), blue = C.blue, green = C.green, amber = Color(0xFFF79009), purple = Color(0xFF7A5AF8);
+
+  @override
+  Widget build(BuildContext context) {
+    final icu = icuOf(data)!;
+    final rs = sortedByTime([for (final e in (icu['readings'] as List?) ?? const []) (e as Map).cast<String, Object?>()]);
+    if (rs.isEmpty) {
+      return const Panel(child: Text('Add hourly readings to see the chart.', style: TextStyle(fontSize: 15, color: C.ink3)));
+    }
+    final start = parseT(icu['arrival']) ?? parseT(rs.first['t'])!;
+    final lastT = parseT(rs.last['t'])!;
+    final endT = [lastT, parseT(icu['discharge']) ?? lastT].reduce((a, b) => a.isAfter(b) ? a : b);
+    final hours = (endT.difference(start).inMinutes / 60).clamp(6, 24 * 14).toDouble();
+    const pxH = 28.0, left = 48.0;
+    final width = left + hours * pxH + 24;
+    Widget legend(Color c, String t, {bool dashed = false}) => Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 16, height: dashed ? 2 : 10, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3))),
+          const SizedBox(width: 6),
+          Text(t, style: const TextStyle(fontSize: 12, color: C.ink2)),
+        ]);
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 14, runSpacing: 6, children: [
+          legend(red, 'HR'), legend(blue, 'MAP'), legend(green, 'SpO₂'), legend(const Color(0xFF53B1FD), 'Urine mL'),
+          legend(amber, 'Drain mL'), legend(purple, 'VIS'), legend(C.ink3, '0.5 mL/kg/h', dashed: true),
+        ]),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: CustomPaint(
+            size: Size(width, 420),
+            painter: _IcuPainter(icu: icu, readings: rs, start: start, hours: hours, pxH: pxH, left: left, kg: icuWeight(data)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Text('Scroll sideways for later hours. Vertical lines are events.', style: TextStyle(fontSize: 12, color: C.ink3)),
+      ]),
+    );
+  }
+}
+
+class _IcuPainter extends CustomPainter {
+  _IcuPainter({required this.icu, required this.readings, required this.start, required this.hours, required this.pxH, required this.left, this.kg});
+  final Map<String, Object?> icu;
+  final List<Map<String, Object?>> readings;
+  final DateTime start;
+  final double hours, pxH, left;
+  final double? kg;
+
+  double x(DateTime t) => left + t.difference(start).inMinutes / 60 * pxH;
+
+  void _text(Canvas c, String s, Offset at, {double size = 10, Color color = C.ink3, bool right = false, FontWeight w = FontWeight.w500}) {
+    final tp = TextPainter(
+        text: TextSpan(text: s, style: TextStyle(fontSize: size, color: color, fontWeight: w)), textDirection: TextDirection.ltr)
+      ..layout();
+    tp.paint(c, right ? at - Offset(tp.width, tp.height / 2) : at);
+  }
+
+  void _dashed(Canvas c, Offset a, Offset b, Paint p) {
+    final len = (b - a).distance;
+    final dir = (b - a) / len;
+    for (var d = 0.0; d < len; d += 8) {
+      c.drawLine(a + dir * d, a + dir * (d + 4 < len ? d + 4 : len), p);
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const evTop = 0.0, vTop = 26.0, vH = 160.0, uTop = 206.0, uH = 100.0, sTop = 326.0, sH = 64.0, axisY = 396.0;
+    final right = left + hours * pxH;
+    final grid = Paint()
+      ..color = C.divider
+      ..strokeWidth = 1;
+    final axis = Paint()
+      ..color = C.border
+      ..strokeWidth = 1;
+
+    // Panels: frame + horizontal guides
+    for (final (top, h, label) in [(vTop, vH, 'Vitals'), (uTop, uH, 'Urine / drain'), (sTop, sH, 'VIS')]) {
+      canvas.drawRect(Rect.fromLTWH(left, top, right - left, h), axis..style = PaintingStyle.stroke);
+      _text(canvas, label, Offset(left + 4, top + 2), size: 10, color: C.ink4, w: FontWeight.w600);
+    }
+    axis.style = PaintingStyle.fill;
+    // Hour grid + labels
+    for (var hr = 0; hr <= hours; hr += 2) {
+      final xx = left + hr * pxH;
+      canvas.drawLine(Offset(xx, vTop), Offset(xx, sTop + sH), grid);
+      final t = start.add(Duration(hours: hr));
+      _text(canvas, '+${hr}h', Offset(xx - 8, axisY), size: 10, color: C.ink2, w: FontWeight.w600);
+      _text(canvas, '${t.hour.toString().padLeft(2, '0')}:00', Offset(xx - 12, axisY + 12), size: 9);
+    }
+
+    // Vitals (0–200)
+    double vy(double v) => vTop + vH - (v.clamp(0, 200) / 200) * vH;
+    for (final g in [50, 100, 150]) {
+      canvas.drawLine(Offset(left, vy(g.toDouble())), Offset(right, vy(g.toDouble())), grid);
+      _text(canvas, '$g', Offset(left - 6, vy(g.toDouble())), right: true);
+    }
+    void line(double? Function(Map<String, Object?>) f, Color color, {bool dots = false}) {
+      final p = Paint()
+        ..color = color
+        ..strokeWidth = 2.2
+        ..style = PaintingStyle.stroke;
+      final path = Path();
+      var started = false;
+      for (final r in readings) {
+        final v = f(r);
+        if (v == null) {
+          started = false;
+          continue;
+        }
+        final pt = Offset(x(parseT(r['t'])!), vy(v));
+        if (!dots) {
+          if (started) {
+            path.lineTo(pt.dx, pt.dy);
+          } else {
+            path.moveTo(pt.dx, pt.dy);
+          }
+          started = true;
+        }
+        canvas.drawCircle(pt, dots ? 2.6 : 2.2, Paint()..color = color);
+      }
+      if (!dots) canvas.drawPath(path, p);
+    }
+
+    line((r) => toNum(r['hr']), IcuChart.red);
+    line((r) => mapOf(r)?.toDouble(), IcuChart.blue);
+    line((r) => toNum(r['spo2']), IcuChart.green, dots: true);
+
+    // Urine / drain bars, with the 0.5 mL/kg/h line
+    final uMaxData = readings.fold<double>(0, (a, r) => [a, toNum(r['urine']) ?? 0, toNum(r['drain']) ?? 0].reduce((p, q) => p > q ? p : q));
+    final thr = kg == null ? null : 0.5 * kg!;
+    final uMax = [uMaxData, (thr ?? 0) * 1.4, 100.0].reduce((a, b) => a > b ? a : b);
+    double uy(double v) => uTop + uH - (v / uMax) * uH;
+    for (final r in readings) {
+      final xx = x(parseT(r['t'])!);
+      final u = toNum(r['urine']), d = toNum(r['drain']);
+      if (u != null) canvas.drawRect(Rect.fromLTRB(xx - 9, uy(u), xx - 1, uTop + uH), Paint()..color = const Color(0xFF53B1FD));
+      if (d != null) canvas.drawRect(Rect.fromLTRB(xx + 1, uy(d), xx + 9, uTop + uH), Paint()..color = IcuChart.amber);
+    }
+    _text(canvas, uMax.round().toString(), Offset(left - 6, uTop + 6), right: true);
+    if (thr != null) {
+      _dashed(canvas, Offset(left, uy(thr)), Offset(right, uy(thr)), Paint()
+        ..color = C.ink3
+        ..strokeWidth = 1.2);
+      _text(canvas, '${thr.round()}', Offset(left - 6, uy(thr)), right: true);
+    }
+
+    // VIS step area
+    final vis = [for (final r in readings) (parseT(r['t'])!, visOf(icu, r, kg) ?? 0.0)];
+    final sMax = [vis.fold<double>(0, (a, v) => a > v.$2 ? a : v.$2), 10.0].reduce((a, b) => a > b ? a : b);
+    double sy(double v) => sTop + sH - (v / sMax) * sH;
+    final area = Path()..moveTo(x(vis.first.$1), sTop + sH);
+    for (var i = 0; i < vis.length; i++) {
+      final x0 = x(vis[i].$1) - pxH, x1 = x(vis[i].$1);
+      area
+        ..lineTo(x0 < left ? left : x0, sy(vis[i].$2))
+        ..lineTo(x1, sy(vis[i].$2));
+    }
+    area
+      ..lineTo(x(vis.last.$1), sTop + sH)
+      ..close();
+    canvas.drawPath(area, Paint()..color = IcuChart.purple.withAlpha(90));
+    _text(canvas, sMax.round().toString(), Offset(left - 6, sTop + 6), right: true);
+
+    // Events: vertical lines across all panels
+    const short = {'intubated': 'Intub', 'extubated': 'Extub', 'reintubated': 'Re-intub', 'blood': 'Blood', 'theatre': 'OT', 'arrhythmia': 'Arrhy', 'other': 'Event'};
+    for (final e in sortedByTime([for (final e in (icu['events'] as List?) ?? const []) (e as Map).cast<String, Object?>()])) {
+      final xx = x(parseT(e['t'])!);
+      if (xx < left || xx > right + 1) continue;
+      final color = e['type'] == 'blood' ? IcuChart.red : C.ink2;
+      _dashed(canvas, Offset(xx, vTop), Offset(xx, sTop + sH), Paint()
+        ..color = color
+        ..strokeWidth = 1.4);
+      _text(canvas, short[e['type']] ?? 'Event', Offset(xx - 12, evTop + 6), size: 10, color: color, w: FontWeight.w700);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _IcuPainter old) => true;
 }

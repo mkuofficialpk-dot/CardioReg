@@ -4,13 +4,15 @@ import 'dart:convert';
 
 import '../calc/scores.dart' show toNum;
 import '../fields.dart';
+import 'icu.dart' show normalizeIcu, icuReaderInstructions;
 
 class ImportResult {
   final Map<String, Object?> values;
   final List<String> problems; // shown to the user
   final Set<String> uncertain; // keys Claude itself marked as unsure
   final String? notes;
-  ImportResult(this.values, this.problems, this.uncertain, this.notes);
+  final Map<String, Object?>? icu; // flow-sheet rows, merged into the ICU stay
+  ImportResult(this.values, this.problems, this.uncertain, this.notes, {this.icu});
 }
 
 class ImportError implements Exception {
@@ -129,6 +131,7 @@ class ImportParser {
     final problems = <String>[];
     final uncertain = <String>{};
     String? notes;
+    Map<String, Object?>? icu;
 
     for (final e in j.entries) {
       final key = e.key;
@@ -140,6 +143,10 @@ class ImportParser {
             if (f != null) uncertain.add(f.k);
           }
         }
+        continue;
+      }
+      if (key == '_icu' || key == 'icu') {
+        icu = normalizeIcu(raw, problems);
         continue;
       }
       if (key == '_notes' || key == 'notes') {
@@ -156,8 +163,8 @@ class ImportParser {
       final v = _value(f.label, f.type, f.opts, f.cols, raw, problems);
       if (v != null) values[f.k] = v;
     }
-    if (values.isEmpty) throw ImportError('No usable values were found in the copied text.');
-    return ImportResult(values, problems, uncertain, notes);
+    if (values.isEmpty && icu == null) throw ImportError('No usable values were found in the copied text.');
+    return ImportResult(values, problems, uncertain, notes, icu: icu);
   }
 
   static Object? _value(String label, String type, List<String>? opts, List<FieldCol>? cols, Object raw, List<String> problems) {
@@ -215,6 +222,7 @@ String readerInstructions() {
     ..writeln()
     ..writeln('KEYS');
   for (final s in Fields.sections) {
+    if (s.fields.every((f) => f.isCalc)) continue; // e.g. ICU results: worked out by the app
     b.writeln();
     b.writeln('# ${s.title}');
     for (final f in s.fields) {
@@ -230,6 +238,8 @@ String readerInstructions() {
     }
   }
   b
+    ..writeln()
+    ..write(icuReaderInstructions())
     ..writeln()
     ..writeln('EXAMPLE')
     ..writeln('```json')
