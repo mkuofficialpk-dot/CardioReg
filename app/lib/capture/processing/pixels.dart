@@ -25,7 +25,7 @@ class Pixels {
 class Px {
   const Px._();
 
-  /// Rounds and saturates to a byte, like cv::saturate_cast<uchar>.
+  /// Rounds and saturates to a byte, like OpenCV `saturate_cast<uchar>`.
   static int u8(double v) {
     final r = v.round();
     return r < 0 ? 0 : (r > 255 ? 255 : r);

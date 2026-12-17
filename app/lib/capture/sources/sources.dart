@@ -4,12 +4,12 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:printing/printing.dart';
 
 import '../model/capture_page.dart';
@@ -33,13 +33,16 @@ class ScannerNotReady implements Exception {
   String toString() => details;
 }
 
+/// Reads a page, then deletes the file if it is a temporary copy in this app's cache (pickers and the scanner
+/// copy pages there). A file anywhere else is the user's own and is never deleted.
 Future<Uint8List> _readAndDelete(String path) async {
   final f = File(path);
   try {
     return await f.readAsBytes();
   } finally {
     try {
-      if (await f.exists()) await f.delete();
+      final cache = (await getTemporaryDirectory()).parent.path;
+      if (f.absolute.path.startsWith(cache) && await f.exists()) await f.delete();
     } catch (e) {
       debugPrint('Could not delete a temporary page: $e');
     }

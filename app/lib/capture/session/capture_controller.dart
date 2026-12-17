@@ -6,7 +6,6 @@
 
 import 'dart:async';
 import 'dart:collection';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
@@ -418,7 +417,7 @@ class AddProgress {
 class _Lru<K, V> {
   _Lru(this.capacity);
   final int capacity;
-  final _map = LinkedHashMap<K, V>();
+  final _map = <K, V>{}; // keeps insertion order
 
   V? operator [](K key) {
     final v = _map.remove(key);
