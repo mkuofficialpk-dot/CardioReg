@@ -1,0 +1,106 @@
+import 'capture_section.dart';
+import 'look.dart';
+import 'quality.dart';
+
+/// Where a page came from.
+enum PageSource {
+  scanner('scanner'),
+  photo('photo'),
+  file('file');
+
+  const PageSource(this.id);
+  final String id;
+  static PageSource fromId(String? id) => values.firstWhere((s) => s.id == id, orElse: () => PageSource.file);
+}
+
+/// Where a page is in its life.
+enum PageState {
+  /// Added, not read yet.
+  added('added'),
+
+  /// Sent to the reader.
+  read('read'),
+
+  /// Added after its section was read ("New").
+  addedAfterRead('new');
+
+  const PageState(this.id);
+  final String id;
+  static PageState fromId(String? id) => values.firstWhere((s) => s.id == id, orElse: () => PageState.added);
+}
+
+/// One page of the patient's file. Immutable: every change makes a copy ([copyWith]).
+///
+/// The photo itself is never held here, only the names of its two encrypted files in the page vault.
+class CapturePage {
+  const CapturePage({
+    required this.id,
+    required this.sessionId,
+    required this.section,
+    required this.position,
+    required this.source,
+    required this.look,
+    required this.quality,
+    required this.state,
+    required this.createdAt,
+    this.hash,
+    this.sourceName,
+  });
+
+  final String id;
+  final String sessionId;
+  final CaptureSection section;
+
+  /// Order inside its section, 0-based. Kept dense (0, 1, 2 …) by the store.
+  final int position;
+  final PageSource source;
+  final Look look;
+  final QualityReport quality;
+  final PageState state;
+  final DateTime createdAt;
+
+  /// Small image hash for the repeat check (16 hex characters), null until measured.
+  final String? hash;
+
+  /// File name or "Labs_10Nov.pdf, page 5", for the user; never sent to the reader.
+  final String? sourceName;
+
+  /// Vault file names. Fixed by the page id, so they never need storing separately.
+  String get originalFile => '$id.orig';
+  String get lookFile => '$id.look';
+
+  CapturePage copyWith({
+    CaptureSection? section,
+    int? position,
+    Look? look,
+    QualityReport? quality,
+    PageState? state,
+    String? hash,
+  }) =>
+      CapturePage(
+        id: id,
+        sessionId: sessionId,
+        section: section ?? this.section,
+        position: position ?? this.position,
+        source: source,
+        look: look ?? this.look,
+        quality: quality ?? this.quality,
+        state: state ?? this.state,
+        createdAt: createdAt,
+        hash: hash ?? this.hash,
+        sourceName: sourceName,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is CapturePage &&
+      other.id == id &&
+      other.section == section &&
+      other.position == position &&
+      other.look == look &&
+      other.state == state &&
+      other.hash == hash;
+
+  @override
+  int get hashCode => Object.hash(id, section, position, look, state, hash);
+}
