@@ -2,6 +2,7 @@
 // file picker (images and PDFs). Every source hands back the page bytes and deletes its own temporary copies at
 // once, so no unencrypted page stays on the tablet.
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,7 +10,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:pdfrx/pdfrx.dart';
+import 'package:printing/printing.dart';
 
 import '../model/capture_page.dart';
 import '../processing/page_processor.dart';
@@ -128,42 +129,26 @@ class FilesSource {
     return out;
   }
 
-  static Future<void>? _pdfReady;
-
-  /// Number of pages in a PDF.
-  Future<int> pageCount(ChosenFile pdf) async {
-    await (_pdfReady ??= Future.sync(pdfrxFlutterInitialize));
-    final doc = await PdfDocument.openData(pdf.bytes, sourceName: pdf.name);
-    try {
-      return doc.pages.length;
-    } finally {
-      await doc.dispose();
-    }
+  /// Number of pages in a PDF, counted from its page objects; null when the file does not say (progress is then
+  /// shown without a total).
+  int? pageCount(ChosenFile pdf) {
+    if (!pdf.isPdf) return 1;
+    final text = latin1.decode(pdf.bytes, allowInvalid: true);
+    final n = RegExp(r'/Type\s*/Page(?![a-zA-Z])').allMatches(text).length;
+    return n > 0 ? n : null;
   }
 
-  /// The pages of a file, one at a time (a PDF is split; an image is one page).
+  /// The pages of a file, one at a time (a PDF is split with Android's own PDF renderer; an image is one page).
   Stream<IncomingPage> pages(ChosenFile file) async* {
     if (!file.isPdf) {
       yield IncomingPage(file.bytes, PageSource.file, sourceName: file.name);
       return;
     }
-    await (_pdfReady ??= Future.sync(pdfrxFlutterInitialize));
-    final doc = await PdfDocument.openData(file.bytes, sourceName: file.name);
-    try {
-      for (var i = 0; i < doc.pages.length; i++) {
-        final page = doc.pages[i];
-        final w = (page.width * pdfDpi / 72).round(), h = (page.height * pdfDpi / 72).round();
-        final image = await page.render(width: w, height: h, fullWidth: w.toDouble(), fullHeight: h.toDouble());
-        if (image == null) continue;
-        try {
-          final jpeg = await processor.jpegFromBgra(image.pixels, image.width, image.height);
-          yield IncomingPage(jpeg, PageSource.file, sourceName: '${file.name}, page ${i + 1}');
-        } finally {
-          image.dispose();
-        }
-      }
-    } finally {
-      await doc.dispose();
+    var n = 0;
+    await for (final raster in Printing.raster(file.bytes, dpi: pdfDpi.toDouble())) {
+      n++;
+      final jpeg = await processor.jpegFromRgba(raster.pixels, raster.width, raster.height);
+      yield IncomingPage(jpeg, PageSource.file, sourceName: '${file.name}, page $n');
     }
   }
 }

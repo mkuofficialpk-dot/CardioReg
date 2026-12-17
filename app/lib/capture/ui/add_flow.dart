@@ -51,7 +51,7 @@ class AddFlow {
     }
     for (final f in files) {
       try {
-        final total = f.isPdf ? await src.pageCount(f) : 1;
+        final total = src.pageCount(f);
         await controller.addPages(section, src.pages(f), label: f.name, total: total);
       } catch (e) {
         _say('${f.name} could not be opened. If it has a password, remove it and add it again.');

@@ -64,17 +64,18 @@ class PageProcessor {
     return Isolate.run(() => encodeJpeg(Looks.render(rgba, look)));
   }
 
-  /// BGRA pixels (from a PDF page) to a JPEG, used as the page's original.
-  Future<Uint8List> jpegFromBgra(Uint8List bgra, int width, int height) =>
-      Isolate.run(() {
-        final rgba = Uint8List(bgra.length);
-        for (var i = 0; i < bgra.length; i += 4) {
-          rgba[i] = bgra[i + 2];
-          rgba[i + 1] = bgra[i + 1];
-          rgba[i + 2] = bgra[i];
-          rgba[i + 3] = 255;
+  /// RGBA pixels (a PDF page) to a JPEG on white, used as the page's original.
+  Future<Uint8List> jpegFromRgba(Uint8List rgba, int width, int height) => Isolate.run(() {
+        final out = Uint8List(rgba.length);
+        for (var i = 0; i < rgba.length; i += 4) {
+          final a = rgba[i + 3];
+          for (var k = 0; k < 3; k++) {
+            // Transparent parts of a PDF page are paper: blend onto white.
+            out[i + k] = (rgba[i + k] * a + 255 * (255 - a)) ~/ 255;
+          }
+          out[i + 3] = 255;
         }
-        return encodeJpeg(Pixels(width, height, 4, rgba), quality: 90);
+        return encodeJpeg(Pixels(width, height, 4, out), quality: 90);
       });
 
   @visibleForTesting
