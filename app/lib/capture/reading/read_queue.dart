@@ -6,7 +6,6 @@
 // Every write reads the latest saved state first, so neither overwrites the other.
 
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
