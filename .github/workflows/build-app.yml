@@ -1,16 +1,17 @@
-# Builds the Android app on every change and publishes the APK as a GitHub Release you can download on the tablet.
-# If the build fails, the error log is posted as an issue so it can be fixed.
+# Builds the Android app on every change.
+# main: publishes the APK as a GitHub Release you can download on the tablet; a failed build is posted as an issue.
+# Other branches (work in progress): the same checks and build, but nothing is published. The APK is kept for
+# 7 days as a run artifact for testing.
 name: Build Android app
 on:
   push:
-    branches: [main]
     paths: ['app/**', '.github/workflows/build-app.yml']
   workflow_dispatch: {}
 permissions:
   contents: write
   issues: write
 concurrency:
-  group: build-app
+  group: build-app-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -46,7 +47,15 @@ jobs:
             flutter test
             flutter build apk --release
           } 2>&1 | tee ../build.log
+      - name: Keep APK for testing (branches)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
       - name: Publish APK
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-build-${{ github.run_number }}
@@ -57,7 +66,7 @@ jobs:
             Built from commit ${{ github.sha }}.
           files: app/build/app/outputs/flutter-apk/app-release.apk
       - name: Report failure as an issue
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
