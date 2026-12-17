@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' as calc;
+import '../capture/handoff.dart';
 import '../capture/ui/capture_entry.dart';
+import '../capture/ui/pending_note.dart';
 import '../data/checks.dart';
 import '../data/icu.dart' show icuFilledKeys, icuHasUnchecked;
 import '../data/store.dart';
@@ -205,7 +207,39 @@ class _RecordScreenState extends State<RecordScreen> {
       await _flush();
     }
     if (!mounted) return;
-    await CaptureEntry.open(context, caseId: rec.id, patientLabel: rec.name.isNotEmpty ? rec.name : 'MR ${rec.mrn}');
+    await CaptureEntry.open(
+      context,
+      caseId: rec.id,
+      patientLabel: rec.name.isNotEmpty ? rec.name : 'MR ${rec.mrn}',
+      onReview: _reviewCaptured,
+    );
+    if (mounted) setState(() => _captureVersion++);
+  }
+
+  int _captureVersion = 0;
+
+  /// The capture module's values, in the same Import review as Claude's JSON.
+  Future<bool> _reviewCaptured(CaptureHandoff h) async {
+    final updated = await Navigator.of(context).push<CaseRecord>(MaterialPageRoute(
+      builder: (_) => ImportScreen(
+        person: widget.person,
+        target: rec,
+        preparsed: h.result,
+        sources: h.sources,
+        confirmedKeys: h.confirmed,
+        intro: h.intro,
+        sourceLabel: 'the file',
+      ),
+    ));
+    if (updated == null || !mounted) return false;
+    setState(() {
+      rec = updated.copy();
+      for (final e in ctrls.entries) {
+        final t = filled(rec.data[e.key]) ? '${rec.data[e.key]}' : '';
+        if (e.value.text != t) e.value.text = t;
+      }
+    });
+    return true;
   }
 
   Future<void> _openSyntax() async {
@@ -397,6 +431,7 @@ class _RecordScreenState extends State<RecordScreen> {
         controller: scroll,
         padding: EdgeInsets.fromLTRB(isPhone(context) ? 16 : 28, 20, isPhone(context) ? 16 : 28, 40),
         children: [
+          CapturePendingNote(caseId: rec.id, onContinue: _capture, version: _captureVersion),
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Expanded(child: Text(sec.title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
             if (p.total > 0) Text('${p.filled} of ${p.total} filled', style: const TextStyle(fontSize: 14, color: C.ink3)),

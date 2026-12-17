@@ -243,6 +243,52 @@ void main() {
       expect(reader.calls, hasLength(1));
     });
 
+
+    test('hand-off: all sections together, confirmed keep their tick, red stays unsure, sources named', () async {
+      await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1)]));
+      await c.addPages(CaptureSection.icu, Stream.fromIterable([page(2)]));
+      await settle();
+      await c.read(CaptureSection.labs);
+      await c.read(CaptureSection.icu);
+      await settle(150);
+      await c.confirm(CaptureSection.labs, ['hb']);
+      final h = c.handoff();
+      expect(h.result.values['hb'], 12.8);
+      expect(h.confirmed, {'hb'});
+      expect(h.result.uncertain, containsAll(['creatinine', 'hba1c']));
+      expect(h.sources['hb'], 'Lab reports, photo 1: “Hb 12.8”');
+      expect((h.result.icu!['readings'] as List), hasLength(3));
+      expect(h.photos, 2);
+      expect(h.intro, contains('2 sections'));
+    });
+
+    test('hand-off: two sections disagree, the confirmed one is kept and the doctor is told', () async {
+      await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1)]));
+      await c.addPages(CaptureSection.discharge, Stream.fromIterable([page(2)]));
+      await settle();
+      await c.read(CaptureSection.labs);
+      await c.read(CaptureSection.discharge);
+      await settle(150);
+      await c.setValue(CaptureSection.discharge, 'hb', 11.9);
+      final h = c.handoff();
+      expect(h.result.values['hb'], 11.9);
+      expect(h.confirmed, contains('hb'));
+      expect(h.result.problems.join(), contains('Haemoglobin'));
+    });
+
+    test('after the values are added, photos and the session are gone', () async {
+      await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1), page(2)]));
+      await settle();
+      final files = [for (final p in c.pages) p.originalFile];
+      final deleted = await c.finishAfterReview();
+      expect(deleted, 2);
+      expect(c.total, 0);
+      for (final f in files) {
+        expect(await vault.has(f), isFalse);
+      }
+      expect(await repo.allSessions(), isEmpty);
+    });
+
     test('ICU checks in the grid are kept when unchecked rows are read again', () async {
       await c.addPages(CaptureSection.icu, Stream.fromIterable([page(1)]));
       await settle();

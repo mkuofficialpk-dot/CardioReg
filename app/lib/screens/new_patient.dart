@@ -37,8 +37,29 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
     final c = await Store.i.create(_newData(), widget.person);
     if (!mounted) return;
     final label = name.text.trim().isNotEmpty ? name.text.trim() : 'MR ${mr.text.trim().toUpperCase()}';
-    await CaptureEntry.open(context, caseId: c.id, patientLabel: label);
-    if (mounted) Navigator.of(context).pop(c);
+    var record = c;
+    await CaptureEntry.open(
+      context,
+      caseId: c.id,
+      patientLabel: label,
+      onReview: (h) async {
+        final updated = await Navigator.of(context).push<CaseRecord>(MaterialPageRoute(
+          builder: (_) => ImportScreen(
+            person: widget.person,
+            target: record,
+            preparsed: h.result,
+            sources: h.sources,
+            confirmedKeys: h.confirmed,
+            intro: h.intro,
+            sourceLabel: 'the file',
+          ),
+        ));
+        if (updated == null) return false;
+        record = updated;
+        return true;
+      },
+    );
+    if (mounted) Navigator.of(context).pop(record);
   }
 
   Map<String, Object?> _newData() => <String, Object?>{

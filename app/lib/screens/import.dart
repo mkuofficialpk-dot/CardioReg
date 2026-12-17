@@ -23,7 +23,9 @@ class ImportScreen extends StatefulWidget {
       this.preparsed,
       this.sources,
       this.scanImages,
-      this.sourceLabel = 'Claude'});
+      this.sourceLabel = 'Claude',
+      this.confirmedKeys,
+      this.intro});
   final Person person;
   final CaseRecord? target; // importing into an open record
   final String? initialText; // shared or pasted text
@@ -31,6 +33,12 @@ class ImportScreen extends StatefulWidget {
   final Map<String, String>? sources; // where each scanned value was found
   final List<String>? scanImages; // scanned pages, deleted when this screen closes
   final String sourceLabel;
+
+  /// Values the doctor already confirmed (in the capture module): they get a green tick and are added confirmed.
+  final Set<String>? confirmedKeys;
+
+  /// A line or two at the top (the capture module's summary).
+  final String? intro;
   @override
   State<ImportScreen> createState() => _ImportScreenState();
 }
@@ -149,6 +157,8 @@ class _ImportScreenState extends State<ImportScreen> {
 
   CaseRecord? get _against => widget.target ?? (dest == 'existing' ? base : null);
 
+  bool _confirmed(String k) => widget.confirmedKeys?.contains(k) ?? false;
+
   /// (key, kind) for every imported value, in form order.
   List<(String, _Kind)> _rows() {
     final r = result;
@@ -188,7 +198,11 @@ class _ImportScreenState extends State<ImportScreen> {
       rec = target.copy();
       for (final k in take) {
         rec.data[k] = r.values[k];
-        rec.unverified.add(k);
+        if (!_confirmed(k)) {
+          rec.unverified.add(k);
+        } else {
+          rec.unverified.remove(k);
+        }
       }
       if (r.icu != null) {
         rec.data['_icu'] = mergeIcu(icuOf(rec.data), r.icu!, await unitStrengths()).icu;
@@ -210,7 +224,7 @@ class _ImportScreenState extends State<ImportScreen> {
       }
       if (r.icu != null) data['_icu'] = mergeIcu(null, r.icu!, await unitStrengths()).icu;
       rec = await Store.i.create(data, widget.person);
-      rec.unverified.addAll(take);
+      rec.unverified.addAll(take.where((k) => !_confirmed(k)));
       if (icuHasUnchecked(rec.data)) rec.unverified.add('_icu');
       await Store.i.save(rec, widget.person, audit: false);
     }
@@ -324,6 +338,10 @@ class _ImportScreenState extends State<ImportScreen> {
     final mr = (r.values['mrn'] ?? '').toString();
     final imgs = widget.scanImages ?? const <String>[];
     return ListView(padding: EdgeInsets.all(isPhone(context) ? 16 : 24), children: [
+      if (widget.intro != null) ...[
+        Text(widget.intro!, style: const TextStyle(fontSize: 15, color: C.ink2, height: 1.45)),
+        const SizedBox(height: 12),
+      ],
       if (_weakScan) _claudeTip(rows.length),
       if (imgs.isNotEmpty) ...[
         const Text('Scanned pages · tap to zoom and compare', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
@@ -508,6 +526,12 @@ class _ImportScreenState extends State<ImportScreen> {
     final label = Row(children: [
       Flexible(child: Text(f.label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
       if (unsure) ...[const SizedBox(width: 8), const Badge2('UNSURE', bg: C.amberChip, fg: C.amberInk)],
+      if (_confirmed(k)) ...[
+        const SizedBox(width: 8),
+        const Icon(Icons.check_circle, size: 18, color: C.green),
+        const SizedBox(width: 4),
+        const Text('Confirmed', style: TextStyle(fontSize: 13, color: C.greenInk, fontWeight: FontWeight.w600)),
+      ],
     ]);
     Widget body;
     if (kind == _Kind.diff) {
@@ -596,7 +620,9 @@ class _ImportScreenState extends State<ImportScreen> {
         ? 'Confirm the patient first.'
         : undecided > 0
             ? 'Choose a value for $undecided different ${undecided == 1 ? 'field' : 'fields'}.'
-            : 'Imported values are marked “to check” in the record until confirmed.';
+            : (widget.confirmedKeys?.isNotEmpty ?? false)
+                ? 'Values you confirmed keep their tick; the rest are marked “to check” until confirmed.'
+                : 'Imported values are marked “to check” in the record until confirmed.';
     final btn = SizedBox(
       height: 56,
       child: FilledButton(

@@ -18,6 +18,9 @@ import '../model/look.dart';
 import '../model/page_ops.dart';
 import '../model/quality.dart';
 import '../model/section_read.dart';
+import '../../data/import_parser.dart';
+import '../../fields.dart';
+import '../handoff.dart';
 import '../processing/measure.dart';
 import '../processing/page_processor.dart';
 import '../reading/read_queue.dart';
@@ -602,6 +605,97 @@ class CaptureController extends ChangeNotifier {
   /// The ICU stay after the doctor's changes in the grid (rows they checked carry ok: true).
   Future<void> setIcu(CaptureSection s, Map<String, Object?>? icu) =>
       _change(s, (r) => r.copyWith(edits: {...r.edits, '_icu': icu}), 'The ICU change could not be saved.');
+
+  // ------------------------------------------------------------------ hand-off (design v4 screens 40-41)
+
+  /// Every read section's values together, for the app's Import review.
+  CaptureHandoff handoff() {
+    final values = <String, Object?>{};
+    final from = <String, CaptureSection>{};
+    final confirmed = <String>{};
+    final uncertain = <String>{};
+    final sources = <String, String>{};
+    final problems = <String>[];
+    var sections = 0;
+    for (final s in CaptureSection.values) {
+      final r = resultOf(s);
+      if (r == null) continue;
+      sections++;
+      final conf = confirmedOf(s);
+      final read = _reads[s];
+      for (final e in valuesOf(s).entries) {
+        final k = e.key;
+        final label = Fields.byKey[k]?.label ?? k;
+        final mine = conf.contains(k);
+        if (values.containsKey(k) && '${values[k]}' != '${e.value}') {
+          final other = from[k]!;
+          final otherConfirmed = confirmed.contains(k);
+          final takeThis = mine && !otherConfirmed;
+          problems.add('$label: ${other.title} says ${values[k]}, ${s.title} says ${e.value}. '
+              '${takeThis ? s.title : other.title} was kept; check it.');
+          if (!takeThis) {
+            if (mine && otherConfirmed) confirmed.remove(k);
+            continue;
+          }
+        } else if (values.containsKey(k)) {
+          if (mine) confirmed.add(k);
+          continue;
+        }
+        values[k] = e.value;
+        from[k] = s;
+        if (mine) {
+          confirmed.add(k);
+          uncertain.remove(k);
+        } else {
+          confirmed.remove(k);
+          if (r.evidenceFor(k).status == Evidence.red) uncertain.add(k);
+        }
+        final src = r.evidenceFor(k).sources.firstOrNull;
+        if (src != null && read != null) {
+          sources[k] = '${s.title}, photo ${src.page}${src.asWritten == null ? '' : ': “${src.asWritten}”'}';
+        } else if (read != null) {
+          sources[k] = s.title;
+        }
+      }
+      problems.addAll(r.problems);
+    }
+    final icu = icuOf(CaptureSection.icu);
+    final unchecked = values.length - confirmed.length;
+    return CaptureHandoff(
+      result: ImportResult(values, problems, uncertain, null, icu: icu),
+      sources: sources,
+      confirmed: confirmed,
+      intro: 'Values from ${sections == 1 ? '1 section' : '$sections sections'}: '
+          '${confirmed.length} confirmed in a section, $unchecked still to check.',
+      photos: total,
+    );
+  }
+
+  /// After the values were added to the record: photos are deleted (unless the doctor keeps them) and the session
+  /// ends. Returns how many photos were deleted.
+  Future<int> finishAfterReview() async {
+    final s = _session;
+    if (s == null) return 0;
+    var deleted = 0;
+    await _guard(() async {
+      if (settings.keepPhotosAfterConfirming) {
+        _session = s.copyWith(state: SessionState.done, updatedAt: _now().toUtc());
+        await _repo.saveSession(_session!);
+        return;
+      }
+      deleted = _pages.length;
+      await _vault.delete([for (final p in _pages) ...[p.originalFile, p.lookFile]]);
+      await _repo.deleteSession(s.id);
+      _queue.clear();
+      _thumbs.clear();
+      _pages = [];
+      _reads = {};
+      _results.clear();
+      _session = null;
+    }, 'The photos could not all be deleted now; they will be removed automatically.');
+    _notify();
+    return deleted;
+  }
 
   // ------------------------------------------------------------------ helpers
 

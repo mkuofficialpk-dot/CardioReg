@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
+import '../handoff.dart';
 import '../model/section_read.dart';
 import '../model/capture_section.dart';
 import '../session/capture_controller.dart';
@@ -17,9 +18,12 @@ import 'sheets.dart';
 import 'widgets.dart';
 
 class PagesScreen extends StatefulWidget {
-  const PagesScreen({super.key, required this.controller, required this.patientLabel});
+  const PagesScreen({super.key, required this.controller, required this.patientLabel, this.onReview});
   final CaptureController controller;
   final String patientLabel;
+
+  /// The app's Import review (null when the module was opened without a record to add values to).
+  final CaptureReview? onReview;
 
   @override
   State<PagesScreen> createState() => _PagesScreenState();
@@ -204,11 +208,20 @@ class _PagesScreenState extends State<PagesScreen> {
     ]);
   }
 
-  void _review() {
-    // The final check (all sections together, in the app's Import review) is connected in the next phase.
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('The final check is added in the next update.')));
+  /// Screen 40: every section's values together in the app's Import review. When they are added, the photos are
+  /// deleted and the module closes, reporting how many (screen 41).
+  Future<void> _review() async {
+    final review = widget.onReview;
+    if (review == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Open the patient\'s record to add these values.')));
+      return;
+    }
+    final added = await review(c.handoff());
+    if (!added || !mounted) return;
+    final deleted = await c.finishAfterReview();
+    if (mounted) Navigator.of(context).pop(deleted);
   }
 }
 
