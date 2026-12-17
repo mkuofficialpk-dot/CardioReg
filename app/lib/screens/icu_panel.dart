@@ -56,10 +56,14 @@ Future<DateTime?> pickDateTime(BuildContext context, DateTime? initial) async {
 }
 
 class IcuPanel extends StatefulWidget {
-  const IcuPanel({super.key, required this.data, required this.onChanged, this.onImport});
+  const IcuPanel({super.key, required this.data, required this.onChanged, this.onImport, this.showConfirmAll = true});
   final Map<String, Object?> data;
   final ValueChanged<Map<String, Object?>?> onChanged;
   final VoidCallback? onImport; // Import from Claude (flow-sheet photos), same path as the rest of the record
+
+  /// The "I checked all — confirm" button on each tab. The capture module turns it off and shows its own, which
+  /// leaves rows flagged red for their own look.
+  final bool showConfirmAll;
   @override
   State<IcuPanel> createState() => _IcuPanelState();
 }
@@ -264,7 +268,7 @@ class _IcuPanelState extends State<IcuPanel> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           ...left,
-          if (unchecked > 0)
+          if (unchecked > 0 && widget.showConfirmAll)
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: C.amberInk, side: const BorderSide(color: C.amber)),
               onPressed: onConfirmAll,

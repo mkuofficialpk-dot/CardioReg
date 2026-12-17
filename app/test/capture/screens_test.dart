@@ -98,6 +98,9 @@ void main() {
 
   testWidgets('lab values: red first, could not read, lists, text, confirm all', (tester) async {
     await prepare(tester);
+    tester.view.physicalSize = const Size(1200, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: ValuesScreen(controller: c, section: CaptureSection.labs)));
     await tester.pump();
     dumpTexts();

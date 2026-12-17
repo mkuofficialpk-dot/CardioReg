@@ -186,7 +186,7 @@ class IcuValuesScreen extends StatelessWidget {
                           textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: C.ink3)),
                     )
                   else
-                    IcuPanel(data: {'_icu': icu}, onChanged: (v) => c.setIcu(section, v)),
+                    IcuPanel(data: {'_icu': icu}, onChanged: (v) => c.setIcu(section, v), showConfirmAll: false),
                 ]),
               ),
               bottomNavigationBar: BottomActions(children: [
