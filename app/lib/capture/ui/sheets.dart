@@ -291,20 +291,21 @@ Future<int?> pickDays(BuildContext context, int current) => _sheet<int>(
 
 enum BlurChoice { readAnyway, retake }
 
-/// Screen 21b: shown once when Read is tapped and a page is blurry.
-Future<BlurChoice?> blurryBeforeRead(BuildContext context, List<int> pageNumbers) {
-  final one = pageNumbers.length == 1;
-  final list = pageNumbers.join(', ');
+/// Screen 21b: shown once when Read is tapped and a page is blurry. [pages] name the pages ("3" in a section,
+/// "Lab reports, page 3" from the Pages list).
+Future<BlurChoice?> blurryBeforeRead(BuildContext context, List<String> pages) {
+  final one = pages.length == 1;
+  final numbered = pages.every((p) => int.tryParse(p) != null);
+  final list = numbered ? '${one ? 'Page' : 'Pages'} ${pages.join(', ')}' : pages.join('; ');
   return showDialog<BlurChoice>(
     context: context,
     builder: (c) => CaptureTheme(
       child: AlertDialog(
-        title: Text(one ? '1 page looks blurry' : '${pageNumbers.length} pages look blurry'),
+        title: Text(one ? '1 page looks blurry' : '${pages.length} pages look blurry'),
         content: SizedBox(
           width: 420,
           child: Text(
-            '${one ? 'Page $list may' : 'Pages $list may'} not be readable. If you read anyway, '
-            'values from ${one ? 'it' : 'them'} come back marked to check.',
+            '$list may not be readable. If you read anyway, values from ${one ? 'it' : 'them'} come back marked to check.',
             style: _body,
           ),
         ),
@@ -312,7 +313,7 @@ Future<BlurChoice?> blurryBeforeRead(BuildContext context, List<int> pageNumbers
           TonalButton(label: 'Read anyway', onPressed: () => Navigator.pop(c, BlurChoice.readAnyway)),
           FilledButton(
             onPressed: () => Navigator.pop(c, BlurChoice.retake),
-            child: Text(one ? 'Retake page $list' : 'Retake pages'),
+            child: Text(one && numbered ? 'Retake page ${pages.first}' : (one ? 'Retake it' : 'Retake them')),
           ),
         ],
       ),

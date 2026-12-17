@@ -7,6 +7,7 @@
 import '../model/capture_page.dart';
 import '../model/capture_session.dart';
 import '../model/capture_settings.dart';
+import '../model/section_read.dart';
 
 abstract interface class CaptureRepository {
   /// The open session for a record, if any.
@@ -29,6 +30,14 @@ abstract interface class CaptureRepository {
   Future<CaptureSettings> settings();
 
   Future<void> saveSettings(CaptureSettings s);
+
+  /// Reading state and results of every section of a session (sections never read have no entry).
+  Future<List<SectionRead>> sectionReads(String sessionId);
+
+  /// Across all sessions (the reading queue resumes from here).
+  Future<List<SectionRead>> allSectionReads();
+
+  Future<void> saveSectionRead(SectionRead r);
 }
 
 /// Keeps everything in memory. Used by tests, and as a fallback so the module still opens (without keeping pages
@@ -36,6 +45,7 @@ abstract interface class CaptureRepository {
 class MemoryCaptureRepository implements CaptureRepository {
   final _sessions = <String, CaptureSession>{};
   final _pages = <String, CapturePage>{};
+  final _reads = <String, SectionRead>{};
   CaptureSettings _settings = CaptureSettings.defaults;
 
   @override
@@ -56,6 +66,7 @@ class MemoryCaptureRepository implements CaptureRepository {
   Future<void> deleteSession(String sessionId) async {
     _sessions.remove(sessionId);
     _pages.removeWhere((_, p) => p.sessionId == sessionId);
+    _reads.removeWhere((_, r) => r.sessionId == sessionId);
   }
 
   @override
@@ -81,4 +92,14 @@ class MemoryCaptureRepository implements CaptureRepository {
 
   @override
   Future<void> saveSettings(CaptureSettings s) async => _settings = s;
+
+  @override
+  Future<List<SectionRead>> sectionReads(String sessionId) async =>
+      _reads.values.where((r) => r.sessionId == sessionId).toList();
+
+  @override
+  Future<List<SectionRead>> allSectionReads() async => _reads.values.toList();
+
+  @override
+  Future<void> saveSectionRead(SectionRead r) async => _reads['${r.sessionId}|${r.section.id}'] = r;
 }

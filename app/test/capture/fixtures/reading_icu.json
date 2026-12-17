@@ -1,0 +1,29 @@
+{
+  "_about": "Made-up ICU reader result for tests (no patient data).",
+  "cardioreg": {
+    "_icu": {
+      "arrival": "2026-11-10 08:00",
+      "readings": [
+        {"t": "2026-11-10 08:00", "hr": 92, "sbp": 118, "dbp": 64, "spo2": 98, "support": "Ventilator", "urine": 80},
+        {"t": "2026-11-10 09:00", "hr": 88, "sbp": 176, "dbp": 66, "spo2": 97, "support": "Ventilator", "urine": 60},
+        {"t": "2026-11-10 10:00", "hr": 86, "sbp": 122, "dbp": 60, "spo2": 46, "support": "Ventilator", "urine": 50}
+      ],
+      "events": [{"t": "2026-11-10 18:00", "type": "extubated"}],
+      "labs": [{"t": "2026-11-10 08:30", "ph": 7.31, "lactate": 3.2}],
+      "fluids": []
+    },
+    "_uncertain": ["_icu"]
+  },
+  "evidence": {
+    "values": {},
+    "icu_rows": [
+      {"id": "readings|2026-11-10 09:00", "list": "readings", "page": 1, "box": [200, 300, 900, 360], "status": "red",
+       "reasons": ["reader unsure about: systolic"], "row": {"t": "2026-11-10 09:00", "sbp": 176}},
+      {"id": "readings|2026-11-10 10:00", "list": "readings", "page": 2, "status": "red",
+       "reasons": ["SpO2 46 is out of range"], "row": {"t": "2026-11-10 10:00", "spo2": 46}}
+    ],
+    "unreadable": [],
+    "warnings": [],
+    "problems": []
+  }
+}

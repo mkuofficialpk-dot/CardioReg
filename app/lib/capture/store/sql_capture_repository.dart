@@ -9,6 +9,7 @@ import 'package:sqflite_sqlcipher/sqflite.dart';
 import '../model/capture_page.dart';
 import '../model/capture_session.dart';
 import '../model/capture_settings.dart';
+import '../model/section_read.dart';
 import 'capture_repository.dart';
 import 'rows.dart';
 
@@ -16,7 +17,7 @@ class SqlCaptureRepository implements CaptureRepository {
   SqlCaptureRepository._(this._db);
   final Database _db;
 
-  static const schemaVersion = 1;
+  static const schemaVersion = 2;
 
   static Future<SqlCaptureRepository> open({required String path, required String password}) async {
     final db = await openDatabase(
@@ -31,7 +32,10 @@ class SqlCaptureRepository implements CaptureRepository {
         }
         await b.commit(noResult: true);
       },
-      // Future versions add their steps here: if (from < 2) { ... }
+      onUpgrade: (db, from, to) async {
+        if (from < 2) await db.execute(sectionReadsTable);
+        // Later versions add their steps here: if (from < 3) { ... }
+      },
     );
     return SqlCaptureRepository._(db);
   }
@@ -65,7 +69,22 @@ class SqlCaptureRepository implements CaptureRepository {
     '''CREATE TABLE capture_settings(
       id INTEGER PRIMARY KEY CHECK (id = 1),
       data TEXT NOT NULL)''',
+    sectionReadsTable,
   ];
+
+  /// Version 2: reading state, the reader's result and the doctor's checks, per section.
+  static const sectionReadsTable = '''CREATE TABLE capture_sections(
+      session_id TEXT NOT NULL REFERENCES capture_sessions(id) ON DELETE CASCADE,
+      section TEXT NOT NULL,
+      state TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      failure TEXT,
+      failure_text TEXT,
+      result TEXT,
+      edits TEXT NOT NULL DEFAULT '{}',
+      confirmed TEXT NOT NULL DEFAULT '[]',
+      page_ids TEXT NOT NULL DEFAULT '[]',
+      PRIMARY KEY (session_id, section))''';
 
   @override
   Future<CaptureSession?> openSessionFor(String caseId) async {
@@ -84,6 +103,7 @@ class SqlCaptureRepository implements CaptureRepository {
 
   @override
   Future<void> deleteSession(String sessionId) => _db.transaction((tx) async {
+        await tx.delete('capture_sections', where: 'session_id = ?', whereArgs: [sessionId]);
         await tx.delete('capture_pages', where: 'session_id = ?', whereArgs: [sessionId]);
         await tx.delete('capture_sessions', where: 'id = ?', whereArgs: [sessionId]);
       });
@@ -131,4 +151,18 @@ class SqlCaptureRepository implements CaptureRepository {
   Future<void> saveSettings(CaptureSettings s) => _db.insert(
       'capture_settings', {'id': 1, 'data': Rows.encodeMap(s.toJson())},
       conflictAlgorithm: ConflictAlgorithm.replace);
+
+  @override
+  Future<List<SectionRead>> sectionReads(String sessionId) async => [
+        for (final r in await _db.query('capture_sections', where: 'session_id = ?', whereArgs: [sessionId]))
+          Rows.sectionReadFrom(r),
+      ];
+
+  @override
+  Future<List<SectionRead>> allSectionReads() async =>
+      [for (final r in await _db.query('capture_sections')) Rows.sectionReadFrom(r)];
+
+  @override
+  Future<void> saveSectionRead(SectionRead r) =>
+      _db.insert('capture_sections', Rows.sectionRead(r), conflictAlgorithm: ConflictAlgorithm.replace);
 }

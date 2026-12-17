@@ -99,8 +99,11 @@ class _PageThumbState extends State<PageThumb> {
 
 /// Dot and one word under a page: Checking, Sharp, Blurry, Repeat …
 class PageStatus extends StatelessWidget {
-  const PageStatus(this.page, {super.key});
+  const PageStatus(this.page, {super.key, this.read = false});
   final CapturePage page;
+
+  /// The page has been read.
+  final bool read;
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +111,7 @@ class PageStatus extends StatelessWidget {
     final (Color dot, Color ink, String word) = q.isPending
         ? (C.ink4, C.ink3, 'Checking')
         : q.issues.isEmpty
-            ? (C.green, C.greenInk, page.state == PageState.read ? 'Read' : 'Sharp')
+            ? (C.green, C.greenInk, read ? 'Read' : 'Sharp')
             : (CaptureTokens.warnAction, CaptureTokens.warnAction, _mainIssue(q).word);
     return Row(mainAxisSize: MainAxisSize.min, children: [
       Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
@@ -190,7 +193,7 @@ class PageCard extends StatelessWidget {
             const SizedBox(width: 4),
             Text('$number', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.ink2)),
             const Spacer(),
-            PageStatus(page),
+            PageStatus(page, read: controller.isRead(page)),
             if (handle != null) handle! else const SizedBox(width: 8),
           ]),
         ),

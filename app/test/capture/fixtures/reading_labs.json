@@ -1,0 +1,27 @@
+{
+  "_about": "Made-up reader result for tests (no patient data). Contract: cardioreg-reader-lab docs/contract.md.",
+  "cardioreg": {
+    "hb": 12.8,
+    "creatinine": 1.3,
+    "hba1c": 6.9,
+    "platelets": 210,
+    "coronary_disease": "3VD",
+    "graft_list": [{"conduit": "LIMA", "target": "LAD", "config": "Single"}, {"conduit": "SVG", "target": "OM", "config": "Single"}],
+    "cath_findings": "LAD 90% proximal, LCx 80%",
+    "_uncertain": ["hba1c"],
+    "_notes": "To check: HbA1c"
+  },
+  "evidence": {
+    "values": {
+      "creatinine": {"status": "red", "reasons": ["pages disagree: page 1 says 1.3, page 2 says 1.4"],
+                     "sources": [{"page": 1, "as_written": "Creatinine 1.3 mg/dL", "box": [400, 80, 430, 600]}],
+                     "alternatives": [{"value": 1.4, "page": 2}]},
+      "hb": {"status": "amber", "sources": [{"page": 1, "as_written": "Hb 12.8", "box": [300, 80, 330, 600]}]},
+      "platelets": {"status": "green", "sources": [{"page": 1, "as_written": "PLT 210000"}]}
+    },
+    "unreadable": [{"page": 2, "what": "the result is smudged", "key": "albumin", "box": [500, 100, 520, 500]}],
+    "icu_rows": [],
+    "warnings": ["Names and numbers on photo 1 were covered before reading."],
+    "problems": []
+  }
+}

@@ -7,21 +7,41 @@ import '../../theme.dart';
 import '../model/capture_page.dart';
 import '../model/capture_section.dart';
 import '../model/quality.dart';
+import '../model/section_read.dart';
 import '../processing/measure.dart';
 import '../session/capture_controller.dart';
 import 'add_flow.dart';
 import 'copy.dart';
+import 'icu_values_screen.dart';
 import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
 import 'page_screen.dart';
+import 'read_flow.dart';
 import 'sheets.dart';
 import 'sort_screen.dart';
+import 'values_screen.dart';
 import 'widgets.dart';
 
+/// Opens a section where it stands: its values once read, otherwise its pages.
+Future<void> openSection(BuildContext context, CaptureController c, CaptureSection s) {
+  final Widget screen;
+  if (c.resultOf(s) == null) {
+    screen = SectionScreen(controller: c, section: s);
+  } else if (s == CaptureSection.icu) {
+    screen = IcuValuesScreen(controller: c);
+  } else {
+    screen = ValuesScreen(controller: c, section: s);
+  }
+  return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+}
+
 class SectionScreen extends StatefulWidget {
-  const SectionScreen({super.key, required this.controller, required this.section});
+  const SectionScreen({super.key, required this.controller, required this.section, this.showPages = false});
   final CaptureController controller;
   final CaptureSection section;
+
+  /// Opened from a read section's values ("Pages, add or retake").
+  final bool showPages;
 
   @override
   State<SectionScreen> createState() => _SectionScreenState();
@@ -103,25 +123,7 @@ class _SectionScreenState extends State<SectionScreen> {
     _snack('Moved ${Copy.pages(before.length)} to ${target.title}', undo: () => c.undoMove(before));
   }
 
-  Future<void> _read(List<CapturePage> pages) async {
-    final blurry = [
-      for (final p in pages)
-        if (p.quality.issues.contains(QualityIssue.blurry)) p,
-    ];
-    if (blurry.isNotEmpty) {
-      final choice = await blurryBeforeRead(context, [for (final p in blurry) p.position + 1]);
-      if (choice == null || !mounted) return;
-      if (choice == BlurChoice.retake) {
-        for (final p in blurry) {
-          await _add.retake(p.id);
-          if (!mounted) return;
-        }
-        return;
-      }
-    }
-    // Reading is connected in the next phase of the module.
-    _snack('Pages are saved. Reading is added in the next update.');
-  }
+  Future<void> _read() => readWithCheck(context, c, [section]);
 
   List<int> _numbers(Set<String> ids) => [
         for (final p in c.pagesIn(section))
@@ -163,8 +165,13 @@ class _SectionScreenState extends State<SectionScreen> {
   PreferredSizeWidget _appBar(List<CapturePage> all, List<CapturePage> shown) {
     final String sub;
     final progress = c.progress;
+    final reading = c.progressOf(section);
     if (progress != null && c.justAddedTo == section) {
       sub = 'Adding ${progress.label}';
+    } else if (c.stateOf(section) == ReadState.reading) {
+      sub = reading == null ? 'Reading' : 'Reading, page ${(reading.$1 + 1).clamp(1, reading.$2)} of ${reading.$2}';
+    } else if (c.stateOf(section) == ReadState.waiting) {
+      sub = 'Waiting to be read';
     } else if (_newView) {
       sub = shown.length == 1 ? '1 new page' : '${shown.length} new pages';
     } else if (_dragging) {
@@ -447,8 +454,49 @@ class _SectionScreenState extends State<SectionScreen> {
         SourceButtons(large: true, onCamera: _add.camera, onPhotos: _add.photos, onFiles: _add.files),
       ]);
     }
+    final state = c.stateOf(section);
+    final read = c.readOf(section);
+    if (state == ReadState.reading || state == ReadState.waiting) {
+      return BottomActions(children: [
+        TonalButton(label: 'Cancel reading', onPressed: () => c.cancelRead(section)),
+        const SizedBox(height: 8),
+        const Text('You can leave this screen; reading goes on.',
+            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
+      ]);
+    }
+    final fresh = c.newPagesIn(section);
+    final Widget main;
+    if (c.resultOf(section) != null && fresh.isEmpty) {
+      main = FilledButton(
+        onPressed: () {
+          final Widget values = section == CaptureSection.icu
+              ? IcuValuesScreen(controller: c)
+              : ValuesScreen(controller: c, section: section);
+          if (widget.showPages) {
+            Navigator.of(context).pop();
+          } else {
+            Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => values));
+          }
+        },
+        child: Text('Check ${c.valueCount(section)} values'),
+      );
+    } else if (fresh.isNotEmpty) {
+      main = FilledButton(onPressed: _read, child: Text('Read ${fresh.length == 1 ? '1 new page' : '${fresh.length} new pages'}'));
+    } else {
+      main = FilledButton(onPressed: c.canRead ? _read : null, child: Text('Read ${Copy.pages(all.length)}'));
+    }
     return BottomActions(children: [
-      FilledButton(onPressed: () => _read(all), child: Text('Read ${Copy.pages(all.length)}')),
+      if (state == ReadState.failed) ...[
+        Text(
+          read?.failure == ReadFailure.offline
+              ? 'Waiting for internet. Reading continues by itself.'
+              : 'Couldn\'t read: ${read?.failureText ?? 'something went wrong'}.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 13, color: read?.failure == ReadFailure.offline ? C.ink3 : C.red),
+        ),
+        const SizedBox(height: 8),
+      ],
+      main,
       const SizedBox(height: 10),
       SourceButtons(onCamera: _add.camera, onPhotos: _add.photos, onFiles: _add.files),
     ]);

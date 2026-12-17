@@ -9,6 +9,7 @@ import '../model/capture_section.dart';
 import '../model/capture_session.dart';
 import '../model/look.dart';
 import '../model/quality.dart';
+import '../model/section_read.dart';
 
 class Rows {
   const Rows._();
@@ -48,6 +49,45 @@ class Rows {
         remindedAt: r['reminded_at'] == null ? null : _parse(r['reminded_at']),
         defaultLooks: CaptureSession.defaultLooksFromJson(_json(r['looks'])),
       );
+
+  static Map<String, Object?> sectionRead(SectionRead r) => {
+        'session_id': r.sessionId,
+        'section': r.section.id,
+        'state': r.state.id,
+        'updated_at': _date(r.updatedAt),
+        'failure': r.failure?.id,
+        'failure_text': r.failureText,
+        'result': r.result == null ? null : jsonEncode(r.result),
+        'edits': jsonEncode(r.edits),
+        'confirmed': jsonEncode(r.confirmed.toList()..sort()),
+        'page_ids': jsonEncode(r.readPageIds),
+      };
+
+  static SectionRead sectionReadFrom(Map<String, Object?> r) {
+    List<String> strings(Object? v) {
+      if (v is! String || v.isEmpty) return const [];
+      try {
+        final j = jsonDecode(v);
+        return j is List ? [for (final e in j) e.toString()] : const [];
+      } on FormatException {
+        return const [];
+      }
+    }
+
+    final result = r['result'];
+    return SectionRead(
+      sessionId: r['session_id'] as String,
+      section: CaptureSection.fromId(r['section'] as String?),
+      state: ReadState.fromId(r['state'] as String?),
+      updatedAt: _parse(r['updated_at']),
+      failure: r['failure'] == null ? null : ReadFailure.fromId(r['failure'] as String?),
+      failureText: r['failure_text'] as String?,
+      result: result == null ? null : _json(result),
+      edits: _json(r['edits']),
+      confirmed: strings(r['confirmed']).toSet(),
+      readPageIds: strings(r['page_ids']),
+    );
+  }
 
   static Map<String, Object?> page(CapturePage p) => {
         'id': p.id,

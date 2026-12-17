@@ -25,7 +25,8 @@ class CaptureEntry {
       return;
     }
     if (!context.mounted) return;
-    final controller = CaptureController(caseId: caseId, repository: module.repository, vault: module.vault);
+    final controller = CaptureController(
+        caseId: caseId, repository: module.repository, vault: module.vault, queue: module.queue);
     controller.load();
     try {
       await Navigator.of(context).push(MaterialPageRoute<void>(

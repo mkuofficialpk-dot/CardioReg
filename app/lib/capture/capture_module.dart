@@ -17,6 +17,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
+import 'reading/read_queue.dart';
+import 'reading/section_reader.dart';
 import 'store/capture_repository.dart';
 import 'store/cleanup.dart';
 import 'store/page_vault.dart';
@@ -38,7 +40,12 @@ class CaptureModule {
 
   late CaptureRepository _repo;
   late PageVault _vault;
+  late ReadQueue _queue;
   Future<bool>? _opening;
+
+  /// What reads pages. Set by the app's reading settings (an AI provider behind [SectionReader]);
+  /// until then nothing is read and sections say a reader is not set up.
+  SectionReader reader = const NotSetUpReader();
 
   CaptureRepository get repository {
     _ensureReady();
@@ -48,6 +55,12 @@ class CaptureModule {
   PageVault get vault {
     _ensureReady();
     return _vault;
+  }
+
+  /// The background reading queue (one for the whole app).
+  ReadQueue get queue {
+    _ensureReady();
+    return _queue;
   }
 
   void _ensureReady() {
@@ -67,8 +80,10 @@ class CaptureModule {
         path: p.join(await getDatabasesPath(), 'capture.db'),
         password: await keys.databasePassword(),
       );
+      _queue = ReadQueue(_repo, _vault, () => reader);
       _status = CaptureStatus.ready;
       unawaited(_cleanupQuietly());
+      unawaited(_queue.resume());
       return true;
     } catch (e, st) {
       debugPrint('Capture module could not open: $e\n$st');
@@ -94,6 +109,7 @@ class CaptureModule {
   void useForTest(CaptureRepository repo, PageVault vault) {
     _repo = repo;
     _vault = vault;
+    _queue = ReadQueue(repo, vault, () => reader);
     _status = CaptureStatus.ready;
     _opening = Future.value(true);
   }

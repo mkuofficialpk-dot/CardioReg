@@ -17,8 +17,12 @@ import '../model/capture_settings.dart';
 import '../model/look.dart';
 import '../model/page_ops.dart';
 import '../model/quality.dart';
+import '../model/section_read.dart';
 import '../processing/measure.dart';
 import '../processing/page_processor.dart';
+import '../reading/read_queue.dart';
+import '../reading/read_result.dart';
+import '../../data/icu.dart' show mergeIcu;
 import '../sources/sources.dart';
 import '../store/capture_repository.dart';
 import '../store/page_vault.dart';
@@ -29,16 +33,21 @@ class CaptureController extends ChangeNotifier {
     required CaptureRepository repository,
     required PageVault vault,
     PageProcessor processor = const PageProcessor(),
+    ReadQueue? queue,
     DateTime Function()? clock,
   })  : _repo = repository,
         _vault = vault,
         _processor = processor,
-        _now = clock ?? DateTime.now;
+        _queue = queue,
+        _now = clock ?? DateTime.now {
+    _queue?.addListener(_onQueue);
+  }
 
   final String caseId;
   final CaptureRepository _repo;
   final PageVault _vault;
   final PageProcessor _processor;
+  final ReadQueue? _queue;
   final DateTime Function() _now;
   static const _uuid = Uuid();
 
@@ -66,7 +75,7 @@ class CaptureController extends ChangeNotifier {
       p.quality.retakeSuggested || p.quality.issues.contains(QualityIssue.blurry);
 
   int get retakeCount => _pages.where(needsRetake).length;
-  int get unreadCount => _pages.where((p) => p.state != PageState.read).length;
+  int get unreadCount => _pages.where((p) => !isRead(p)).length;
 
   // ------------------------------------------------------------------ loading
 
@@ -82,6 +91,7 @@ class CaptureController extends ChangeNotifier {
         for (final p in _pages) {
           if (p.quality.isPending) _enqueue(p.id);
         }
+        await _loadReads();
       }
     }, 'Your pages could not be loaded.');
     loading = false;
@@ -131,7 +141,7 @@ class CaptureController extends ChangeNotifier {
           source: inc.source,
           look: s.defaultLookFor(section),
           quality: QualityReport.pending,
-          state: _sectionWasRead(section) ? PageState.addedAfterRead : PageState.added,
+          state: PageState.added,
           createdAt: now,
           sourceName: inc.sourceName,
         );
@@ -151,7 +161,6 @@ class CaptureController extends ChangeNotifier {
     return added;
   }
 
-  bool _sectionWasRead(CaptureSection s) => pagesIn(s).any((p) => p.state == PageState.read);
 
   /// Replaces a page's photo (Retake), keeping its place.
   Future<void> replacePage(String id, IncomingPage inc) async {
@@ -418,6 +427,182 @@ class CaptureController extends ChangeNotifier {
     await _guard(() => _repo.saveSettings(settings), null);
   }
 
+  // ------------------------------------------------------------------ reading (design v4 screens 33-39)
+
+  Map<CaptureSection, SectionRead> _reads = {};
+  final Map<CaptureSection, ReadResult> _results = {};
+  int _seenRevision = -1;
+
+  void _onQueue() {
+    final q = _queue;
+    if (q == null) return;
+    if (q.revision != _seenRevision) {
+      _seenRevision = q.revision;
+      unawaited(_loadReads());
+    } else {
+      _notify(); // page progress only
+    }
+  }
+
+  Future<void> _loadReads() async {
+    final s = _session;
+    if (s == null) return;
+    try {
+      _reads = {for (final r in await _repo.sectionReads(s.id)) r.section: r};
+      _results.clear();
+    } catch (e) {
+      debugPrint('Capture: reading state could not be loaded: $e');
+    }
+    _notify();
+  }
+
+  bool get canRead => _queue != null;
+  SectionRead? readOf(CaptureSection s) => _reads[s];
+  ReadState stateOf(CaptureSection s) => _reads[s]?.state ?? ReadState.notRead;
+  (int, int)? progressOf(CaptureSection s) => _session == null ? null : _queue?.progress(_session!.id, s);
+
+  /// The reader's result for a section, parsed once.
+  ReadResult? resultOf(CaptureSection s) {
+    final raw = _reads[s]?.result;
+    if (raw == null) return null;
+    return _results[s] ??= ReadResult.from(raw);
+  }
+
+  bool isRead(CapturePage p) => _reads[p.section]?.readPageIds.contains(p.id) ?? false;
+
+  /// Pages added to a section after it was read.
+  List<CapturePage> newPagesIn(CaptureSection s) =>
+      resultOf(s) == null ? const [] : pagesIn(s).where((p) => !isRead(p)).toList();
+
+  /// Sections that have pages but are not fully read.
+  List<CaptureSection> get unreadSections => [
+        for (final s in CaptureSection.values)
+          if (pagesIn(s).isNotEmpty && (stateOf(s) != ReadState.read || newPagesIn(s).isNotEmpty)) s,
+      ];
+
+  /// Every section with pages has been read (Review all values becomes available).
+  bool get allRead => total > 0 && unreadSections.isEmpty;
+
+  Future<void> read(CaptureSection s) async {
+    final q = _queue;
+    if (q == null) return;
+    await _guard(() async {
+      final session = await _ensureSession();
+      await q.enqueue(session.id, s);
+    }, 'This section could not be put in line for reading.');
+  }
+
+  Future<void> readAll() async {
+    for (final s in unreadSections) {
+      if (stateOf(s) != ReadState.waiting && stateOf(s) != ReadState.reading) await read(s);
+    }
+  }
+
+  Future<void> cancelRead(CaptureSection s) async {
+    final session = _session;
+    if (session == null) return;
+    await _guard(() async => _queue?.cancel(session.id, s), null);
+  }
+
+  /// Reads the whole section again from the start; values and checks in this section are cleared.
+  Future<void> readAgain(CaptureSection s) async {
+    final session = _session;
+    if (session == null) return;
+    await _guard(() async {
+      await _repo.saveSectionRead(SectionRead.initial(session.id, s, _now().toUtc()));
+      await _loadReads();
+      await _queue?.enqueue(session.id, s);
+    }, 'This section could not be read again.');
+  }
+
+  // -- the doctor's check of a section
+
+  /// Values as they stand: the reader's, with the doctor's changes (a removed value is gone).
+  Map<String, Object?> valuesOf(CaptureSection s) {
+    final out = {...?resultOf(s)?.values};
+    for (final e in (_reads[s]?.edits ?? const <String, Object?>{}).entries) {
+      if (e.key == '_icu') continue;
+      if (e.value == null) {
+        out.remove(e.key);
+      } else {
+        out[e.key] = e.value;
+      }
+    }
+    return out;
+  }
+
+  /// The ICU stay as it stands: the doctor's checked rows, with any newer reading of unchecked rows.
+  Map<String, Object?>? icuOf(CaptureSection s) {
+    final read = resultOf(s)?.icu;
+    final edited = _reads[s]?.edits['_icu'];
+    if (edited is! Map) return read;
+    final mine = edited.cast<String, Object?>();
+    return read == null ? mine : mergeIcu(mine, read, const {}).icu;
+  }
+
+  Set<String> confirmedOf(CaptureSection s) => _reads[s]?.confirmed ?? const {};
+
+  /// Values not yet confirmed (red and amber).
+  int toCheckCount(CaptureSection s) {
+    final confirmed = confirmedOf(s);
+    var n = valuesOf(s).keys.where((k) => !confirmed.contains(k)).length;
+    final icu = icuOf(s);
+    if (icu != null) {
+      if (icu['arrival_ok'] == false) n++;
+      for (final list in const ['readings', 'events', 'labs', 'fluids']) {
+        n += [for (final r in (icu[list] as List? ?? const [])) if (r is Map && r['ok'] == false) r].length;
+      }
+    }
+    return n;
+  }
+
+  int valueCount(CaptureSection s) {
+    var n = valuesOf(s).length;
+    final icu = icuOf(s);
+    if (icu != null) {
+      for (final list in const ['readings', 'events', 'labs', 'fluids']) {
+        n += (icu[list] as List? ?? const []).length;
+      }
+    }
+    return n;
+  }
+
+  Future<void> _change(CaptureSection s, SectionRead Function(SectionRead r) change, String failure) async {
+    final session = _session;
+    if (session == null) return;
+    await _guard(() async {
+      final latest = (await _repo.sectionReads(session.id)).where((r) => r.section == s).firstOrNull;
+      if (latest == null) return;
+      await _repo.saveSectionRead(change(latest).copyWith(updatedAt: _now().toUtc()));
+      await _touch();
+      await _loadReads();
+    }, failure);
+  }
+
+  /// The doctor typed or changed a value; [confirm] marks it checked at the same time ("Save and confirm").
+  Future<void> setValue(CaptureSection s, String key, Object? value, {bool confirm = true}) => _change(
+      s,
+      (r) => r.copyWith(
+            edits: {...r.edits, key: value},
+            confirmed: confirm ? {...r.confirmed, key} : ({...r.confirmed}..remove(key)),
+          ),
+      'The value could not be saved.');
+
+  Future<void> removeValue(CaptureSection s, String key) => _change(
+      s,
+      (r) => r.copyWith(edits: {...r.edits, key: null}, confirmed: {...r.confirmed}..remove(key)),
+      'The value could not be removed.');
+
+  Future<void> confirm(CaptureSection s, Iterable<String> keys) =>
+      _change(s, (r) => r.copyWith(confirmed: {...r.confirmed, ...keys}), 'The values could not be confirmed.');
+
+  Future<void> unconfirm(CaptureSection s, String key) =>
+      _change(s, (r) => r.copyWith(confirmed: {...r.confirmed}..remove(key)), 'This could not be changed.');
+
+  /// The ICU stay after the doctor's changes in the grid (rows they checked carry ok: true).
+  Future<void> setIcu(CaptureSection s, Map<String, Object?>? icu) =>
+      _change(s, (r) => r.copyWith(edits: {...r.edits, '_icu': icu}), 'The ICU change could not be saved.');
+
   // ------------------------------------------------------------------ helpers
 
   /// Saves pages and updates the list in memory.
@@ -444,6 +629,7 @@ class CaptureController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _queue?.removeListener(_onQueue);
     super.dispose();
   }
 }

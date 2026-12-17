@@ -1,0 +1,122 @@
+// The reading screens open and show the right groups (made-up reader results only).
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:cardioreg/capture/model/capture_page.dart';
+import 'package:cardioreg/capture/model/capture_section.dart';
+import 'package:cardioreg/capture/model/look.dart';
+import 'package:cardioreg/capture/model/quality.dart';
+import 'package:cardioreg/capture/processing/measure.dart';
+import 'package:cardioreg/capture/processing/page_processor.dart';
+import 'package:cardioreg/capture/processing/pixels.dart';
+import 'package:cardioreg/capture/reading/read_queue.dart';
+import 'package:cardioreg/capture/reading/section_reader.dart';
+import 'package:cardioreg/capture/session/capture_controller.dart';
+import 'package:cardioreg/capture/sources/sources.dart';
+import 'package:cardioreg/capture/store/capture_repository.dart';
+import 'package:cardioreg/capture/store/page_vault.dart';
+import 'package:cardioreg/capture/ui/icu_values_screen.dart';
+import 'package:cardioreg/capture/ui/pages_screen.dart';
+import 'package:cardioreg/capture/ui/values_screen.dart';
+import 'package:cardioreg/fields.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Map<String, Object?> _fixture(String name) =>
+    (jsonDecode(File('test/capture/fixtures/$name.json').readAsStringSync()) as Map).cast<String, Object?>();
+
+class _MemKeys implements VaultKeyStore {
+  List<int>? key;
+  @override
+  Future<List<int>?> read() async => key;
+  @override
+  Future<void> write(List<int> k) async => key = k;
+}
+
+class _FakeProcessor extends PageProcessor {
+  const _FakeProcessor();
+  @override
+  Future<DecodedPage> decode(Uint8List encoded) async => DecodedPage(Pixels(1, 1, 4, Uint8List.fromList([200, encoded[0], 0, 255])), 3000);
+  @override
+  Future<PageMeasure> measure(DecodedPage page) async => PageMeasure(
+      QualityReport.judge(sharpness: 200, brightness: 180, contrast: 50, glare: 0, longSidePx: 3000),
+      page.rgba.data[1].toRadixString(16).padLeft(64, '0'));
+  @override
+  Future<Uint8List> look(DecodedPage page, Look look) async => Uint8List.fromList([page.rgba.data[1]]);
+}
+
+class _FixtureReader implements SectionReader {
+  @override
+  Future<ReadOutcome> read(ReadRequest request, {void Function(int done)? onPage, bool Function()? cancelled}) async =>
+      ReadDone(_fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs'));
+}
+
+void main() {
+  setUpAll(() => Fields.loadFromString(File('assets/fields.json').readAsStringSync()));
+
+  late Directory dir;
+  late ReadQueue queue;
+  late CaptureController c;
+
+  Future<void> prepare(WidgetTester tester) => tester.runAsync(() async {
+        dir = await Directory.systemTemp.createTemp('screens_test');
+        final repo = MemoryCaptureRepository();
+        final vault = await PageVault.open(dir, _MemKeys());
+        queue = ReadQueue(repo, vault, () => _FixtureReader());
+        c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue);
+        await c.load();
+        for (final s in [CaptureSection.labs, CaptureSection.icu]) {
+          await c.addPages(s, Stream.fromIterable([IncomingPage(Uint8List.fromList([s.index + 1, 0]), PageSource.scanner)]));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await c.read(CaptureSection.labs);
+        await c.read(CaptureSection.icu);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      });
+
+  Future<void> finish(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    queue.dispose();
+    await tester.runAsync(() => dir.delete(recursive: true));
+  }
+
+  testWidgets('lab values: red first, could not read, lists, text, confirm all', (tester) async {
+    await prepare(tester);
+    await tester.pumpWidget(MaterialApp(home: ValuesScreen(controller: c, section: CaptureSection.labs)));
+    await tester.pump();
+    expect(find.text('Look at these first (2)'), findsOneWidget);
+    expect(find.text('Could not read (1)'), findsOneWidget);
+    expect(find.text('Type it'), findsOneWidget);
+    expect(find.textContaining('LIMA → LAD'), findsOneWidget);
+    expect(find.textContaining('Text, copied as written'), findsOneWidget);
+    expect(find.text('I checked all 5 — confirm all'), findsOneWidget);
+    expect(find.text('Red values need their own tap first'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('ICU: flagged hours first, then the app\'s own grid', (tester) async {
+    await prepare(tester);
+    tester.view.physicalSize = const Size(1200, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(home: IcuValuesScreen(controller: c)));
+    await tester.pump();
+    expect(find.text('Look at these first (2)'), findsOneWidget);
+    expect(find.textContaining('I checked all'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+
+  testWidgets('Pages list: read sections show their values to check', (tester) async {
+    await prepare(tester);
+    await tester.pumpWidget(MaterialApp(home: PagesScreen(controller: c, patientLabel: 'Test patient')));
+    await tester.pump();
+    expect(find.textContaining('to check'), findsWidgets);
+    expect(find.textContaining('Review all'), findsOneWidget);
+    expect(c.allRead, isTrue);
+    await finish(tester);
+  });
+}

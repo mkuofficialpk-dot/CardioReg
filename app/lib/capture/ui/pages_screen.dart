@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 
 import '../../theme.dart';
-import '../model/capture_page.dart';
+import '../model/section_read.dart';
 import '../model/capture_section.dart';
 import '../session/capture_controller.dart';
 import 'copy.dart';
@@ -12,6 +12,7 @@ import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
 import 'section_screen.dart';
 import 'privacy_screen.dart';
+import 'read_flow.dart';
 import 'sheets.dart';
 import 'widgets.dart';
 
@@ -48,8 +49,7 @@ class _PagesScreenState extends State<PagesScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
-  void _openSection(CaptureSection s) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => SectionScreen(controller: c, section: s)));
+  void _openSection(CaptureSection s) => openSection(context, c, s);
 
   Future<void> _deleteAll() async {
     if (await confirmDeleteAll(context, c.total)) await c.deleteAll();
@@ -120,7 +120,7 @@ class _PagesScreenState extends State<PagesScreen> {
   Widget _list() {
     final counts = {for (final s in CaptureSection.values) s: c.pagesIn(s).length};
     final total = c.total;
-    final read = c.pages.where((p) => p.state == PageState.read).length;
+    final read = c.pages.where(c.isRead).length;
     final retake = c.retakeCount;
     final summary = total == 0
         ? 'Start with any section'
@@ -128,7 +128,21 @@ class _PagesScreenState extends State<PagesScreen> {
             if (retake > 0) '$retake to retake',
             read == 0 ? 'none read yet' : '$read read',
           ].join(', ');
+    final offline = CaptureSection.values
+        .any((s) => c.stateOf(s) == ReadState.failed && c.readOf(s)?.failure == ReadFailure.offline);
+    final queued = CaptureSection.values.any((s) => c.stateOf(s) == ReadState.waiting || c.stateOf(s) == ReadState.reading);
     return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+      if (offline) ...[
+        const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.wifi_off, size: 18, color: C.ink3)),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text('No internet. Waiting sections continue by themselves when you\'re online.',
+                style: TextStyle(fontSize: 14, color: C.ink2, height: 1.4)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+      ],
       if (c.leftAt != null) ...[
         _LeftNote(at: c.leftAt!, pages: c.unreadCount, days: c.settings.deleteAfterDays),
         const SizedBox(height: 12),
@@ -145,30 +159,56 @@ class _PagesScreenState extends State<PagesScreen> {
         borderRadius: BorderRadius.circular(CaptureTokens.rCard),
         child: Column(children: [
           for (final s in CaptureSection.values) ...[
-            _SectionRow(controller: c, section: s, onTap: () => _openSection(s)),
+            _SectionRow(
+                controller: c, section: s, onTap: () => _openSection(s), onRead: () => readWithCheck(context, c, [s])),
             if (s != CaptureSection.values.last) const Divider(height: 1, thickness: 1, color: C.divider),
           ],
         ]),
       ),
+      if (queued || c.allRead) ...[
+        const SizedBox(height: 12),
+        Text(
+          c.allRead
+              ? 'Amber values can still be confirmed in the final check.'
+              : 'One section is read at a time. ICU goes first when several are waiting.',
+          style: const TextStyle(fontSize: 13, color: C.ink3, height: 1.4),
+        ),
+      ],
     ]);
   }
 
-  Widget _bottom(int total) => BottomActions(children: [
-        FilledButton(
-          onPressed: total == 0 ? null : _readAll,
-          child: Text(total == 0 ? 'Add pages to read them' : 'Read all ${Copy.pages(total)}'),
-        ),
-        if (total > 0) ...[
-          const SizedBox(height: 8),
-          const Text(Copy.readHint, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
-        ],
+  Widget _bottom(int total) {
+    if (total == 0) {
+      return const BottomActions(children: [FilledButton(onPressed: null, child: Text('Add pages to read them'))]);
+    }
+    if (c.allRead) {
+      final values = CaptureSection.values.fold<int>(0, (n, s) => n + c.valueCount(s));
+      return BottomActions(children: [
+        FilledButton(onPressed: _review, child: Text('Review all $values values')),
       ]);
+    }
+    final ready = c.unreadSections.where((s) => c.stateOf(s) != ReadState.waiting && c.stateOf(s) != ReadState.reading);
+    if (c.canRead && ready.isNotEmpty) {
+      final pages = ready.fold<int>(0, (n, s) => n + (c.newPagesIn(s).isEmpty ? c.pagesIn(s).length : c.newPagesIn(s).length));
+      return BottomActions(children: [
+        FilledButton(
+            onPressed: () => readWithCheck(context, c, ready.toList()), child: Text('Read all ${Copy.pages(pages)}')),
+        const SizedBox(height: 8),
+        const Text(Copy.readHint, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
+      ]);
+    }
+    return const BottomActions(children: [
+      FilledButton(onPressed: null, child: Text('Review all values')),
+      SizedBox(height: 8),
+      Text('Available when every section is read', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
+    ]);
+  }
 
-  void _readAll() {
-    // Reading is connected in the next phase of the module.
+  void _review() {
+    // The final check (all sections together, in the app's Import review) is connected in the next phase.
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(content: Text('Pages are saved. Reading is added in the next update.')));
+      ..showSnackBar(const SnackBar(content: Text('The final check is added in the next update.')));
   }
 }
 
@@ -205,33 +245,80 @@ class _LeftNote extends StatelessWidget {
 }
 
 class _SectionRow extends StatelessWidget {
-  const _SectionRow({required this.controller, required this.section, required this.onTap});
+  const _SectionRow({required this.controller, required this.section, required this.onTap, required this.onRead});
   final CaptureController controller;
   final CaptureSection section;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onRead;
 
   @override
   Widget build(BuildContext context) {
-    final pages = controller.pagesIn(section);
-    final dark = section.readFirst;
-    final retake = pages.where(CaptureController.needsRetake).length;
-    final checking = pages.any((p) => p.quality.isPending);
-    final String sub;
-    var warn = false;
+    final c = controller;
+    final pages = c.pagesIn(section);
+    final state = c.stateOf(section);
+    final read = c.readOf(section);
+    final reading = state == ReadState.reading;
+    final dark = section.readFirst || reading;
+    final ink = dark ? Colors.white : C.ink;
+    final quiet = dark ? C.navInk : C.ink3;
+    final warnInk = dark ? C.amber : CaptureTokens.warnAction;
+
+    String sub;
+    Color subInk = quiet;
+    Widget? trailing;
+    Widget? below;
     if (pages.isEmpty) {
       sub = 'No pages yet';
-    } else if (retake > 0) {
-      sub = '${Copy.pages(pages.length)}, ${retake == 1 ? 'retake suggested' : '$retake to retake'}';
-      warn = true;
-    } else if (checking) {
-      sub = '${Copy.pages(pages.length)}, checking';
-    } else if (dark) {
-      sub = '${Copy.pages(pages.length)}, read first, most carefully';
+      trailing = Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.add, color: dark ? Colors.white : C.blue));
+    } else if (reading) {
+      final p = c.progressOf(section);
+      sub = p == null ? 'Reading' : 'Reading, page ${(p.$1 + 1).clamp(1, p.$2)} of ${p.$2}';
+      below = Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: LinearProgressIndicator(
+          value: p == null || p.$2 == 0 ? null : p.$1 / p.$2,
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(3),
+          backgroundColor: const Color(0x33FFFFFF),
+          color: const Color(0xFF7FA6FF),
+        ),
+      );
+    } else if (state == ReadState.waiting) {
+      sub = 'Waiting, next in line';
+      trailing = _small('Cancel', () => c.cancelRead(section));
+    } else if (state == ReadState.failed && read?.failure == ReadFailure.offline) {
+      sub = 'Waiting for internet';
+      trailing = Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.wifi_off, color: dark ? Colors.white : C.blue));
+    } else if (state == ReadState.failed) {
+      sub = 'Couldn\'t read: ${read?.failureText ?? 'something went wrong'}';
+      subInk = dark ? const Color(0xFFFF8A80) : C.red;
+      if (read?.failure != ReadFailure.notSetUp) trailing = _small('Retry', () => c.read(section));
+    } else if (state == ReadState.read) {
+      final fresh = c.newPagesIn(section).length;
+      final toCheck = c.toCheckCount(section);
+      final values = c.valueCount(section);
+      if (fresh > 0) {
+        sub = '${fresh == 1 ? '1 new page' : '$fresh new pages'}, not read yet';
+        trailing = _small('Read', onRead);
+      } else if (toCheck > 0) {
+        sub = '$values values, $toCheck to check';
+        trailing = _ToCheck(dark: dark);
+      } else {
+        sub = '$values values, checked';
+        trailing = const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.check_circle_outline, color: C.green));
+      }
     } else {
-      sub = Copy.pages(pages.length);
+      final retake = pages.where(CaptureController.needsRetake).length;
+      if (retake > 0) {
+        sub = '${Copy.pages(pages.length)}, ${retake == 1 ? 'retake suggested' : '$retake to retake'}';
+        subInk = warnInk;
+      } else if (pages.any((p) => p.quality.isPending)) {
+        sub = '${Copy.pages(pages.length)}, checking';
+      } else {
+        sub = '${Copy.pages(pages.length)}, not read yet';
+      }
+      trailing = c.canRead ? _small('Read', onRead) : null;
     }
-    final ink = dark ? Colors.white : C.ink;
-    final subInk = warn ? (dark ? C.amber : CaptureTokens.warnAction) : (dark ? C.navInk : C.ink3);
+
     return Material(
       color: dark ? C.nav : C.surface,
       child: InkWell(
@@ -245,7 +332,7 @@ class _SectionRow extends StatelessWidget {
                 width: 4,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: dark ? C.blue : SectionStyle.of(section).color,
+                  color: dark ? const Color(0xFF7FA6FF) : SectionStyle.of(section).color,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -254,30 +341,45 @@ class _SectionRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(section.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
                   const SizedBox(height: 2),
-                  Text(sub,
-                      style: TextStyle(fontSize: 13, color: subInk, fontWeight: warn ? FontWeight.w600 : FontWeight.w400)),
+                  Text(sub, style: TextStyle(fontSize: 13, color: subInk, fontWeight: subInk == quiet ? FontWeight.w400 : FontWeight.w600)),
+                  if (below != null) below,
                 ]),
               ),
-              if (pages.isNotEmpty) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: PageThumb(controller: controller, pageId: pages.first.id, width: 120),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right, color: dark ? C.navInk : C.ink4),
-              ] else
-                Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Icon(Icons.add, color: dark ? Colors.white : C.blue),
-                ),
+              if (trailing != null) trailing,
             ]),
           ),
         ),
       ),
     );
   }
+
+  static Widget _small(String label, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(left: 8),
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: CaptureTokens.tonal,
+            foregroundColor: CaptureTokens.tonalInk,
+            minimumSize: const Size(72, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+          ),
+          onPressed: onTap,
+          child: Text(label),
+        ),
+      );
+}
+
+class _ToCheck extends StatelessWidget {
+  const _ToCheck({required this.dark});
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: const BoxDecoration(color: C.amber, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          Text('To check',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dark ? C.amber : CaptureTokens.warnAction)),
+        ]),
+      );
 }
