@@ -81,6 +81,14 @@ void main() {
         expect(c.stateOf(CaptureSection.icu), ReadState.read, reason: '${c.readOf(CaptureSection.icu)?.failureText}');
       });
 
+  void dumpTexts() {
+    final texts = [
+      for (final e in find.byType(Text).evaluate()) (e.widget as Text).data ?? (e.widget as Text).textSpan?.toPlainText(),
+    ];
+    // ignore: avoid_print
+    print('SCREEN TEXT: ${texts.join(' | ')}');
+  }
+
   Future<void> finish(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     c.dispose();
@@ -92,6 +100,7 @@ void main() {
     await prepare(tester);
     await tester.pumpWidget(MaterialApp(home: ValuesScreen(controller: c, section: CaptureSection.labs)));
     await tester.pump();
+    dumpTexts();
     expect(find.text('Look at these first (2)'), findsOneWidget);
     expect(find.text('Could not read (1)'), findsOneWidget);
     expect(find.text('Type it'), findsOneWidget);
@@ -109,6 +118,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(home: IcuValuesScreen(controller: c)));
     await tester.pump();
+    dumpTexts();
     expect(find.text('Look at these first (2)'), findsOneWidget);
     expect(find.textContaining('I checked all'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -119,6 +129,7 @@ void main() {
     await prepare(tester);
     await tester.pumpWidget(MaterialApp(home: PagesScreen(controller: c, patientLabel: 'Test patient')));
     await tester.pump();
+    dumpTexts();
     expect(find.textContaining('to check'), findsWidgets);
     expect(find.textContaining('Review all'), findsOneWidget);
     expect(c.allRead, isTrue);
