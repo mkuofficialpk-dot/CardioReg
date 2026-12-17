@@ -8,6 +8,7 @@ import 'package:cardioreg/capture/model/capture_page.dart';
 import 'package:cardioreg/capture/model/capture_section.dart';
 import 'package:cardioreg/capture/model/look.dart';
 import 'package:cardioreg/capture/model/quality.dart';
+import 'package:cardioreg/capture/model/section_read.dart';
 import 'package:cardioreg/capture/processing/measure.dart';
 import 'package:cardioreg/capture/processing/page_processor.dart';
 import 'package:cardioreg/capture/processing/pixels.dart';
@@ -73,7 +74,11 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 50));
         await c.read(CaptureSection.labs);
         await c.read(CaptureSection.icu);
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+        for (var i = 0; i < 100 && !c.allRead; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+        }
+        expect(c.stateOf(CaptureSection.labs), ReadState.read, reason: '${c.readOf(CaptureSection.labs)?.failureText}');
+        expect(c.stateOf(CaptureSection.icu), ReadState.read, reason: '${c.readOf(CaptureSection.icu)?.failureText}');
       });
 
   Future<void> finish(WidgetTester tester) async {
