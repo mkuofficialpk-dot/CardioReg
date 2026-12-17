@@ -38,16 +38,16 @@ class CaptureController extends ChangeNotifier {
   })  : _repo = repository,
         _vault = vault,
         _processor = processor,
-        _queue = queue,
+        _readQueue = queue,
         _now = clock ?? DateTime.now {
-    _queue?.addListener(_onQueue);
+    _readQueue?.addListener(_onQueue);
   }
 
   final String caseId;
   final CaptureRepository _repo;
   final PageVault _vault;
   final PageProcessor _processor;
-  final ReadQueue? _queue;
+  final ReadQueue? _readQueue;
   final DateTime Function() _now;
   static const _uuid = Uuid();
 
@@ -434,7 +434,7 @@ class CaptureController extends ChangeNotifier {
   int _seenRevision = -1;
 
   void _onQueue() {
-    final q = _queue;
+    final q = _readQueue;
     if (q == null) return;
     if (q.revision != _seenRevision) {
       _seenRevision = q.revision;
@@ -456,10 +456,10 @@ class CaptureController extends ChangeNotifier {
     _notify();
   }
 
-  bool get canRead => _queue != null;
+  bool get canRead => _readQueue != null;
   SectionRead? readOf(CaptureSection s) => _reads[s];
   ReadState stateOf(CaptureSection s) => _reads[s]?.state ?? ReadState.notRead;
-  (int, int)? progressOf(CaptureSection s) => _session == null ? null : _queue?.progress(_session!.id, s);
+  (int, int)? progressOf(CaptureSection s) => _session == null ? null : _readQueue?.progress(_session!.id, s);
 
   /// The reader's result for a section, parsed once.
   ReadResult? resultOf(CaptureSection s) {
@@ -484,7 +484,7 @@ class CaptureController extends ChangeNotifier {
   bool get allRead => total > 0 && unreadSections.isEmpty;
 
   Future<void> read(CaptureSection s) async {
-    final q = _queue;
+    final q = _readQueue;
     if (q == null) return;
     await _guard(() async {
       final session = await _ensureSession();
@@ -501,7 +501,7 @@ class CaptureController extends ChangeNotifier {
   Future<void> cancelRead(CaptureSection s) async {
     final session = _session;
     if (session == null) return;
-    await _guard(() async => _queue?.cancel(session.id, s), null);
+    await _guard(() async => _readQueue?.cancel(session.id, s), null);
   }
 
   /// Reads the whole section again from the start; values and checks in this section are cleared.
@@ -511,7 +511,7 @@ class CaptureController extends ChangeNotifier {
     await _guard(() async {
       await _repo.saveSectionRead(SectionRead.initial(session.id, s, _now().toUtc()));
       await _loadReads();
-      await _queue?.enqueue(session.id, s);
+      await _readQueue?.enqueue(session.id, s);
     }, 'This section could not be read again.');
   }
 
@@ -629,7 +629,7 @@ class CaptureController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    _queue?.removeListener(_onQueue);
+    _readQueue?.removeListener(_onQueue);
     super.dispose();
   }
 }
