@@ -6,6 +6,7 @@ import '../model/capture_section.dart';
 import '../session/capture_controller.dart';
 import '../sources/sources.dart';
 import 'sheets.dart';
+import 'sort_screen.dart';
 
 class AddFlow {
   AddFlow(this.context, this.controller, this.section);
@@ -49,13 +50,19 @@ class AddFlow {
       _say('Files could not be opened.');
       return;
     }
+    var added = 0;
     for (final f in files) {
       try {
         final total = src.pageCount(f);
-        await controller.addPages(section, src.pages(f), label: f.name, total: total);
+        added += await controller.addPages(section, src.pages(f), label: f.name, total: total);
       } catch (e) {
         _say('${f.name} could not be opened. If it has a password, remove it and add it again.');
       }
+    }
+    // A mixed file added to Not sure: sort it straight away (screen 27).
+    if (section == CaptureSection.notSure && added > 1 && context.mounted) {
+      controller.clearJustAdded();
+      await SortScreen.open(context, controller);
     }
   }
 

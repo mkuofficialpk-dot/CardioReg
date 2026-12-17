@@ -11,6 +11,7 @@ import 'copy.dart';
 import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
 import 'section_screen.dart';
+import 'privacy_screen.dart';
 import 'sheets.dart';
 import 'widgets.dart';
 
@@ -74,6 +75,10 @@ class _PagesScreenState extends State<PagesScreen> {
                     icon: const Icon(Icons.more_vert),
                     onSelected: (v) {
                       if (v == 'tips') photoTips(context);
+                      if (v == 'privacy') {
+                        Navigator.of(context)
+                            .push(MaterialPageRoute<void>(builder: (_) => PrivacyScreen(controller: c)));
+                      }
                       if (v == 'delete') _deleteAll();
                     },
                     itemBuilder: (_) => [
@@ -82,6 +87,12 @@ class _PagesScreenState extends State<PagesScreen> {
                         height: 52,
                         child: ListTile(
                             leading: Icon(Icons.help_outline), title: Text('How to photograph pages'), contentPadding: EdgeInsets.zero),
+                      ),
+                      const PopupMenuItem(
+                        value: 'privacy',
+                        height: 52,
+                        child: ListTile(
+                            leading: Icon(Icons.lock_outline), title: Text('Privacy'), contentPadding: EdgeInsets.zero),
                       ),
                       if (total > 0)
                         const PopupMenuItem(

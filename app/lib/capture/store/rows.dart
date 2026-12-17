@@ -61,6 +61,7 @@ class Rows {
         'hash': p.hash,
         'source_name': p.sourceName,
         'look_set': p.lookSet ? 1 : 0,
+        'turns': p.quarterTurns,
         'created_at': _date(p.createdAt),
       };
 
@@ -78,6 +79,7 @@ class Rows {
       hash: r['hash'] as String?,
       sourceName: r['source_name'] as String?,
       lookSet: r['look_set'] == 1,
+      quarterTurns: (r['turns'] as num?)?.toInt() ?? 0,
       createdAt: _parse(r['created_at']),
     );
   }

@@ -46,6 +46,7 @@ class CapturePage {
     this.hash,
     this.sourceName,
     this.lookSet = false,
+    this.quarterTurns = 0,
   });
 
   final String id;
@@ -62,6 +63,9 @@ class CapturePage {
 
   /// True when the user chose this page's look; false while it follows the section's default.
   final bool lookSet;
+
+  /// Clockwise quarter turns the user applied (Rotate), 0-3. The original photo is never changed.
+  final int quarterTurns;
 
   /// Image hash for the repeat check (64 hex characters), null until measured.
   final String? hash;
@@ -81,6 +85,7 @@ class CapturePage {
     PageState? state,
     String? hash,
     bool? lookSet,
+    int? quarterTurns,
   }) =>
       CapturePage(
         id: id,
@@ -95,6 +100,7 @@ class CapturePage {
         hash: hash ?? this.hash,
         sourceName: sourceName,
         lookSet: lookSet ?? this.lookSet,
+        quarterTurns: (quarterTurns ?? this.quarterTurns) % 4,
       );
 
   @override
@@ -106,7 +112,8 @@ class CapturePage {
       other.look == look &&
       other.state == state &&
       other.hash == hash &&
-      other.lookSet == lookSet;
+      other.lookSet == lookSet &&
+      other.quarterTurns == quarterTurns;
 
   @override
   int get hashCode => Object.hash(id, section, position, look, state, hash);

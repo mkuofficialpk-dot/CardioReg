@@ -104,6 +104,8 @@ void main() {
         createdAt: DateTime.utc(2026, 12, 17, 10),
         hash: '0123456789abcdef',
         sourceName: 'Echo_Nov.pdf, page 2',
+        lookSet: true,
+        quarterTurns: 3,
       );
       final back = Rows.pageFrom(Rows.page(p));
       expect(back, p);

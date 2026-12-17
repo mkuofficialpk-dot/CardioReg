@@ -161,7 +161,7 @@ class CaptureController extends ChangeNotifier {
       await _vault.put(p.originalFile, inc.bytes);
       await _vault.delete([p.lookFile]);
       _thumbs.remove(id);
-      await _save([p.copyWith(quality: QualityReport.pending, hash: '')]);
+      await _save([p.copyWith(quality: QualityReport.pending, hash: '', quarterTurns: 0)]);
       _enqueue(id);
       await _touch();
     }, 'The new photo could not be saved. The old one is kept.');
@@ -222,7 +222,7 @@ class CaptureController extends ChangeNotifier {
       try {
         final bytes = await _vault.get(p.originalFile);
         if (bytes == null) continue;
-        final decoded = await _processor.decode(bytes);
+        final decoded = await _processor.turn(await _processor.decode(bytes), p.quarterTurns);
         if (p.quality.isPending) {
           final m = await _processor.measure(decoded);
           var q = m.report;
@@ -287,6 +287,49 @@ class CaptureController extends ChangeNotifier {
         _enqueue(p.id);
       }
     }, 'The look could not be changed.');
+    _notify();
+  }
+
+  /// Sets one page's look (the user chose it, so it no longer follows the section default).
+  /// Returns the look it had, for Undo.
+  Future<({Look look, bool lookSet})?> setPageLook(String id, Look look) async {
+    final p = page(id);
+    if (p == null || (p.look == look && p.lookSet)) return null;
+    final before = (look: p.look, lookSet: p.lookSet);
+    await _guard(() async {
+      await _save([p.copyWith(look: look, lookSet: true)]);
+      _enqueue(id);
+    }, 'The look could not be changed.');
+    _notify();
+    return before;
+  }
+
+  /// Puts a page's look back (Undo).
+  Future<void> restorePageLook(String id, ({Look look, bool lookSet}) before) async {
+    final p = page(id);
+    if (p == null) return;
+    await _guard(() async {
+      await _save([p.copyWith(look: before.look, lookSet: before.lookSet)]);
+      _enqueue(id);
+    }, 'The look could not be changed back.');
+    _notify();
+  }
+
+  /// Turns a page a quarter clockwise. Only the copy the reader reads is remade; the photo is kept as taken.
+  Future<void> rotatePage(String id) async {
+    final p = page(id);
+    if (p == null) return;
+    await _guard(() async {
+      await _save([p.copyWith(quarterTurns: p.quarterTurns + 1)]);
+      _enqueue(id);
+      await _touch();
+    }, 'The page could not be turned.');
+    _notify();
+  }
+
+  Future<void> saveSettings(CaptureSettings s) async {
+    settings = s;
+    await _guard(() => _repo.saveSettings(s), 'The setting could not be saved.');
     _notify();
   }
 

@@ -51,6 +51,14 @@ class PageProcessor {
     }
   }
 
+  /// The page turned by the user's Rotate (clockwise quarter turns).
+  Future<DecodedPage> turn(DecodedPage page, int quarterTurns) async {
+    if (quarterTurns % 4 == 0) return page;
+    final rgba = page.rgba;
+    final turned = await Isolate.run(() => Px.turn(rgba, quarterTurns));
+    return DecodedPage(turned, page.originalLongSide);
+  }
+
   /// The quality check and the repeat hash (about 0.2 s on a mid-range tablet).
   Future<PageMeasure> measure(DecodedPage page) {
     final rgba = page.rgba, long = page.originalLongSide;

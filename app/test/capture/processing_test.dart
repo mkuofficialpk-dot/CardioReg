@@ -90,6 +90,16 @@ void main() {
     expect(Measure.isRepeat(a, other), isFalse, reason: 'shadowed page differs strongly');
   });
 
+  test('Rotate turns the page a quarter clockwise', () {
+    // 2 x 1 grey: [a b] turned clockwise is 1 x 2: [a] over [b].
+    final p = Pixels(2, 1, 1, Uint8List.fromList([10, 20]));
+    final q = Px.turn(p, 1);
+    expect([q.width, q.height, ...q.data], [1, 2, 10, 20]);
+    expect(Px.turn(p, 2).data, [20, 10]);
+    final back = Px.turn(Px.turn(p, 1), 3);
+    expect([back.width, back.height, ...back.data], [2, 1, 10, 20]);
+  });
+
   test('pixel helpers', () {
     expect(Px.fit(4000, 3000, 1500), (1500, 1125));
     expect(Px.fit(800, 600, 1500), (800, 600));

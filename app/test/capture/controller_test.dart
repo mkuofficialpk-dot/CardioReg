@@ -138,6 +138,33 @@ void main() {
     expect(await vault.get(p.lookFile), [Look.blackWhite.index]);
   });
 
+  test('a page look chosen by the user stays when the section default changes; undo restores it', () async {
+    await c.addPages(labs, Stream.fromIterable([_photo(200, 14), _photo(200, 15)]));
+    await _settle(c);
+    final first = c.pagesIn(labs).first.id;
+    final before = await c.setPageLook(first, Look.original);
+    await _settle(c);
+    expect(c.page(first)!.lookSet, isTrue);
+    await c.setDefaultLook(labs, Look.blackWhite);
+    await _settle(c);
+    expect(c.page(first)!.look, Look.original);
+    expect(c.pagesIn(labs).last.look, Look.blackWhite);
+    await c.restorePageLook(first, before!);
+    expect(c.page(first)!.lookSet, isFalse);
+  });
+
+  test('rotate keeps the photo and remakes the look', () async {
+    await c.addPages(icu, Stream.fromIterable([_photo(200, 16)]));
+    await _settle(c);
+    final p = c.pagesIn(icu).single;
+    final photo = await vault.get(p.originalFile);
+    await c.rotatePage(p.id);
+    await c.rotatePage(p.id);
+    await _settle(c);
+    expect(c.page(p.id)!.quarterTurns, 2);
+    expect(await vault.get(p.originalFile), photo);
+  });
+
   test('delete all removes pages, photos and the session', () async {
     await c.addPages(icu, Stream.fromIterable([_photo(200, 12)]));
     await _settle(c);

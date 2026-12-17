@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme.dart';
 import '../model/capture_section.dart';
+import '../model/capture_settings.dart';
 import '../model/look.dart';
 import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
@@ -221,21 +222,70 @@ Future<bool?> anotherPhoto(BuildContext context, int taken) => _sheet<bool>(
       ]),
     );
 
-/// Screen 30: choose the section to move pages to.
-Future<CaptureSection?> moveTo(BuildContext context, int count, CaptureSection from) => _sheet<CaptureSection>(
+/// Screens 26 and 30: choose the section to move pages to. The current section is shown, marked "You are here".
+/// [title] is "Move page 3 to" or "Move 3 pages to".
+Future<CaptureSection?> moveTo(
+  BuildContext context, {
+  required String title,
+  required CaptureSection from,
+  required Map<CaptureSection, int> counts,
+}) =>
+    _sheet<CaptureSection>(
       context,
       (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(count == 1 ? 'Move 1 page to' : 'Move $count pages to', style: _sheetTitle),
-        const SizedBox(height: 8),
+        Text(title, style: _sheetTitle),
+        const SizedBox(height: 12),
         for (final s in CaptureSection.values)
-          if (s != from)
+          if (s == from)
+            Container(
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(color: C.muted, borderRadius: BorderRadius.circular(CaptureTokens.rCard)),
+              child: ListTile(
+                enabled: false,
+                minTileHeight: 64,
+                leading: _bar(s),
+                title: Text(s.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.ink)),
+                subtitle: const Text('The page is here now', style: TextStyle(fontSize: 13, color: C.ink3)),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: C.nav, borderRadius: BorderRadius.circular(20)),
+                  child: const Text('You are here',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ),
+            )
+          else
             ListTile(
-              contentPadding: EdgeInsets.zero,
-              minTileHeight: 56,
-              leading: Container(width: 4, height: 28, color: SectionStyle.of(s).color),
+              minTileHeight: 60,
+              leading: _bar(s),
               title: Text(s.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.ink)),
+              subtitle: Text(_already(counts[s] ?? 0), style: const TextStyle(fontSize: 13, color: C.ink3)),
               onTap: () => Navigator.pop(c, s),
             ),
+      ]),
+    );
+
+Widget _bar(CaptureSection s) => Container(
+    width: 4, height: 32, decoration: BoxDecoration(color: SectionStyle.of(s).color, borderRadius: BorderRadius.circular(2)));
+
+String _already(int n) => n == 0 ? 'No pages yet' : (n == 1 ? '1 page' : '$n pages already');
+
+/// Screen 43: how long unread pages are kept.
+Future<int?> pickDays(BuildContext context, int current) => _sheet<int>(
+      context,
+      (c) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Delete unread pages after', style: _sheetTitle),
+        const SizedBox(height: 8),
+        for (final d in CaptureSettings.dayChoices)
+          ListTile(
+            minTileHeight: 56,
+            contentPadding: EdgeInsets.zero,
+            title: Text('$d days${d == CaptureSettings.defaults.deleteAfterDays ? ' (recommended)' : ''}',
+                style: const TextStyle(fontSize: 16, color: C.ink)),
+            trailing: Icon(d == current ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                color: d == current ? C.blue : C.ink4),
+            onTap: () => Navigator.pop(c, d),
+          ),
       ]),
     );
 

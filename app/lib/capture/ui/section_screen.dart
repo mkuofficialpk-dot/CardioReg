@@ -13,8 +13,9 @@ import 'add_flow.dart';
 import 'copy.dart';
 import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
-import 'page_viewer.dart';
+import 'page_screen.dart';
 import 'sheets.dart';
+import 'sort_screen.dart';
 import 'widgets.dart';
 
 class SectionScreen extends StatefulWidget {
@@ -88,7 +89,13 @@ class _SectionScreenState extends State<SectionScreen> {
   }
 
   Future<void> _move(Set<String> ids) async {
-    final target = await moveTo(context, ids.length, section);
+    final numbers = _numbers(ids);
+    final target = await moveTo(
+      context,
+      title: ids.length == 1 ? 'Move page ${numbers.first} to' : 'Move ${ids.length} pages to',
+      from: section,
+      counts: {for (final s in CaptureSection.values) s: c.pagesIn(s).length},
+    );
     if (target == null || !mounted) return;
     setState(() => _selected = null);
     final before = await c.move(ids, target);
@@ -121,8 +128,8 @@ class _SectionScreenState extends State<SectionScreen> {
           if (ids.contains(p.id)) p.position + 1,
       ];
 
-  void _open(List<CapturePage> pages, int index) => Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => PageViewer(controller: c, pages: pages, initial: index)));
+  void _open(CapturePage p) => Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PageScreen(controller: c, section: section, initialId: p.id)));
 
   // ------------------------------------------------------------------ build
 
@@ -182,11 +189,14 @@ class _SectionScreenState extends State<SectionScreen> {
             icon: const Icon(Icons.more_vert),
             onSelected: (v) {
               if (v == 'select') setState(() => _selected = {});
+              if (v == 'sort') SortScreen.open(context, c);
               if (v == 'tips') photoTips(context);
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'select', height: 52, child: Text('Select pages')),
-              PopupMenuItem(value: 'tips', height: 52, child: Text('How to photograph pages')),
+            itemBuilder: (_) => [
+              if (section == CaptureSection.notSure)
+                const PopupMenuItem(value: 'sort', height: 52, child: Text('Sort pages into sections')),
+              const PopupMenuItem(value: 'select', height: 52, child: Text('Select pages')),
+              const PopupMenuItem(value: 'tips', height: 52, child: Text('How to photograph pages')),
             ],
           ),
       ],
@@ -307,7 +317,7 @@ class _SectionScreenState extends State<SectionScreen> {
         if (selecting) {
           setState(() => _selected!.contains(p.id) ? _selected!.remove(p.id) : _selected!.add(p.id));
         } else {
-          _open(shown, i);
+          _open(p);
         }
       },
       onLongPress: _newView ? null : () => setState(() => (_selected ??= {}).add(p.id)),

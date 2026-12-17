@@ -112,6 +112,36 @@ class Px {
     return out;
   }
 
+  /// Turns the picture clockwise by [quarterTurns] x 90 degrees.
+  static Pixels turn(Pixels p, int quarterTurns) {
+    final q = quarterTurns % 4;
+    if (q == 0) return p;
+    final w = p.width, h = p.height, c = p.channels;
+    final nw = q == 2 ? w : h, nh = q == 2 ? h : w;
+    final out = Pixels.blank(nw, nh, c);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        final int nx, ny;
+        switch (q) {
+          case 1:
+            nx = h - 1 - y;
+            ny = x;
+          case 2:
+            nx = w - 1 - x;
+            ny = h - 1 - y;
+          default:
+            nx = y;
+            ny = w - 1 - x;
+        }
+        final s = (y * w + x) * c, d = (ny * nw + nx) * c;
+        for (var k = 0; k < c; k++) {
+          out.data[d + k] = p.data[s + k];
+        }
+      }
+    }
+    return out;
+  }
+
   /// Variance of the Laplacian (3x3, [0 1 0; 1 -4 1; 0 1 0], border reflect-101), as cv2.Laplacian(..).var().
   static double laplacianVariance(Pixels g) {
     final w = g.width, h = g.height, d = g.data;
