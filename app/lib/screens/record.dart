@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' as calc;
+import '../capture/ui/capture_entry.dart';
 import '../data/checks.dart';
 import '../data/icu.dart' show icuFilledKeys, icuHasUnchecked;
 import '../data/store.dart';
@@ -197,6 +198,16 @@ class _RecordScreenState extends State<RecordScreen> {
     toast(context, 'Imported values are marked amber. Check each one against the file and tap Confirm.');
   }
 
+  /// Opens the capture module for this record (photos and PDFs of the patient's file, read section by section).
+  Future<void> _capture() async {
+    if (_timer?.isActive ?? false) {
+      _timer!.cancel();
+      await _flush();
+    }
+    if (!mounted) return;
+    await CaptureEntry.open(context, caseId: rec.id, patientLabel: rec.name.isNotEmpty ? rec.name : 'MR ${rec.mrn}');
+  }
+
   Future<void> _openSyntax() async {
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SyntaxScreen(
@@ -307,11 +318,13 @@ class _RecordScreenState extends State<RecordScreen> {
             if (v == 'syntax') _openSyntax();
             if (v == 'import') _import();
             if (v == 'scan') _import(scan: true);
+            if (v == 'capture') _capture();
             if (v == 'summary') _summary();
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'summary', height: 52, child: Text('Case summary (print or share PDF)')),
             const PopupMenuItem(value: 'syntax', height: 52, child: Text('SYNTAX calculator')),
+            const PopupMenuItem(value: 'capture', height: 52, child: Text('Add the patient’s file to this record')),
             const PopupMenuItem(value: 'scan', height: 52, child: Text('Scan printed form into this record')),
             const PopupMenuItem(value: 'import', height: 52, child: Text('Import from Claude into this record')),
             if (widget.person.canDelete)

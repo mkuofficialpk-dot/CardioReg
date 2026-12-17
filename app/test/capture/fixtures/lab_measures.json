@@ -1,0 +1,80 @@
+{
+ "sharp": {
+  "width": 1100,
+  "height": 800,
+  "sharpness": 4374.4,
+  "brightness": 207.2,
+  "contrast": 29.6,
+  "glare": 0.0,
+  "edge_ink": 0.0,
+  "level": "good",
+  "deskew": 0.0,
+  "unevenness": 0.0,
+  "flattened": false
+ },
+ "blurry": {
+  "width": 1100,
+  "height": 800,
+  "sharpness": 6.8,
+  "brightness": 207.2,
+  "contrast": 13.2,
+  "glare": 0.0,
+  "edge_ink": 0.0,
+  "level": "reject",
+  "deskew": 0.0,
+  "unevenness": 0.0,
+  "flattened": false
+ },
+ "dark": {
+  "width": 1100,
+  "height": 800,
+  "sharpness": 471.3,
+  "brightness": 67.5,
+  "contrast": 9.7,
+  "glare": 0.0,
+  "edge_ink": 1.0,
+  "level": "warn",
+  "deskew": 0.0,
+  "unevenness": 0.0,
+  "flattened": false
+ },
+ "glare": {
+  "width": 1100,
+  "height": 800,
+  "sharpness": 4175.4,
+  "brightness": 209.2,
+  "contrast": 30.4,
+  "glare": 0.0413,
+  "edge_ink": 0.0,
+  "level": "warn",
+  "deskew": 0.0,
+  "unevenness": 0.032,
+  "flattened": false
+ },
+ "tilted": {
+  "width": 1100,
+  "height": 800,
+  "sharpness": 3141.2,
+  "brightness": 207.2,
+  "contrast": 28.3,
+  "glare": 0.0,
+  "edge_ink": 0.0,
+  "level": "good",
+  "deskew": -4.0,
+  "unevenness": 0.0,
+  "flattened": false
+ },
+ "shadow": {
+  "width": 1100,
+  "height": 800,
+  "sharpness": 2353.5,
+  "brightness": 149.7,
+  "contrast": 39.8,
+  "glare": 0.0,
+  "edge_ink": 0.227,
+  "level": "good",
+  "deskew": 0.0,
+  "unevenness": 0.22,
+  "flattened": true
+ }
+}

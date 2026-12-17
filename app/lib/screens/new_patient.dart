@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../capture/ui/capture_entry.dart';
 import '../data/store.dart';
 import '../fields.dart';
 import '../theme.dart';
@@ -29,6 +30,24 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
     final m = await Store.i.byMrn(v);
     if (mounted && n == _lookup) setState(() => matches = m);
   }
+
+  /// Creates the record, then opens the capture module for it; the record opens when the module closes.
+  Future<void> _createAndCapture() async {
+    setState(() => busy = true);
+    final c = await Store.i.create(_newData(), widget.person);
+    if (!mounted) return;
+    final label = name.text.trim().isNotEmpty ? name.text.trim() : 'MR ${mr.text.trim().toUpperCase()}';
+    await CaptureEntry.open(context, caseId: c.id, patientLabel: label);
+    if (mounted) Navigator.of(context).pop(c);
+  }
+
+  Map<String, Object?> _newData() => <String, Object?>{
+        'mrn': mr.text.trim().toUpperCase(),
+        if (name.text.trim().isNotEmpty) 'name': name.text.trim(),
+        if (proc != null) 'procedure_category': proc,
+        'surgeon': widget.person.name,
+        'entered_by': widget.person.name,
+      };
 
   Future<void> _create({CaseRecord? from}) async {
     setState(() => busy = true);
@@ -131,6 +150,13 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
                     const _Step('3 · How will you fill it?', ''),
                     Wrap(spacing: 12, runSpacing: 12, children: [
                       const _Way(icon: Icons.keyboard_outlined, title: 'Type it in', note: 'Big fields, number pads, autosave', on: true),
+                      _Way(
+                        icon: Icons.add_a_photo_outlined,
+                        title: 'Add the patient’s file',
+                        note: 'Camera, photos or PDF, sorted by page type',
+                        enabled: hasMr && !busy && old == null && !hidden,
+                        onTap: !hasMr || busy || old != null || hidden ? null : _createAndCapture,
+                      ),
                       _Way(
                         icon: Icons.document_scanner_outlined,
                         title: 'Scan printed form',

@@ -60,6 +60,7 @@ class Rows {
         'state': p.state.id,
         'hash': p.hash,
         'source_name': p.sourceName,
+        'look_set': p.lookSet ? 1 : 0,
         'created_at': _date(p.createdAt),
       };
 
@@ -76,6 +77,7 @@ class Rows {
       state: PageState.fromId(r['state'] as String?),
       hash: r['hash'] as String?,
       sourceName: r['source_name'] as String?,
+      lookSet: r['look_set'] == 1,
       createdAt: _parse(r['created_at']),
     );
   }

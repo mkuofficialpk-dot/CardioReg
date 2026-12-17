@@ -10,7 +10,8 @@ enum QualityIssue {
   glare('glare', 'Glare', 'Light covers part of the text. Tilt the page away from the lamp.'),
   lowContrast('low_contrast', 'Faint', 'The writing is faint. Try Enhanced colour or more light.'),
   small('small', 'Small', 'The photo is small; small text may be unreadable.'),
-  repeat('repeat', 'Repeat', 'This page looks the same as another page in this section.');
+  repeat('repeat', 'Repeat', 'This page looks the same as another page in this section.'),
+  unchecked('unchecked', 'Not checked', 'This page could not be checked. You can still read it.');
 
   const QualityIssue(this.id, this.word, this.advice);
   final String id;
@@ -101,7 +102,10 @@ class QualityReport {
     }
     if (glare > t.glareWarnFraction) issues.add(QualityIssue.glare);
     if (contrast < t.contrastWarn) issues.add(QualityIssue.lowContrast);
-    if (longSidePx > 0 && longSidePx < t.minLongSidePx) issues.add(QualityIssue.small);
+    if (longSidePx > 0 && longSidePx < t.minLongSidePx) {
+      issues.add(QualityIssue.small);
+      retake = true;
+    }
     return QualityReport(
       sharpness: sharpness,
       brightness: brightness,
@@ -112,6 +116,10 @@ class QualityReport {
       retakeSuggested: retake,
     );
   }
+
+  /// The check itself failed (for example a damaged photo).
+  static const failed = QualityReport(
+      sharpness: 0, brightness: 0, contrast: 0, glare: 0, longSidePx: 0, issues: {QualityIssue.unchecked});
 
   QualityReport withRepeat() => QualityReport(
         sharpness: sharpness,

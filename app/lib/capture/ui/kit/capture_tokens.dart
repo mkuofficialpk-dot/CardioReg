@@ -32,6 +32,9 @@ class CaptureTokens {
   static const toCheckFill = C.amberSoft, toCheckBorder = C.amber, toCheckInk = C.amberInk;
   static const problemFill = C.redSoft, problemInk = C.red;
   static const confirmedFill = C.greenSoft, confirmedInk = C.greenInk;
+
+  /// Strong warm action on amber notices ("Retake page 3").
+  static const warnAction = Color(0xFFB54708);
 }
 
 /// Colour and icon for each section (the coloured tag on thumbnails and section rows).

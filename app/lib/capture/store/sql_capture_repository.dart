@@ -58,6 +58,7 @@ class SqlCaptureRepository implements CaptureRepository {
       state TEXT NOT NULL,
       hash TEXT,
       source_name TEXT,
+      look_set INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL)''',
     'CREATE INDEX capture_pages_session ON capture_pages(session_id, section, position)',
     '''CREATE TABLE capture_settings(

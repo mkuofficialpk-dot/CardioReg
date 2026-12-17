@@ -1,0 +1,439 @@
+// State of one patient's capture session, shared by the Pages list and the section screens.
+//
+// Screens call these methods and rebuild on notifyListeners(). Storage, the vault and image processing are
+// passed in, so each can be replaced or faked in tests. A failure in one page never stops the others: it is
+// recorded on that page ("Not checked") and the rest carry on.
+
+import 'dart:async';
+import 'dart:collection';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../model/capture_page.dart';
+import '../model/capture_section.dart';
+import '../model/capture_session.dart';
+import '../model/capture_settings.dart';
+import '../model/look.dart';
+import '../model/page_ops.dart';
+import '../model/quality.dart';
+import '../processing/measure.dart';
+import '../processing/page_processor.dart';
+import '../sources/sources.dart';
+import '../store/capture_repository.dart';
+import '../store/page_vault.dart';
+
+class CaptureController extends ChangeNotifier {
+  CaptureController({
+    required this.caseId,
+    required CaptureRepository repository,
+    required PageVault vault,
+    PageProcessor processor = const PageProcessor(),
+    DateTime Function()? clock,
+  })  : _repo = repository,
+        _vault = vault,
+        _processor = processor,
+        _now = clock ?? DateTime.now;
+
+  final String caseId;
+  final CaptureRepository _repo;
+  final PageVault _vault;
+  final PageProcessor _processor;
+  final DateTime Function() _now;
+  static const _uuid = Uuid();
+
+  CaptureSession? _session;
+  List<CapturePage> _pages = [];
+  CaptureSettings settings = CaptureSettings.defaults;
+  bool loading = true;
+  bool _disposed = false;
+
+  /// A message for the user when something failed; cleared when shown.
+  String? message;
+
+  /// When the session was last changed before this visit, if that was a while ago (the "You left …" note).
+  DateTime? leftAt;
+
+  CaptureSession? get session => _session;
+  List<CapturePage> get pages => List.unmodifiable(_pages);
+  int get total => _pages.length;
+  List<CapturePage> pagesIn(CaptureSection s) => PageOps.inSection(_pages, s);
+  CapturePage? page(String id) => _pages.where((p) => p.id == id).firstOrNull;
+  Look defaultLook(CaptureSection s) => _session?.defaultLookFor(s) ?? Look.standard;
+
+  /// The page should be retaken (lab "reject" level, or blurry).
+  static bool needsRetake(CapturePage p) =>
+      p.quality.retakeSuggested || p.quality.issues.contains(QualityIssue.blurry);
+
+  int get retakeCount => _pages.where(needsRetake).length;
+  int get unreadCount => _pages.where((p) => p.state != PageState.read).length;
+
+  // ------------------------------------------------------------------ loading
+
+  Future<void> load() async {
+    await _guard(() async {
+      settings = await _repo.settings();
+      _session = await _repo.openSessionFor(caseId);
+      if (_session != null) {
+        _pages = await _repo.pages(_session!.id);
+        final away = _now().toUtc().difference(_session!.updatedAt);
+        if (away > const Duration(minutes: 30) && unreadCount > 0) leftAt = _session!.updatedAt;
+        // Pages added just before the app closed may still need their check.
+        for (final p in _pages) {
+          if (p.quality.isPending) _enqueue(p.id);
+        }
+      }
+    }, 'Your pages could not be loaded.');
+    loading = false;
+    _notify();
+  }
+
+  Future<CaptureSession> _ensureSession() async {
+    final now = _now().toUtc();
+    final s = _session ?? CaptureSession(id: _uuid.v4(), caseId: caseId, createdAt: now, updatedAt: now);
+    _session = s.copyWith(updatedAt: now);
+    await _repo.saveSession(_session!);
+    return _session!;
+  }
+
+  Future<void> _touch() async {
+    if (_session == null) return;
+    _session = _session!.copyWith(updatedAt: _now().toUtc());
+    await _repo.saveSession(_session!);
+  }
+
+  // ------------------------------------------------------------------ adding
+
+  /// Pages added in the last batch, shown with their checks on the "new pages" view.
+  final Set<String> justAdded = {};
+  CaptureSection? justAddedTo;
+
+  /// Set while a file is being split into pages ("Page 5 of 8").
+  AddProgress? progress;
+
+  /// Adds pages to the end of [section]. Each page is encrypted and saved first, then checked in the background.
+  /// [label] and [total] show progress while a PDF is split.
+  Future<int> addPages(CaptureSection section, Stream<IncomingPage> incoming, {String? label, int? total}) async {
+    var added = 0;
+    if (justAddedTo != section) justAdded.clear();
+    justAddedTo = section;
+    if (label != null) progress = AddProgress(label, 0, total);
+    _notify();
+    await _guard(() async {
+      final s = await _ensureSession();
+      await for (final inc in incoming) {
+        final now = _now().toUtc();
+        final page = CapturePage(
+          id: _uuid.v4(),
+          sessionId: s.id,
+          section: section,
+          position: pagesIn(section).length,
+          source: inc.source,
+          look: s.defaultLookFor(section),
+          quality: QualityReport.pending,
+          state: _sectionWasRead(section) ? PageState.addedAfterRead : PageState.added,
+          createdAt: now,
+          sourceName: inc.sourceName,
+        );
+        await _vault.put(page.originalFile, inc.bytes);
+        await _repo.savePages([page]);
+        _pages = [..._pages, page];
+        justAdded.add(page.id);
+        added++;
+        if (progress != null) progress = AddProgress(progress!.label, added, progress!.total);
+        _enqueue(page.id);
+        _notify();
+      }
+      await _touch();
+    }, 'Some pages could not be added. The ones shown were saved.');
+    progress = null;
+    _notify();
+    return added;
+  }
+
+  bool _sectionWasRead(CaptureSection s) => pagesIn(s).any((p) => p.state == PageState.read);
+
+  /// Replaces a page's photo (Retake), keeping its place.
+  Future<void> replacePage(String id, IncomingPage inc) async {
+    final p = page(id);
+    if (p == null) return;
+    await _guard(() async {
+      await _vault.put(p.originalFile, inc.bytes);
+      await _vault.delete([p.lookFile]);
+      _thumbs.remove(id);
+      await _save([p.copyWith(quality: QualityReport.pending, hash: '')]);
+      _enqueue(id);
+      await _touch();
+    }, 'The new photo could not be saved. The old one is kept.');
+    _notify();
+  }
+
+  void clearJustAdded() {
+    justAdded.clear();
+    justAddedTo = null;
+    _notify();
+  }
+
+  /// "Keep it" / "Keep both": the user decided; the warning is not shown again for this page.
+  Future<void> keepAsIs(String id, QualityIssue issue) async {
+    final p = page(id);
+    if (p == null) return;
+    final q = p.quality;
+    final issues = {...q.issues}..remove(issue);
+    await _guard(
+        () => _save([
+              p.copyWith(
+                  quality: QualityReport(
+                      sharpness: q.sharpness,
+                      brightness: q.brightness,
+                      contrast: q.contrast,
+                      glare: q.glare,
+                      longSidePx: q.longSidePx,
+                      issues: issues,
+                      retakeSuggested: issue == QualityIssue.blurry ? false : q.retakeSuggested))
+            ]),
+        'This choice could not be saved.');
+    _notify();
+  }
+
+  // ------------------------------------------------------------------ checking (background, one page at a time)
+
+  final _queue = Queue<String>();
+  bool _working = false;
+  final Map<String, int> _lookVersion = {};
+
+  bool isChecking(String id) => page(id)?.quality.isPending ?? false;
+
+  /// Changes when a page's look file is rewritten, so thumbnails refresh.
+  int lookVersion(String id) => _lookVersion[id] ?? 0;
+
+  void _enqueue(String id) {
+    if (!_queue.contains(id)) _queue.add(id);
+    if (!_working) unawaited(_work());
+  }
+
+  Future<void> _work() async {
+    _working = true;
+    while (_queue.isNotEmpty && !_disposed) {
+      final id = _queue.removeFirst();
+      final p = page(id);
+      if (p == null) continue;
+      final watch = Stopwatch()..start();
+      try {
+        final bytes = await _vault.get(p.originalFile);
+        if (bytes == null) continue;
+        final decoded = await _processor.decode(bytes);
+        if (p.quality.isPending) {
+          final m = await _processor.measure(decoded);
+          var q = m.report;
+          final others = pagesIn(p.section).where((o) => o.id != id && (o.hash ?? '').isNotEmpty);
+          if (others.any((o) => Measure.isRepeat(o.hash!, m.hash))) q = q.withRepeat();
+          final current = page(id);
+          if (current == null) continue;
+          await _save([current.copyWith(quality: q, hash: m.hash)]);
+          _notify();
+        }
+        final current = page(id);
+        if (current == null) continue;
+        final look = await _processor.look(decoded, current.look);
+        await _vault.put(current.lookFile, look);
+        _thumbs[id] = look;
+        _lookVersion[id] = lookVersion(id) + 1;
+        debugPrint('Capture: page checked in ${watch.elapsedMilliseconds} ms');
+      } catch (e) {
+        debugPrint('Capture: page check failed: $e');
+        final current = page(id);
+        if (current != null && current.quality.isPending) {
+          await _guard(() => _save([current.copyWith(quality: QualityReport.failed)]), null);
+        }
+      }
+      _notify();
+    }
+    _working = false;
+  }
+
+  // ------------------------------------------------------------------ looks and thumbnails
+
+  final _thumbs = _Lru<String, Uint8List>(48);
+
+  /// The page as the reader will see it (chosen look), or the original while the look is being made.
+  Future<Uint8List?> lookBytes(String id) async {
+    final cached = _thumbs[id];
+    if (cached != null) return cached;
+    final p = page(id);
+    if (p == null) return null;
+    try {
+      final bytes = await _vault.get(p.lookFile) ?? await _vault.get(p.originalFile);
+      if (bytes != null) _thumbs[id] = bytes;
+      return bytes;
+    } catch (e) {
+      debugPrint('Capture: page could not be opened: $e');
+      return null;
+    }
+  }
+
+  /// Sets the default look of a section; pages that follow the default are remade in the new look.
+  Future<void> setDefaultLook(CaptureSection s, Look look) async {
+    await _guard(() async {
+      final session = await _ensureSession();
+      _session = session.copyWith(defaultLooks: {...session.defaultLooks, s: look});
+      await _repo.saveSession(_session!);
+      final changed = [
+        for (final p in pagesIn(s))
+          if (!p.lookSet && p.look != look) p.copyWith(look: look),
+      ];
+      await _save(changed);
+      for (final p in changed) {
+        _enqueue(p.id);
+      }
+    }, 'The look could not be changed.');
+    _notify();
+  }
+
+  // ------------------------------------------------------------------ organising
+
+  Future<void> reorder(CaptureSection s, int from, int to) async {
+    await _guard(() async {
+      await _save(PageOps.reorder(_pages, s, from, to));
+      await _touch();
+    }, 'The new order could not be saved.');
+    _notify();
+  }
+
+  /// Moves pages to the end of [target]. Returns the pages as they were, for [undoMove].
+  Future<List<CapturePage>> move(Set<String> ids, CaptureSection target) async {
+    final before = _pages.where((p) => ids.contains(p.id)).toList();
+    await _guard(() async {
+      await _save(PageOps.move(_pages, ids, target));
+      await _touch();
+    }, 'The pages could not be moved.');
+    _notify();
+    return before;
+  }
+
+  /// Puts moved pages back exactly where they were.
+  Future<void> undoMove(List<CapturePage> before) async {
+    await _guard(() async {
+      await _save(PageOps.restore(_pages, before));
+      await _touch();
+    }, 'The pages could not be moved back.');
+    _notify();
+  }
+
+  /// Removes pages. Their photos are kept until [commitRemove], so [undoRemove] can bring them back.
+  Future<List<CapturePage>> remove(Set<String> ids) async {
+    var removed = <CapturePage>[];
+    await _guard(() async {
+      final r = PageOps.remove(_pages, ids);
+      removed = r.removed;
+      await _repo.deletePages(ids);
+      _pages = _pages.where((p) => !ids.contains(p.id)).toList();
+      await _save(r.changed);
+      justAdded.removeAll(ids);
+      await _touch();
+    }, 'The pages could not be deleted.');
+    _notify();
+    return removed;
+  }
+
+  Future<void> undoRemove(List<CapturePage> removed) async {
+    await _guard(() async {
+      _pages = [..._pages, ...removed.where((r) => page(r.id) == null)];
+      await _save(PageOps.restore(_pages, removed));
+      await _touch();
+    }, 'The pages could not be brought back.');
+    _notify();
+  }
+
+  /// Deletes the photos of removed pages for good (the Undo time is over).
+  Future<void> commitRemove(List<CapturePage> removed) async {
+    for (final p in removed) {
+      _thumbs.remove(p.id);
+    }
+    await _guard(() => _vault.delete([for (final p in removed) ...[p.originalFile, p.lookFile]]), null);
+  }
+
+  /// Deletes every page and photo of this session. Values already in the record are not touched.
+  Future<void> deleteAll() async {
+    final s = _session;
+    if (s == null) return;
+    await _guard(() async {
+      await _vault.delete([for (final p in _pages) ...[p.originalFile, p.lookFile]]);
+      await _repo.deleteSession(s.id);
+      _queue.clear();
+      _thumbs.clear();
+      _pages = [];
+      _session = null;
+      leftAt = null;
+      justAdded.clear();
+    }, 'The pages could not be deleted.');
+    _notify();
+  }
+
+  Future<void> markIcuTipsSeen() async {
+    settings = settings.copyWith(icuTipsSeen: true);
+    await _guard(() => _repo.saveSettings(settings), null);
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  /// Saves pages and updates the list in memory.
+  Future<void> _save(List<CapturePage> changed) async {
+    if (changed.isEmpty) return;
+    await _repo.savePages(changed);
+    final byId = {for (final c in changed) c.id: c};
+    _pages = [for (final p in _pages) byId[p.id] ?? p];
+  }
+
+  Future<void> _guard(Future<void> Function() action, String? failure) async {
+    try {
+      await action();
+    } catch (e, st) {
+      debugPrint('Capture: $e\n$st');
+      if (failure != null) message = failure;
+    }
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+}
+
+/// Progress of splitting a file into pages.
+class AddProgress {
+  const AddProgress(this.label, this.done, this.total);
+  final String label;
+  final int done;
+  final int? total;
+}
+
+/// A small least-recently-used cache.
+class _Lru<K, V> {
+  _Lru(this.capacity);
+  final int capacity;
+  final _map = LinkedHashMap<K, V>();
+
+  V? operator [](K key) {
+    final v = _map.remove(key);
+    if (v != null) _map[key] = v;
+    return v;
+  }
+
+  void operator []=(K key, V value) {
+    _map.remove(key);
+    _map[key] = value;
+    while (_map.length > capacity) {
+      _map.remove(_map.keys.first);
+    }
+  }
+
+  void remove(K key) => _map.remove(key);
+  void clear() => _map.clear();
+}

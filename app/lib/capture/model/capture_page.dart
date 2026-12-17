@@ -45,6 +45,7 @@ class CapturePage {
     required this.createdAt,
     this.hash,
     this.sourceName,
+    this.lookSet = false,
   });
 
   final String id;
@@ -59,7 +60,10 @@ class CapturePage {
   final PageState state;
   final DateTime createdAt;
 
-  /// Small image hash for the repeat check (16 hex characters), null until measured.
+  /// True when the user chose this page's look; false while it follows the section's default.
+  final bool lookSet;
+
+  /// Image hash for the repeat check (64 hex characters), null until measured.
   final String? hash;
 
   /// File name or "Labs_10Nov.pdf, page 5", for the user; never sent to the reader.
@@ -76,6 +80,7 @@ class CapturePage {
     QualityReport? quality,
     PageState? state,
     String? hash,
+    bool? lookSet,
   }) =>
       CapturePage(
         id: id,
@@ -89,6 +94,7 @@ class CapturePage {
         createdAt: createdAt,
         hash: hash ?? this.hash,
         sourceName: sourceName,
+        lookSet: lookSet ?? this.lookSet,
       );
 
   @override
@@ -99,7 +105,8 @@ class CapturePage {
       other.position == position &&
       other.look == look &&
       other.state == state &&
-      other.hash == hash;
+      other.hash == hash &&
+      other.lookSet == lookSet;
 
   @override
   int get hashCode => Object.hash(id, section, position, look, state, hash);
