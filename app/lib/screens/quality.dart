@@ -47,7 +47,7 @@ class _QualityViewState extends State<QualityView> {
     }
     String opt(String k) => '${const {'odd': 'Unusual', 'missing': 'Missing', 'unchecked': 'Unchecked'}[k]} · ${count[k]}';
 
-    return ListView(padding: const EdgeInsets.only(bottom: 28), children: [
+    return ListView(padding: EdgeInsets.only(bottom: 28 + MediaQuery.paddingOf(context).bottom), children: [
       Padding(
         padding: pad,
         child: Panel(

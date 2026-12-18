@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -124,7 +125,13 @@ class Store {
 
   /// Told after every change (automatic backup listens).
   static void Function()? onChange;
-  static void _changed() => onChange?.call();
+  static void _changed() {
+    onChange?.call();
+    revision.value++;
+  }
+
+  /// Goes up after every change, for screens that show counts (the phone's Patients badge).
+  static final revision = ValueNotifier<int>(0);
   static Store get i => _instance!;
 
   static const _secure = secureStorage;

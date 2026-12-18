@@ -8,6 +8,7 @@ import '../data/store.dart';
 import '../main.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/floating_dock.dart';
 import 'backup.dart';
 import 'icu_panel.dart' show IcuDrugSettings;
 
@@ -83,11 +84,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
       ('icu', 'ICU drugs', ''),
+      // The floating bottom bar is phone only.
+      if (isPhone(context)) ('display', 'Display', ''),
       ('help', 'Help: how to…', ''),
       ('about', 'Storage & about', ''),
     ];
     if (isPhone(context)) {
-      return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 24), children: [
+      // + the floating bottom bar, so the end of each topic can scroll clear of it.
+      return ListView(padding: EdgeInsets.fromLTRB(16, 16, 16, 24 + MediaQuery.paddingOf(context).bottom), children: [
         Row(children: [
           const Expanded(child: Text('Settings', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700))),
           OutlinedButton.icon(onPressed: Session.i.lock, icon: const Icon(Icons.lock_outline), label: const Text('Lock')),
@@ -109,6 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (sec == 'team') ..._team(),
         if (sec == 'security') ..._security(),
         if (sec == 'icu') const IcuDrugSettings(),
+        if (sec == 'display') ..._display(),
         if (sec == 'help') ..._help(),
         if (sec == 'about') ..._about(),
       ]);
@@ -163,6 +168,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (sec == 'team') ..._team(),
           if (sec == 'security') ..._security(),
           if (sec == 'icu') const IcuDrugSettings(),
+          if (sec == 'display') ..._display(),
         if (sec == 'help') ..._help(),
         if (sec == 'about') ..._about(),
         ]),
@@ -337,6 +343,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'Each person unlocks with their own PIN. Every record shows who created it and who changed it last. '
             'Data entry accounts cannot delete records or manage the team.',
             style: TextStyle(fontSize: 14, color: C.ink3, height: 1.45)),
+      ];
+
+  List<Widget> _display() => [
+        const Text('Display', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 16),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: DockPrefs.keepOpen,
+            builder: (context, keep, _) => SwitchListTile(
+              value: keep,
+              onChanged: DockPrefs.setKeepOpen,
+              secondary: const Icon(Icons.call_to_action_outlined, color: C.blue),
+              title: const Text('Keep the bottom bar open', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              subtitle: const Text(
+                  'Off: while you scroll down, the bar at the bottom shrinks to the tab you are on. It opens again when you scroll up a little, reach the top or the end, or tap it. On: it always stays open. Only on this phone.',
+                  style: TextStyle(fontSize: 14, color: C.ink3)),
+            ),
+          ),
+        ),
       ];
 
   List<Widget> _security() => [

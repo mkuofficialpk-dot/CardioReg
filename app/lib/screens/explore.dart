@@ -316,7 +316,8 @@ class _FilterTab extends StatelessWidget {
     ];
 
     return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 24),
+      // + the phone's floating bottom bar, so the last row can scroll clear of it.
+      padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
       itemCount: header.length + m.length,
       itemBuilder: (context, i) {
         if (i < header.length) return header[i];
@@ -977,7 +978,7 @@ class _AnalyseTabState extends State<_AnalyseTab> {
     final pad = EdgeInsets.symmetric(horizontal: phone ? 16 : 32);
     final g = st.matches.map((r) => r.data).toList();
     final a = g.isEmpty ? null : _run(g);
-    return ListView(padding: const EdgeInsets.only(bottom: 28), children: [
+    return ListView(padding: EdgeInsets.only(bottom: 28 + MediaQuery.paddingOf(context).bottom), children: [
       Padding(
         padding: pad,
         child: Panel(

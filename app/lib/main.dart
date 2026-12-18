@@ -15,6 +15,7 @@ import 'screens/share_inbox.dart';
 import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'widgets/floating_dock.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
@@ -77,6 +78,7 @@ Future<void> main() async {
     await Store.open();
     await AutoBackup.i.init();
     await SecureWindow.apply(allowScreenshots: await Prefs.allowScreenshots());
+    await DockPrefs.load();
   } catch (e) {
     error = e;
   }
@@ -121,11 +123,62 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   int index = 0;
 
+  /// Phone: the bottom bar is shrunk to the current tab (while scrolling down).
+  bool mini = false;
+
+  /// Records this person can see that need checking (badge on Patients, phone).
+  int checks = 0;
+  Timer? _recount;
+
+  static const _filledIcons = [Icons.people_alt, Icons.manage_search, Icons.calculate, Icons.settings];
+
   @override
   void initState() {
     super.initState();
     // Something may have been shared to CardioReg while it was locked.
     WidgetsBinding.instance.addPostFrameCallback((_) => ShareInbox.check());
+    Store.revision.addListener(_scheduleCount);
+    DockPrefs.keepOpen.addListener(_keepOpenChanged);
+    _count();
+  }
+
+  @override
+  void dispose() {
+    _recount?.cancel();
+    Store.revision.removeListener(_scheduleCount);
+    DockPrefs.keepOpen.removeListener(_keepOpenChanged);
+    super.dispose();
+  }
+
+  // Records save as you type, so count once things settle.
+  void _scheduleCount() {
+    _recount?.cancel();
+    _recount = Timer(const Duration(milliseconds: 600), _count);
+  }
+
+  Future<void> _count() async {
+    try {
+      final n = (await Store.i.cases()).where((r) => widget.person.canSee(r) && r.status == CaseStatus.check).length;
+      if (mounted && n != checks) setState(() => checks = n);
+    } catch (_) {
+      // The badge is a hint; a failed count leaves the last one.
+    }
+  }
+
+  void _keepOpenChanged() {
+    if (DockPrefs.keepOpen.value && mini) setState(() => mini = false);
+  }
+
+  void _select(int i) => setState(() {
+        index = i;
+        mini = false;
+      });
+
+  bool _onScroll(ScrollUpdateNotification n) {
+    if (DockPrefs.keepOpen.value) return false;
+    final next = FloatingDock.miniAfter(n.metrics, n.scrollDelta ?? 0);
+    if (next != null && next != mini) setState(() => mini = next);
+    return false;
   }
 
   @override
@@ -137,16 +190,21 @@ class _ShellState extends State<Shell> {
       _ => SettingsScreen(person: widget.person),
     };
     if (isPhone(context)) {
+      // The bar floats above the content; lists add its height to their end (MediaQuery bottom padding).
       return Scaffold(
-        body: SafeArea(child: page),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: index,
-          onDestinationSelected: (i) => setState(() => index = i),
-          backgroundColor: C.surface,
-          indicatorColor: C.blueSoft,
-          destinations: [
-            for (final it in NavRail.items) NavigationDestination(icon: Icon(it.$1), label: it.$2),
-          ],
+        extendBody: true,
+        body: NotificationListener<ScrollUpdateNotification>(
+          onNotification: _onScroll,
+          child: SafeArea(bottom: false, child: page),
+        ),
+        bottomNavigationBar: FloatingDock(
+          items: NavRail.items,
+          selectedIcons: _filledIcons,
+          index: index,
+          onSelect: _select,
+          mini: mini,
+          onExpand: () => setState(() => mini = false),
+          badge: checks,
         ),
       );
     }

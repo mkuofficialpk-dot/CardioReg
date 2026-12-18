@@ -23,6 +23,8 @@ class C {
   static const amberInk = Color(0xFF92400E);
   static const amberSoft = Color(0xFFFFFBEB);
   static const amberChip = Color(0xFFFEF3C7);
+  /// Count badges that ask for attention (white text, 5.4 : 1).
+  static const warn = Color(0xFFB54708);
   static const green = Color(0xFF16A34A);
   static const greenInk = Color(0xFF166534);
   static const greenSoft = Color(0xFFDCFCE7);
