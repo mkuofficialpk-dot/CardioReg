@@ -287,20 +287,27 @@ class BottomActions extends StatelessWidget {
   const BottomActions({super.key, required this.children});
   final List<Widget> children;
 
+  /// From this width the buttons move to the right, as on the tablet's section pane (design v4 tablet).
+  static const wideFrom = 640.0;
+
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(color: C.bg),
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        child: SafeArea(
-          top: false,
-          // heightFactor 1: as tall as the buttons, never the whole screen.
-          child: Center(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, cons) {
+        final wide = cons.maxWidth >= wideFrom;
+        return Container(
+          decoration: const BoxDecoration(color: C.bg),
+          padding: EdgeInsets.fromLTRB(wide ? 24 : 16, 10, wide ? 24 : 16, 12),
+          child: SafeArea(
+            top: false,
+            // heightFactor 1: as tall as the buttons, never the whole screen.
+            child: Align(
+              alignment: wide ? Alignment.centerRight : Alignment.center,
+              heightFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: wide ? 400 : 560),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+              ),
             ),
           ),
-        ),
-      );
+        );
+      });
 }

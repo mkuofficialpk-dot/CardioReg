@@ -22,16 +22,16 @@ import 'sort_screen.dart';
 import 'values_screen.dart';
 import 'widgets.dart';
 
-/// Opens a section where it stands: its values once read, otherwise its pages.
+/// The screen a section opens on, where it stands: its values once read, otherwise its pages.
+Widget sectionScreenFor(CaptureController c, CaptureSection s) {
+  if (c.resultOf(s) == null) return SectionScreen(controller: c, section: s);
+  if (s == CaptureSection.icu) return IcuValuesScreen(controller: c);
+  return ValuesScreen(controller: c, section: s);
+}
+
+/// Opens a section as its own screen (phone layout).
 Future<void> openSection(BuildContext context, CaptureController c, CaptureSection s) {
-  final Widget screen;
-  if (c.resultOf(s) == null) {
-    screen = SectionScreen(controller: c, section: s);
-  } else if (s == CaptureSection.icu) {
-    screen = IcuValuesScreen(controller: c);
-  } else {
-    screen = ValuesScreen(controller: c, section: s);
-  }
+  final screen = sectionScreenFor(c, s);
   return Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 }
 
@@ -130,7 +130,8 @@ class _SectionScreenState extends State<SectionScreen> {
           if (ids.contains(p.id)) p.position + 1,
       ];
 
-  void _open(CapturePage p) => Navigator.of(context).push(MaterialPageRoute<void>(
+  // The page viewer always covers the whole screen, also on tablets where this section sits beside the list.
+  void _open(CapturePage p) => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
       builder: (_) => PageScreen(controller: c, section: section, initialId: p.id)));
 
   // ------------------------------------------------------------------ build

@@ -66,7 +66,8 @@ class _SortScreenState extends State<SortScreen> {
   }
 
   Future<void> _preview(List<CapturePage> pages, int index) async {
-    final result = await Navigator.of(context).push(MaterialPageRoute<_PreviewResult>(
+    // Full screen, like the page viewer.
+    final result = await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<_PreviewResult>(
       builder: (_) => _SortPreview(controller: c, pages: pages, initial: index, selected: {..._selected}),
     ));
     if (result == null || !mounted) return;

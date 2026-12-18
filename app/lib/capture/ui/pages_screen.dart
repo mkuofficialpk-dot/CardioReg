@@ -53,7 +53,45 @@ class _PagesScreenState extends State<PagesScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
-  void _openSection(CaptureSection s) => openSection(context, c, s);
+  // ------------------------------------------------------------------ tablet: list beside the section
+
+  /// Width of the section list on tablets (design v4 tablet).
+  static const _listWidth = 360.0;
+
+  /// The section pane on the right, with its own back stack (tablet only).
+  final _pane = GlobalKey<NavigatorState>();
+  late final _observer = _PaneObserver(_paneChanged);
+  late final _observers = <NavigatorObserver>[_observer];
+
+  /// Screens open in the pane above "Choose a section", and the section they belong to.
+  int _depth = 0;
+  CaptureSection? _shown;
+
+  bool _wide(BuildContext context) => MediaQuery.sizeOf(context).width >= CaptureTokens.phoneMaxWidth;
+
+  void _openSection(CaptureSection s) {
+    final pane = _pane.currentState;
+    if (!_wide(context) || pane == null) {
+      openSection(context, c, s);
+      return;
+    }
+    setState(() => _shown = s);
+    pane.pushAndRemoveUntil(_PaneRoute<void>(sectionScreenFor(c, s)), (r) => r.isFirst);
+  }
+
+  // Called while the pane's navigator is busy, so the change is applied right after.
+  void _paneChanged() {
+    Future.microtask(() {
+      if (!mounted) return;
+      final depth = _observer.depth;
+      if (depth != _depth || (depth == 0 && _shown != null)) {
+        setState(() {
+          _depth = depth;
+          if (depth == 0) _shown = null;
+        });
+      }
+    });
+  }
 
   Future<void> _deleteAll() async {
     if (await confirmDeleteAll(context, c.total)) await c.deleteAll();
@@ -63,62 +101,86 @@ class _PagesScreenState extends State<PagesScreen> {
   Widget build(BuildContext context) => CaptureTheme(
         child: ListenableBuilder(
           listenable: c,
-          builder: (context, _) {
-            final total = c.total;
-            return Scaffold(
-              backgroundColor: C.bg,
-              appBar: AppBar(
-                backgroundColor: C.bg,
-                surfaceTintColor: Colors.transparent,
-                titleSpacing: 0,
-                title: TitleWithSub(
-                    'Pages', '${widget.patientLabel}, ${total == 0 ? 'no pages yet' : Copy.pages(total)}'),
-                actions: [
-                  PopupMenuButton<String>(
-                    tooltip: 'More',
-                    icon: const Icon(Icons.more_vert),
-                    onSelected: (v) {
-                      if (v == 'tips') photoTips(context);
-                      if (v == 'privacy') {
-                        Navigator.of(context)
-                            .push(MaterialPageRoute<void>(builder: (_) => PrivacyScreen(controller: c)));
-                      }
-                      if (v == 'delete') _deleteAll();
-                    },
-                    itemBuilder: (_) => [
-                      const PopupMenuItem(
-                        value: 'tips',
-                        height: 52,
-                        child: ListTile(
-                            leading: Icon(Icons.help_outline), title: Text('How to photograph pages'), contentPadding: EdgeInsets.zero),
-                      ),
-                      const PopupMenuItem(
-                        value: 'privacy',
-                        height: 52,
-                        child: ListTile(
-                            leading: Icon(Icons.lock_outline), title: Text('Privacy'), contentPadding: EdgeInsets.zero),
-                      ),
-                      if (total > 0)
-                        const PopupMenuItem(
-                          value: 'delete',
-                          height: 52,
-                          child: ListTile(
-                            leading: Icon(Icons.delete_outline, color: C.red),
-                            title: Text('Delete all pages', style: TextStyle(color: C.red)),
-                            contentPadding: EdgeInsets.zero,
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-              body: c.loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : SafeArea(bottom: false, child: _list()),
-              bottomNavigationBar: c.loading ? null : _bottom(total),
-            );
-          },
+          builder: (context, _) => _wide(context) ? _tablet() : _phone(),
         ),
+      );
+
+  Widget _phone({bool inPane = false}) {
+    final total = c.total;
+    return Scaffold(
+      backgroundColor: C.bg,
+      appBar: _appBar(total, exit: inPane),
+      body: c.loading ? const Center(child: CircularProgressIndicator()) : SafeArea(bottom: false, child: _list()),
+      bottomNavigationBar: c.loading ? null : _bottom(total),
+    );
+  }
+
+  /// Design v4 tablet: the section list stays on the left, the chosen section opens on the right.
+  /// Back closes the section first, then leaves the module.
+  Widget _tablet() => PopScope(
+        canPop: _depth == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _pane.currentState?.maybePop();
+        },
+        child: Scaffold(
+          backgroundColor: C.bg,
+          body: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(width: _listWidth, child: _phone(inPane: true)),
+            const VerticalDivider(width: 1, thickness: 1, color: C.border),
+            Expanded(
+              child: Navigator(
+                key: _pane,
+                observers: _observers,
+                onGenerateRoute: (_) => _PaneRoute<void>(const _ChooseSection()),
+              ),
+            ),
+          ]),
+        ),
+      );
+
+  PreferredSizeWidget _appBar(int total, {bool exit = false}) => AppBar(
+        // On tablets the list's back arrow always leaves the module; system Back closes the open section first.
+        leading: exit ? BackButton(onPressed: () => Navigator.of(context).pop()) : null,
+        backgroundColor: C.bg,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 0,
+        title: TitleWithSub('Pages', '${widget.patientLabel}, ${total == 0 ? 'no pages yet' : Copy.pages(total)}'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) {
+              if (v == 'tips') photoTips(context);
+              if (v == 'privacy') {
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivacyScreen(controller: c)));
+              }
+              if (v == 'delete') _deleteAll();
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(
+                value: 'tips',
+                height: 52,
+                child: ListTile(
+                    leading: Icon(Icons.help_outline), title: Text('How to photograph pages'), contentPadding: EdgeInsets.zero),
+              ),
+              const PopupMenuItem(
+                value: 'privacy',
+                height: 52,
+                child: ListTile(leading: Icon(Icons.lock_outline), title: Text('Privacy'), contentPadding: EdgeInsets.zero),
+              ),
+              if (total > 0)
+                const PopupMenuItem(
+                  value: 'delete',
+                  height: 52,
+                  child: ListTile(
+                    leading: Icon(Icons.delete_outline, color: C.red),
+                    title: Text('Delete all pages', style: TextStyle(color: C.red)),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+            ],
+          ),
+        ],
       );
 
   Widget _list() {
@@ -164,7 +226,12 @@ class _PagesScreenState extends State<PagesScreen> {
         child: Column(children: [
           for (final s in CaptureSection.values) ...[
             _SectionRow(
-                controller: c, section: s, onTap: () => _openSection(s), onRead: () => readWithCheck(context, c, [s])),
+              controller: c,
+              section: s,
+              selected: _shown == s,
+              onTap: () => _openSection(s),
+              onRead: () => readWithCheck(context, c, [s]),
+            ),
             if (s != CaptureSection.values.last) const Divider(height: 1, thickness: 1, color: C.divider),
           ],
         ]),
@@ -258,9 +325,13 @@ class _LeftNote extends StatelessWidget {
 }
 
 class _SectionRow extends StatelessWidget {
-  const _SectionRow({required this.controller, required this.section, required this.onTap, required this.onRead});
+  const _SectionRow(
+      {required this.controller, required this.section, required this.onTap, required this.onRead, this.selected = false});
   final CaptureController controller;
   final CaptureSection section;
+
+  /// Open in the pane beside the list (tablet).
+  final bool selected;
   final VoidCallback onTap, onRead;
 
   @override
@@ -271,7 +342,7 @@ class _SectionRow extends StatelessWidget {
     final read = c.readOf(section);
     final reading = state == ReadState.reading;
     final dark = section.readFirst || reading;
-    final ink = dark ? Colors.white : C.ink;
+    final ink = dark ? Colors.white : (selected ? CaptureTokens.tonalInk : C.ink);
     final quiet = dark ? C.navInk : C.ink3;
     final warnInk = dark ? C.amber : CaptureTokens.warnAction;
 
@@ -332,34 +403,37 @@ class _SectionRow extends StatelessWidget {
       trailing = c.canRead ? _small('Read', onRead) : null;
     }
 
-    return Material(
-      color: dark ? C.nav : C.surface,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-            child: Row(children: [
-              Container(
-                width: 4,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: dark ? const Color(0xFF7FA6FF) : SectionStyle.of(section).color,
-                  borderRadius: BorderRadius.circular(2),
+    return Semantics(
+      selected: selected,
+      child: Material(
+        color: dark ? (selected ? C.navActive : C.nav) : (selected ? CaptureTokens.tonal : C.surface),
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(children: [
+                Container(
+                  width: 4,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: dark ? (selected ? Colors.white : const Color(0xFF7FA6FF)) : SectionStyle.of(section).color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(section.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
-                  const SizedBox(height: 2),
-                  Text(sub, style: TextStyle(fontSize: 13, color: subInk, fontWeight: subInk == quiet ? FontWeight.w400 : FontWeight.w600)),
-                  if (below != null) below,
-                ]),
-              ),
-              if (trailing != null) trailing,
-            ]),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(section.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
+                    const SizedBox(height: 2),
+                    Text(sub, style: TextStyle(fontSize: 13, color: subInk, fontWeight: subInk == quiet ? FontWeight.w400 : FontWeight.w600)),
+                    if (below != null) below,
+                  ]),
+                ),
+                if (trailing != null) trailing,
+              ]),
+            ),
           ),
         ),
       ),
@@ -395,4 +469,60 @@ class _ToCheck extends StatelessWidget {
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dark ? C.amber : CaptureTokens.warnAction)),
         ]),
       );
+}
+
+/// The pane's first screen on tablets, before a section is chosen.
+class _ChooseSection extends StatelessWidget {
+  const _ChooseSection();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        backgroundColor: C.bg,
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(32),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.touch_app_outlined, size: 40, color: C.ink4),
+              SizedBox(height: 12),
+              Text('Choose a section', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.ink)),
+              SizedBox(height: 6),
+              Text('Its pages, or its values once read, open here.',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.ink3, height: 1.4)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// A quick fade when switching sections in the pane.
+class _PaneRoute<T> extends PageRouteBuilder<T> {
+  _PaneRoute(Widget page)
+      : super(
+          transitionDuration: const Duration(milliseconds: 180),
+          reverseTransitionDuration: const Duration(milliseconds: 150),
+          pageBuilder: (_, __, ___) => page,
+          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+        );
+}
+
+/// Counts the screens in the pane, so Back and the highlighted section stay right.
+class _PaneObserver extends NavigatorObserver {
+  _PaneObserver(this.onChange);
+  final VoidCallback onChange;
+  int _routes = 0;
+
+  /// Screens above "Choose a section".
+  int get depth => _routes > 0 ? _routes - 1 : 0;
+
+  void _set(int n) {
+    _routes = n;
+    onChange();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) => _set(_routes + 1);
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) => _set(_routes - 1);
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) => _set(_routes - 1);
 }

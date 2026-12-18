@@ -138,4 +138,57 @@ void main() {
     expect(c.allRead, isTrue);
     await finish(tester);
   });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  testWidgets('Tablet: the list stays on the left, the chosen section opens beside it', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await prepare(tester);
+    await tester.pumpWidget(MaterialApp(home: PagesScreen(controller: c, patientLabel: 'Test patient')));
+    await settle(tester);
+    expect(find.text('Choose a section'), findsOneWidget);
+    expect(find.textContaining('Review all'), findsOneWidget);
+
+    await tester.tap(find.text('Lab reports'));
+    await settle(tester);
+    if (find.text('Choose a section').evaluate().isNotEmpty) dumpTexts();
+    expect(find.text('Choose a section'), findsNothing);
+    expect(find.text('Lab reports'), findsAtLeastNWidgets(2), reason: 'in the list and as the title of the pane');
+    expect(find.text('Discharge summary'), findsOneWidget, reason: 'the list stays');
+
+    // Another section replaces it in one tap.
+    await tester.tap(find.text('ICU flow sheet'));
+    await settle(tester);
+    expect(find.text('ICU flow sheet'), findsAtLeastNWidgets(2));
+    expect(find.text('Lab reports'), findsOneWidget);
+
+    // Back closes the section first and keeps the module open.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Choose a section'), findsOneWidget);
+    expect(find.byType(PagesScreen), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('Phone: a section still opens as its own screen', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await prepare(tester);
+    await tester.pumpWidget(MaterialApp(home: PagesScreen(controller: c, patientLabel: 'Test patient')));
+    await settle(tester);
+    expect(find.text('Choose a section'), findsNothing);
+
+    await tester.tap(find.text('Lab reports'));
+    await settle(tester);
+    expect(find.text('Lab reports'), findsWidgets);
+    expect(find.text('Discharge summary'), findsNothing, reason: 'the list is behind the section');
+    await finish(tester);
+  });
 }
