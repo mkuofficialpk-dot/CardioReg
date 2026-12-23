@@ -1,37 +1,145 @@
-# CardioReg
+<p align="center">
+  <img src="architecture/assets/banner.svg" alt="CardioReg: cardiac surgery registry for patient records, risk scores and research" width="100%">
+</p>
 
-Cardiac surgery registry for one surgeon and his team: patient records, risk scores and research.
-Android tablet app (Flutter). **All data stays on the tablet, in an encrypted database.** No internet or paid service needed.
+<p align="center">
+  <a href="../../actions/workflows/build-app.yml"><img src="../../actions/workflows/build-app.yml/badge.svg" alt="Build status"></a>
+  <img src="https://img.shields.io/badge/Flutter-stable-1D4ED8?logo=flutter&logoColor=white" alt="Flutter stable">
+  <img src="https://img.shields.io/badge/Platform-Android-16A34A?logo=android&logoColor=white" alt="Platform: Android">
+  <img src="https://img.shields.io/badge/Storage-SQLCipher-0F1B2D" alt="Storage: SQLCipher">
+</p>
 
-## Install on the tablet
+<p align="center">
+  <a href="#what-it-does">Features</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#getting-started">Getting started</a> ·
+  <a href="architecture/README.md"><b>Full documentation</b></a>
+</p>
 
-1. On the tablet, open the repository's **Releases** page and download the newest `app-release.apk`.
-2. Open it and allow "install unknown apps" when Android asks.
-3. Later updates install over the old app and keep all records (every build is signed with the same key).
+---
 
-> If an older test version (before 2.1) is installed, uninstall it once first. It used a different signing key.
+**CardioReg is a Flutter app that turns a cardiac surgeon's paper files into a secure, searchable registry.**
+It runs on an Android tablet, works without internet and keeps its records in an encrypted database.
 
-## What is built (step 1)
-
-- Encrypted local storage (SQLCipher, AES-256; key in the Android Keystore), soft delete with undo, audit log
-- Unlock with a 6-digit PIN per person, auto-lock after 2 minutes, team roles
-- Patient list with search and filters; new patient with old-patient (MR number) check and procedure templates
-- Full 225-field record in 12 sections, autosave, undo, plausibility warnings, AUTO fields
-- Live EuroSCORE II, BMI, BSA, creatinine clearance, TTR; SYNTAX calculator with lesion builder
-- Formula tests run on every build (`app/test/calc_test.dart`), checked against the v1 web version
-
-## Coming next
-
-2. Search everything, data explorer, data quality · 3. Import from Claude/ChatGPT, printed-form scan ·
-4. Google Drive encrypted backup, Excel exports, case summary, follow-ups · 5. Research dashboard, analyse with Claude
-
-## Folders
-
-| Path | What it is |
+| The problem | What CardioReg does |
 | --- | --- |
-| `app/` | The Flutter app. `lib/calc/` holds the formulas, `lib/data/` the encrypted store, `lib/screens/` the screens |
-| `app/assets/fields.json` | The 225-field list (same as `tools/fields.json`) |
-| `app/signing/` | The app's signing key. Keep this repository private |
-| `.github/workflows/build-app.yml` | Tests and builds the APK on every change, publishes it under Releases; a failed build opens an issue |
-| `archive/supabase/` | The earlier cloud-database design, kept for reference only |
-| `tools/` | Field list and generators |
+| Paper files are slow to search and easy to lose | Keeps every operation in one searchable, backed-up record |
+| Risk scores are worked out by hand | Calculates them live as values are entered |
+| Follow-up visits are missed | Lists who is overdue and who is due this week |
+| Research means retyping everything into a spreadsheet | Filters, compares and exports from the same data |
+| Patient data is sensitive | Encrypts it and gives each person a PIN and a role |
+
+## What it does
+
+| | Feature | Details |
+| :---: | --- | --- |
+| 📋 | **Patient records** | 233 fields in 13 sections, with autosave, undo and warnings for unusual values |
+| 🫀 | **Risk scores** | EuroSCORE II, SYNTAX, BMI, BSA, creatinine clearance and time in therapeutic range |
+| 🏥 | **ICU timeline** | Hourly readings, drug doses, ventilation time, kidney injury stage and fluid balance |
+| 📥 | **Import** | On-device scanning of printed forms, or a pasted AI reply; a person confirms every value |
+| 📊 | **Research** | Saved patient groups, statistical tests, outcome rates and yearly trends |
+| 📤 | **Reports** | Case logs, datasets and patient summaries in Excel, CSV or PDF, with names hidden if needed |
+| 📅 | **Follow-ups** | Reviews scheduled from 30 days to 10 years after surgery |
+| 🔐 | **Security** | Encrypted storage and backups, PIN or fingerprint, auto-lock and an audit log |
+
+> [!NOTE]
+> **In progress:** the capture module can already collect, check, clean and sort photos and PDFs of a patient's file.
+> Reading them automatically needs an AI reader, which is not connected yet.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["Type, scan<br/>or import"] --> B["Check and<br/>confirm"]
+    B --> C["Calculate<br/>scores"]
+    C --> D[("Encrypted<br/>database")]
+    D --> E["Follow-ups"]
+    D --> F["Research"]
+    D --> G["Reports"]
+    D --> H["Encrypted<br/>backup"]
+```
+
+One rule shapes the whole design: **software may suggest a value, but a person decides.** Imported values stay amber until
+someone checks them against the file, and anything unclear is reported instead of guessed.
+
+See every process step by step in [Workflows](architecture/03-workflows.md).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    UI["Screens and widgets"]
+    CAP["Capture module"]
+    LOGIC["Medical and research logic<br/>scores, ICU, checks, import, statistics"]
+    DATA["Encrypted storage<br/>records, photos, backups"]
+    AND["Android<br/>Keystore, scanner, files"]
+    UI --> CAP
+    UI --> LOGIC
+    CAP --> LOGIC
+    UI --> DATA
+    CAP --> DATA
+    DATA --> AND
+```
+
+The [architecture folder](architecture/README.md) explains the project in full:
+
+| Document | What it covers |
+| --- | --- |
+| [1. System overview](architecture/01-system-overview.md) | Goals, layers and technology |
+| [2. Project structure](architecture/02-project-structure.md) | Every folder and its purpose |
+| [3. Workflows](architecture/03-workflows.md) | How each process works, with diagrams |
+| [4. Data model](architecture/04-data-model.md) | Databases, fields and file formats |
+| [5. Security and privacy](architecture/05-security-and-privacy.md) | Encryption, roles and known risks |
+| [6. Error handling plan](architecture/06-error-handling.md) | What can go wrong and how the app responds |
+| [7. Testing and release](architecture/07-testing-and-release.md) | Tests and the build pipeline |
+| [8. Decisions and roadmap](architecture/08-decisions-and-roadmap.md) | Trade-offs, limitations and next steps |
+
+## Project structure
+
+```text
+CardioReg/
+├── app/                  Flutter application
+│   ├── lib/
+│   │   ├── calc/         Medical formulas
+│   │   ├── data/         Storage, rules, import, statistics
+│   │   ├── screens/      User interface
+│   │   ├── widgets/      Shared components
+│   │   └── capture/      Patient file module
+│   ├── test/             Automated tests
+│   └── assets/           Field definitions and fonts
+├── architecture/         Design documentation
+├── .github/workflows/    Automatic build and release
+├── archive/              Earlier cloud design, for reference
+└── tools/                Generators from the earlier design
+```
+
+## Getting started
+
+### Install on a tablet
+
+1. On the tablet, open the repository's [**Releases**](../../releases) page and download the newest `app-release.apk`.
+2. Open the file, and allow "install unknown apps" when Android asks.
+3. Create the first user, then turn on automatic backup in **Settings › Backup & restore**.
+
+Updates install over the old version and keep all records. If a test version older than 2.1 is installed, uninstall it
+first, because it used a different signing key. Uninstalling deletes that version's records.
+
+### Run the tests
+
+With [Flutter](https://docs.flutter.dev/get-started/install) (stable) installed:
+
+```bash
+cd app
+flutter pub get
+flutter test
+```
+
+The 253 tests include comparisons of the app's statistics with SciPy. Building the APK needs a few Android steps, which
+[Testing and release](architecture/07-testing-and-release.md#build-an-apk-locally) explains.
+
+## Good to know
+
+- **Keep this repository private.** It contains the app's signing key in `app/signing/`.
+- **Keep the backup password safe.** A backup cannot be opened without it.
+- **CardioReg supports clinical judgement and does not replace it.** It is not a certified medical device.

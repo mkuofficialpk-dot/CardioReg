@@ -1,0 +1,123 @@
+# 2. Project structure
+
+[← System overview](01-system-overview.md) · [Index](README.md) · [Next: Workflows →](03-workflows.md)
+
+## Repository
+
+```text
+CardioReg/
+├── README.md                    Project front page
+├── architecture/                This documentation
+├── .github/workflows/
+│   └── build-app.yml            Tests, builds and publishes the APK
+├── app/                         The Flutter application
+│   ├── lib/                     Source code (85 Dart files)
+│   ├── test/                    Automated tests
+│   ├── assets/
+│   │   ├── fields.json          Definition of all 233 registry fields
+│   │   └── fonts/               Fonts used in PDF reports
+│   ├── android_overrides/       Android code and settings applied at build time
+│   ├── signing/                 App signing key (keep the repository private)
+│   └── pubspec.yaml             Version and packages
+├── archive/supabase/            Earlier cloud design, kept for reference
+└── tools/                       Generators from the earlier design
+```
+
+`app/android/` is missing on purpose. The build runs `flutter create` and then applies `android_overrides/`, so the
+repository holds only the Android code written for this project.
+
+## Application code
+
+```text
+app/lib/
+├── main.dart                    Start-up, session, auto-lock, navigation shell
+├── fields.dart                  Loads fields.json; decides which sections apply
+├── theme.dart                   Colours and component styles
+│
+├── calc/                        MEDICAL FORMULAS
+│   ├── scores.dart              EuroSCORE II, BMI, BSA, creatinine clearance, TTR
+│   └── syntax.dart              SYNTAX score by lesion
+│
+├── data/                        RULES, STORAGE AND FILES
+│   ├── store.dart               Encrypted database, people, PINs, audit log
+│   ├── icu.dart                 ICU timeline: drug doses, VIS, ventilation, kidney injury
+│   ├── checks.dart              Warnings for unusual or missing values
+│   ├── import_parser.dart       Turns an AI reply into clean values
+│   ├── scan_parser.dart         Finds values in text from printed forms
+│   ├── filters.dart             Rules for research groups
+│   ├── analysis.dart            Tables, comparisons, outcomes, trends
+│   ├── stats.dart               Statistical tests
+│   ├── reports.dart             Case log, dataset, follow-up schedule
+│   ├── export_files.dart        Writes Excel, CSV and PDF
+│   ├── icu_export.dart          ICU research tables
+│   ├── backup_codec.dart        Encrypted backup file format
+│   ├── auto_backup.dart         Automatic backup to one file
+│   ├── biometric.dart           Fingerprint or face unlock
+│   └── secure_window.dart       Screenshot protection
+│
+├── screens/                     USER INTERFACE
+│   ├── lock.dart                First run, PIN entry
+│   ├── home.dart                Patient list, search, shortcuts
+│   ├── new_patient.dart         MR number check and procedure choice
+│   ├── record.dart              The patient record form
+│   ├── icu_panel.dart           ICU grid and chart
+│   ├── syntax.dart              SYNTAX calculator
+│   ├── import.dart              Review of imported values
+│   ├── scan.dart                Printed-form scanning
+│   ├── share_inbox.dart         Text shared from another app
+│   ├── explore.dart             Filter and analyse
+│   ├── quality.dart             Data quality view
+│   ├── followups.dart           Follow-up list
+│   ├── case_summary.dart        PDF for one patient
+│   ├── exports.dart             Export screen
+│   ├── backup.dart              Backup and restore
+│   └── settings.dart            Team, security, help, audit log
+│
+├── widgets/                     SHARED COMPONENTS
+│   ├── common.dart              Navigation rail, panels, chips, sheets
+│   └── floating_dock.dart       Phone navigation bar
+│
+└── capture/                     PATIENT FILE MODULE (below)
+```
+
+## The capture module
+
+This is the largest feature: it takes photos, scans and PDFs of a paper file and sorts them into sections. It has its
+own layers, storage and keys, so a fault in it does not reach patient records.
+
+```mermaid
+flowchart TB
+    APP["App screens"] --> ENTRY["ui/capture_entry.dart<br/>opens the module"]
+    ENTRY --> MOD["capture_module.dart<br/>storage, keys, failure state"]
+    ENTRY --> UI["ui/<br/>pages, sections, values"]
+    UI --> SES["session/<br/>capture_controller.dart"]
+    SES --> SRC["sources/<br/>scanner, camera,<br/>photos, PDF"]
+    SES --> PROC["processing/<br/>quality check,<br/>image clean-up"]
+    SES --> READ["reading/<br/>queue and results"]
+    SES --> STORE["store/<br/>capture.db and vault"]
+    READ --> STORE
+    READ --> IF{{"SectionReader<br/>interface"}}
+    SES --> HAND["handoff.dart"]
+    HAND --> REV["App's Import review"]
+```
+
+| Folder | Role |
+| --- | --- |
+| `model/` | Immutable data types and rules: pages, sections, quality, clean-up |
+| `sources/` | Bring pages in and delete temporary copies |
+| `processing/` | Measure sharpness, light and glare; straighten and clean images |
+| `reading/` | Background queue, results, and the interface an AI reader must implement |
+| `session/` | State for one patient's file |
+| `store/` | Encrypted database, encrypted photos, clean-up runner |
+| `ui/` | Screens and widgets |
+
+## Where to make a change
+
+| To do this | Start here |
+| --- | --- |
+| Add or rename a registry field | `assets/fields.json` |
+| Change a formula | `calc/`, then its test in `test/calc_test.dart` |
+| Adjust a warning range | `valueRanges` in `data/checks.dart` |
+| Add a statistical test | `data/stats.dart`, then `data/analysis.dart` |
+| Connect an AI reader | Implement `SectionReader` in `capture/reading/` |
+| Change the database schema | `Store.open()`: raise the version and add an upgrade step |
