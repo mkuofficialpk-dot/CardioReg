@@ -14,6 +14,8 @@ import 'package:cardioreg/capture/store/capture_repository.dart';
 import 'package:cardioreg/capture/store/page_vault.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'wait.dart';
+
 class _MemKeys implements VaultKeyStore {
   List<int>? key;
   @override
@@ -43,12 +45,8 @@ class _FakeProcessor extends PageProcessor {
 
 IncomingPage _photo(int sharpness, int hash) => IncomingPage(Uint8List.fromList([sharpness, hash]), PageSource.scanner);
 
-Future<void> _settle(CaptureController c) async {
-  for (var i = 0; i < 50 && c.pages.any((p) => p.quality.isPending); i++) {
-    await Future<void>.delayed(const Duration(milliseconds: 5));
-  }
-  await Future<void>.delayed(const Duration(milliseconds: 20));
-}
+/// Waits until the background page checks are really finished.
+Future<void> _settle(CaptureController c) => waitUntil(() => c.isIdle, 'page checks');
 
 void main() {
   late Directory dir;
@@ -66,6 +64,7 @@ void main() {
   });
 
   tearDown(() async {
+    await _settle(c); // a test may end while a page is still being written
     c.dispose();
     await dir.delete(recursive: true);
   });

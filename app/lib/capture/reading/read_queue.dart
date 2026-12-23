@@ -32,6 +32,11 @@ class ReadQueue extends ChangeNotifier {
   String? _current;
   bool _cancelCurrent = false;
   bool _running = false;
+
+  /// True when nothing is being read, so tests can wait for the real end of the work.
+  @visibleForTesting
+  bool get isIdle => !_running;
+
   Timer? _retry;
   bool _disposed = false;
 

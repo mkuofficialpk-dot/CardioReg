@@ -212,6 +212,11 @@ class CaptureController extends ChangeNotifier {
 
   final _queue = Queue<String>();
   bool _working = false;
+
+  /// True when no page is being checked or remade, so tests can wait for the real end of the work.
+  @visibleForTesting
+  bool get isIdle => !_working && _queue.isEmpty;
+
   final Map<String, int> _lookVersion = {};
 
   bool isChecking(String id) => page(id)?.quality.isPending ?? false;

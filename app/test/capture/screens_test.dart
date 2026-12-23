@@ -25,6 +25,8 @@ import 'package:cardioreg/fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'wait.dart';
+
 Map<String, Object?> _fixture(String name) =>
     (jsonDecode(File('test/capture/fixtures/$name.json').readAsStringSync()) as Map).cast<String, Object?>();
 
@@ -71,12 +73,10 @@ void main() {
         for (final s in [CaptureSection.labs, CaptureSection.icu]) {
           await c.addPages(s, Stream.fromIterable([IncomingPage(Uint8List.fromList([s.index + 1, 0]), PageSource.scanner)]));
         }
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await waitUntil(() => c.isIdle, 'page checks');
         await c.read(CaptureSection.labs);
         await c.read(CaptureSection.icu);
-        for (var i = 0; i < 100 && !c.allRead; i++) {
-          await Future<void>.delayed(const Duration(milliseconds: 30));
-        }
+        await waitUntil(() => c.isIdle && queue.isIdle, 'reading');
         expect(c.stateOf(CaptureSection.labs), ReadState.read, reason: '${c.readOf(CaptureSection.labs)?.failureText}');
         expect(c.stateOf(CaptureSection.icu), ReadState.read, reason: '${c.readOf(CaptureSection.icu)?.failureText}');
       });
@@ -91,6 +91,7 @@ void main() {
 
   Future<void> finish(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => waitUntil(() => c.isIdle && queue.isIdle, 'page checks and reading'));
     c.dispose();
     queue.dispose();
     await tester.runAsync(() => dir.delete(recursive: true));
