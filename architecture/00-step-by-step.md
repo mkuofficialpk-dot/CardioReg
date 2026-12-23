@@ -35,26 +35,26 @@ The numbers match the steps below.
 flowchart TB
     subgraph A["A. Open"]
         direction LR
-        S1["1. App starts"] --> S2["2. Database opens"] --> S3["3. PIN is checked"]
+        S1["<b>Step 1</b><br/>App starts"] --> S2["<b>Step 2</b><br/>Database opens"] --> S3["<b>Step 3</b><br/>PIN is checked"]
     end
     subgraph B["B. Enter"]
         direction LR
-        S4["4. Find or create<br/>the patient"] --> S5["5. Values come in"] --> S6["6. A person<br/>reviews imports"]
+        S4["<b>Step 4</b><br/>Find or create<br/>the patient"] --> S5["<b>Step 5</b><br/>Values come in"] --> S6["<b>Step 6</b><br/>A person<br/>reviews imports"]
     end
     subgraph C["C. Save"]
         direction LR
-        S7["7. Scores are<br/>calculated"] --> S8["8. Autosave starts"] --> S9[("9. Record is written<br/>to the database")] --> S10["10. Change is logged"]
+        S7["<b>Step 7</b><br/>Scores are<br/>calculated"] --> S8["<b>Step 8</b><br/>Autosave starts"] --> S9[("<b>Step 9</b><br/>Record is written<br/>to the database")] --> S10["<b>Step 10</b><br/>Change is logged"]
     end
     subgraph D["D. Use"]
-        S11["11. Screens read the records back"]
+        S11["<b>Step 11</b><br/>Screens read the records back"]
     end
     subgraph E["E. Back up"]
         direction LR
-        S12["12. Wait 20 s"] --> S13["13. Copy, compress<br/>and encrypt"] --> S14[("14. Write the<br/>backup file")]
+        S12["<b>Step 12</b><br/>Wait 20 s"] --> S13["<b>Step 13</b><br/>Copy, compress<br/>and encrypt"] --> S14[("<b>Step 14</b><br/>Write the<br/>backup file")]
     end
     subgraph F["F. Restore"]
         direction LR
-        S15["15. Open the<br/>backup file"] --> S16["16. Merge into<br/>the database"]
+        S15["<b>Step 15</b><br/>Open the<br/>backup file"] --> S16["<b>Step 16</b><br/>Merge into<br/>the database"]
     end
     A --> B --> C
     C --> D

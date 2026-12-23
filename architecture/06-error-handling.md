@@ -14,13 +14,23 @@
 
 ```mermaid
 flowchart TB
-    E["Something goes wrong"] --> Q{"What kind?"}
-    Q -->|"Unusual value"| W["Warn beside the field<br/>and still save it"]
-    Q -->|"Unreadable input"| L["Leave it out and<br/>list it for the user"]
-    Q -->|"Temporary fault"| R["Keep the data and<br/>offer or schedule a retry"]
-    Q -->|"Feature cannot start"| F["Switch off that feature<br/>and offer another way"]
-    Q -->|"Database cannot open"| S["Stop and show the error;<br/>records are left unchanged"]
+    E["<b>Step 1</b><br/>Something goes wrong"] --> Q{"<b>Step 2</b><br/>What kind?"}
+    Q -->|"Unusual value"| W["<b>Step 3</b><br/>Warn beside the field<br/>and still save it"]
+    Q -->|"Unreadable input"| L["<b>Step 3</b><br/>Leave it out and<br/>list it for the user"]
+    Q -->|"Temporary fault"| R["<b>Step 3</b><br/>Keep the data and<br/>offer or schedule a retry"]
+    Q -->|"Feature cannot start"| F["<b>Step 3</b><br/>Switch off that feature<br/>and offer another way"]
+    Q -->|"Database cannot open"| S["<b>Step 3</b><br/>Stop and show the error;<br/>records are left unchanged"]
 ```
+
+Only one of the step 3 boxes happens, depending on the kind of error.
+
+**Sources**
+
+- **[Step 3, unusual value]** [`checks.dart`](../app/lib/data/checks.dart)
+- **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101)
+- **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
+- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
 
 ## Error catalogue
 

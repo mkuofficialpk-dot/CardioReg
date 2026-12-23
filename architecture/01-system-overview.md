@@ -18,15 +18,15 @@ Who and what the app talks to. Dotted lines happen only when a user chooses them
 
 ```mermaid
 flowchart TB
-    U["<b>Team</b><br/>consultant, registrar, data entry"]
+    U["<b>Step 1: Team enters data</b><br/>consultant, registrar, data entry"]
     subgraph tablet["Android tablet"]
-        DB[("Encrypted<br/>storage")]
+        DB[("<b>Step 3: Save</b><br/>Encrypted<br/>storage")]
         APP["<b>CardioReg</b><br/>Flutter app"]
-        ML["Google ML Kit<br/>on-device scanning"]
+        ML["<b>Step 2: Scan a form</b><br/>Google ML Kit, on the device"]
     end
-    CL["<b>Claude or ChatGPT</b><br/>text copied and pasted<br/>by the user"]
-    GD["<b>Google Drive or other storage</b><br/>encrypted backup"]
-    SH["<b>Share sheet or saved file</b><br/>Excel, CSV, PDF"]
+    CL["<b>Step 2: Or paste a reply</b><br/>Claude or ChatGPT,<br/>text copied and pasted<br/>by the user"]
+    GD["<b>Step 4: Back up</b><br/>Google Drive or<br/>other storage"]
+    SH["<b>Step 5: Export</b><br/>Excel, CSV, PDF"]
 
     U --> APP
     APP <--> DB
@@ -35,6 +35,14 @@ flowchart TB
     APP <-.-> GD
     APP -.-> SH
 ```
+
+**Sources**
+
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103)
+- **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart)
 
 ## Layers
 
@@ -47,13 +55,22 @@ flowchart TB
     AND["<b>Platform</b><br/>MainActivity.kt, Flutter plugins"]
 
     UI -->|opens| CAP
-    UI -->|calculate, check| LOGIC
-    UI -->|save, load| DATA
+    UI -->|"<b>Step 1</b><br/>calculate, check"| LOGIC
+    UI -->|"<b>Step 2</b><br/>save, load"| DATA
     CAP -->|parse values| LOGIC
     CAP -->|own database| DATA
-    DATA -->|recalculate on save| LOGIC
-    DATA --> AND
+    DATA -->|"<b>Step 3</b><br/>recalculate on save"| LOGIC
+    DATA -->|"<b>Step 4</b><br/>keys and files"| AND
 ```
+
+The numbers follow one edited value. The capture module is a separate route and is numbered in its own diagram.
+
+**Sources**
+
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 3]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 
 | Layer | Responsibility | Must not do |
 | --- | --- | --- |

@@ -14,13 +14,21 @@ statistics needed for research, all without a server.
 
 ```mermaid
 flowchart LR
-    A["Paper file<br/>or typing"] --> B["Review<br/>by a person"]
-    B --> C[("Encrypted<br/>registry")]
-    C --> D["Scores and<br/>data checks"]
-    D --> E["Follow-ups"]
-    D --> F["Research<br/>statistics"]
-    D --> G["PDF, Excel<br/>and CSV"]
+    A["<b>Step 1</b><br/>Paper file<br/>or typing"] --> B["<b>Step 2</b><br/>Review<br/>by a person"]
+    B --> C[("<b>Step 3</b><br/>Encrypted<br/>registry")]
+    C --> D["<b>Step 4</b><br/>Scores and<br/>data checks"]
+    D --> E["<b>Step 5</b><br/>Follow-ups"]
+    D --> F["<b>Step 5</b><br/>Research<br/>statistics"]
+    D --> G["<b>Step 5</b><br/>PDF, Excel<br/>and CSV"]
 ```
+
+**Sources**
+
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178) · [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
+- **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 5]** [`reports.dart` nextFollowup()](../app/lib/data/reports.dart#L121) · [`analysis.dart`](../app/lib/data/analysis.dart) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 ## Documents
 
@@ -71,15 +79,15 @@ The app runs entirely on the tablet. Dotted lines happen only when a user choose
 
 ```mermaid
 flowchart TB
-    U["<b>Team</b><br/>consultant, registrar, data entry"]
+    U["<b>Step 1: Team enters data</b><br/>consultant, registrar, data entry"]
     subgraph tablet["Android tablet"]
-        DB[("Encrypted<br/>storage")]
+        DB[("<b>Step 3: Save</b><br/>Encrypted<br/>storage")]
         APP["<b>CardioReg</b><br/>Flutter app"]
-        ML["Google ML Kit<br/>on-device scanning"]
+        ML["<b>Step 2: Scan a form</b><br/>Google ML Kit, on the device"]
     end
-    CL["<b>Claude or ChatGPT</b><br/>text copied and pasted<br/>by the user"]
-    GD["<b>Google Drive or other storage</b><br/>encrypted backup"]
-    SH["<b>Share sheet or saved file</b><br/>Excel, CSV, PDF"]
+    CL["<b>Step 2: Or paste a reply</b><br/>Claude or ChatGPT,<br/>text copied and pasted<br/>by the user"]
+    GD["<b>Step 4: Back up</b><br/>Google Drive or<br/>other storage"]
+    SH["<b>Step 5: Export</b><br/>Excel, CSV, PDF"]
 
     U --> APP
     APP <--> DB
@@ -88,6 +96,14 @@ flowchart TB
     APP <-.-> GD
     APP -.-> SH
 ```
+
+**Sources**
+
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103)
+- **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart)
 
 More detail: [System overview](01-system-overview.md)
 
@@ -104,13 +120,22 @@ flowchart TB
     AND["<b>Platform</b><br/>MainActivity.kt, Flutter plugins"]
 
     UI -->|opens| CAP
-    UI -->|calculate, check| LOGIC
-    UI -->|save, load| DATA
+    UI -->|"<b>Step 1</b><br/>calculate, check"| LOGIC
+    UI -->|"<b>Step 2</b><br/>save, load"| DATA
     CAP -->|parse values| LOGIC
     CAP -->|own database| DATA
-    DATA -->|recalculate on save| LOGIC
-    DATA --> AND
+    DATA -->|"<b>Step 3</b><br/>recalculate on save"| LOGIC
+    DATA -->|"<b>Step 4</b><br/>keys and files"| AND
 ```
+
+The numbers follow one edited value. The capture module is a separate route and is numbered in its own diagram.
+
+**Sources**
+
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 3]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 
 More detail: [Layer responsibilities](01-system-overview.md#layers)
 
@@ -147,19 +172,32 @@ The largest feature. It has its own layers, storage and keys, so a fault in it d
 
 ```mermaid
 flowchart TB
-    APP["App screens"] --> ENTRY["ui/capture_entry.dart<br/>opens the module"]
-    ENTRY --> MOD["capture_module.dart<br/>storage, keys, failure state"]
-    ENTRY --> UI["ui/<br/>pages, sections, values"]
-    UI --> SES["session/<br/>capture_controller.dart"]
-    SES --> SRC["sources/<br/>scanner, camera,<br/>photos, PDF"]
-    SES --> PROC["processing/<br/>quality check,<br/>image clean-up"]
-    SES --> READ["reading/<br/>queue and results"]
-    SES --> STORE["store/<br/>capture.db and vault"]
+    APP["App screens"] --> ENTRY["<b>Step 1</b><br/>ui/capture_entry.dart<br/>opens the module"]
+    ENTRY --> MOD["<b>Step 2</b><br/>capture_module.dart<br/>storage, keys, failure state"]
+    ENTRY --> UI["<b>Step 3</b><br/>ui/<br/>pages, sections, values"]
+    UI --> SES["<b>Step 4</b><br/>session/<br/>capture_controller.dart"]
+    SES --> SRC["<b>Step 5</b><br/>sources/<br/>scanner, camera,<br/>photos, PDF"]
+    SES --> PROC["<b>Step 7</b><br/>processing/<br/>quality check,<br/>image clean-up"]
+    SES --> READ["<b>Step 8</b><br/>reading/<br/>queue and results"]
+    SES --> STORE["<b>Step 6</b><br/>store/<br/>capture.db and vault"]
     READ --> STORE
-    READ --> IF{{"SectionReader<br/>interface"}}
-    SES --> HAND["handoff.dart"]
-    HAND --> REV["App's Import review"]
+    READ --> IF{{"<b>Step 9</b><br/>SectionReader<br/>interface"}}
+    SES --> HAND["<b>Step 10</b><br/>handoff.dart"]
+    HAND --> REV["<b>Step 11</b><br/>App's Import review"]
 ```
+
+**Sources**
+
+- **[Step 1]** [`capture_entry.dart` open()](../app/lib/capture/ui/capture_entry.dart#L15-L16)
+- **[Step 2]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
+- **[Step 3]** [`ui` folder](../app/lib/capture/ui)
+- **[Steps 4 and 5]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164)
+- **[Step 6]** [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Step 7]** [`capture_controller.dart` _work()](../app/lib/capture/session/capture_controller.dart#L232-L269)
+- **[Step 8]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500) · [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
+- **[Step 9 (no AI reader connected yet)]** [`section_reader.dart`](../app/lib/capture/reading/section_reader.dart)
+- **[Step 10]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
+- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
 
 More detail: [Capture module](02-project-structure.md#the-capture-module)
 
@@ -169,11 +207,17 @@ Captured pages and permanent records live in separate encrypted databases. A per
 
 ```mermaid
 flowchart LR
-    B[("capture.db and page vault<br/><b>temporary</b><br/><br/>sessions, pages, sections,<br/>settings, encrypted photos")]
-    R["Import review<br/>by a person"]
-    A[("cardioreg.db<br/><b>permanent</b><br/><br/>cases, people,<br/>cohorts, audit")]
+    B[("<b>Step 1</b><br/>capture.db and page vault<br/><b>temporary</b><br/><br/>sessions, pages, sections,<br/>settings, encrypted photos")]
+    R["<b>Step 2</b><br/>Import review<br/>by a person"]
+    A[("<b>Step 3</b><br/>cardioreg.db<br/><b>permanent</b><br/><br/>cases, people,<br/>cohorts, audit")]
     B -- "values" --> R -- "accepted values" --> A
 ```
+
+**Sources**
+
+- **[Step 1]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
+- **[Step 3]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204) · [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
 
 More detail: [Tables and fields](04-data-model.md)
 
@@ -181,12 +225,20 @@ More detail: [Tables and fields](04-data-model.md)
 
 ```mermaid
 flowchart TB
-    A["Access<br/>6-digit PIN, optional fingerprint,<br/>increasing wait after wrong PINs, auto-lock"]
-    A --> B["Permissions<br/>consultant, registrar, data entry"]
-    B --> C["Storage<br/>SQLCipher database, AES-256-GCM photos"]
-    C --> D["Keys<br/>random, held in Android Keystore storage"]
-    D --> E["Leaving the tablet<br/>only when a user chooses it"]
+    A["<b>Layer 1</b><br/>Access<br/>6-digit PIN, optional fingerprint,<br/>increasing wait after wrong PINs, auto-lock"]
+    A --> B["<b>Layer 2</b><br/>Permissions<br/>consultant, registrar, data entry"]
+    B --> C["<b>Layer 3</b><br/>Storage<br/>SQLCipher database, AES-256-GCM photos"]
+    C --> D["<b>Layer 4</b><br/>Keys<br/>random, held in Android Keystore storage"]
+    D --> E["<b>Layer 5</b><br/>Leaving the tablet<br/>only when a user chooses it"]
 ```
+
+**Sources**
+
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Layer 2]** [`store.dart` canSee()](../app/lib/data/store.dart#L46-L47)
+- **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
+- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 More detail: [Security and privacy](05-security-and-privacy.md)
 
@@ -198,22 +250,35 @@ For the same path in numbered steps, see [Step by step](00-step-by-step.md).
 
 ```mermaid
 flowchart TB
-    U["Unlock with PIN<br/>or fingerprint"] --> P["Patient list"]
-    P --> N["New patient"]
-    P --> O["Open a record"]
-    N --> E{"How to fill it?"}
-    E -->|Type| REC["Patient record"]
-    E -->|Scan or import| RV["Import review"]
-    E -->|Add file| CAP["Capture module"]
+    U["<b>Step 1</b><br/>Unlock with PIN<br/>or fingerprint"] --> P["<b>Step 2</b><br/>Patient list"]
+    P --> N["<b>Step 3</b><br/>New patient"]
+    P --> O["<b>Step 3</b><br/>Open a record"]
+    N --> E{"<b>Step 4</b><br/>How to fill it?"}
+    E -->|Type| REC["<b>Step 6</b><br/>Patient record"]
+    E -->|Scan or import| RV["<b>Step 5</b><br/>Import review"]
+    E -->|Add file| CAP["<b>Step 5</b><br/>Capture module"]
     CAP -. "needs a reader,<br/>not connected yet" .-> RV
     RV --> REC
     O --> REC
-    REC --> SC["Scores and warnings<br/>update live"]
-    SC --> SAVE[("Encrypted database")]
-    SAVE --> BK["Automatic backup"]
-    SAVE --> FU["Follow-ups"]
-    SAVE --> EX["Explore, analyse,<br/>export"]
+    REC --> SC["<b>Step 7</b><br/>Scores and warnings<br/>update live"]
+    SC --> SAVE[("<b>Step 8</b><br/>Encrypted database")]
+    SAVE --> BK["<b>Step 9</b><br/>Automatic backup"]
+    SAVE --> FU["<b>Step 9</b><br/>Follow-ups"]
+    SAVE --> EX["<b>Step 9</b><br/>Explore, analyse,<br/>export"]
 ```
+
+Boxes with the same number are alternatives, or happen side by side.
+
+**Sources**
+
+- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L217-L222)
+- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
+- **[Step 6]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+- **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
+- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`reports.dart` nextFollowup()](../app/lib/data/reports.dart#L121) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 More detail: [All nine workflows](03-workflows.md)
 
@@ -221,6 +286,7 @@ More detail: [All nine workflows](03-workflows.md)
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor User
     participant Main as main.dart
     participant Store
@@ -246,12 +312,21 @@ sequenceDiagram
     end
 ```
 
+**Sources**
+
+- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
+- **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319)
+- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L107-L123)
+
 More detail: [Start-up and unlock](03-workflows.md#2-start-up-and-unlock)
 
 ### Editing and autosave
 
 ```mermaid
 sequenceDiagram
+    autonumber
     actor User
     participant Record as RecordScreen
     participant Calc as calc and icu
@@ -270,6 +345,15 @@ sequenceDiagram
     Note over Backup: Wait 20 s, then back up
 ```
 
+**Sources**
+
+- **[Steps 1 to 3]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103)
+- **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 5]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115)
+- **[Step 6]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
+- **[Step 7]** [`store.dart` log()](../app/lib/data/store.dart#L376-L377)
+- **[Step 8]** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L35-L41)
+
 More detail: [Editing and autosave](03-workflows.md#4-editing-and-autosave)
 
 ### Importing values
@@ -278,21 +362,31 @@ More detail: [Editing and autosave](03-workflows.md#4-editing-and-autosave)
 
 ```mermaid
 flowchart TB
-    S["Scan a printed form"] --> OCR["Text recognition<br/>on the tablet"]
-    OCR --> SP["ScanParser<br/>known labels only"]
-    C["Paste or share<br/>an AI reply"] --> IP["ImportParser<br/>JSON to field values"]
-    CM["Capture module"] --> H["CaptureHandoff"]
-    SP --> R["Import review"]
+    S["<b>Step 1</b><br/>Scan a printed form"] --> OCR["<b>Step 2</b><br/>Text recognition<br/>on the tablet"]
+    OCR --> SP["<b>Step 3</b><br/>ScanParser<br/>known labels only"]
+    C["<b>Step 1</b><br/>Paste or share<br/>an AI reply"] --> IP["<b>Step 3</b><br/>ImportParser<br/>JSON to field values"]
+    CM["<b>Step 1</b><br/>Capture module"] --> H["<b>Step 3</b><br/>CaptureHandoff"]
+    SP --> R["<b>Step 4</b><br/>Import review"]
     IP --> R
     H --> R
-    R --> D{"Compared with<br/>the record"}
-    D -->|New| N["Added"]
-    D -->|Different| X["User picks which to keep"]
-    D -->|Same| K["No change"]
-    N --> AM["Marked amber:<br/>to be checked"]
+    R --> D{"<b>Step 5</b><br/>Compared with<br/>the record"}
+    D -->|New| N["<b>Step 6</b><br/>Added"]
+    D -->|Different| X["<b>Step 6</b><br/>User picks which to keep"]
+    D -->|Same| K["<b>Step 6</b><br/>No change"]
+    N --> AM["<b>Step 7</b><br/>Marked amber:<br/>to be checked"]
     X --> AM
-    AM --> CO["User confirms<br/>against the file"]
+    AM --> CO["<b>Step 8</b><br/>User confirms<br/>against the file"]
 ```
+
+Boxes with the same number are alternatives, or happen side by side. A pasted reply is already text, so it skips step 2.
+
+**Sources**
+
+- **[Steps 1 and 2]** [`scan.dart`](../app/lib/screens/scan.dart)
+- **[Step 3]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
+- **[Steps 4 and 5]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
+- **[Steps 6 and 7]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+- **[Step 8]** [`record.dart` _confirm()](../app/lib/screens/record.dart#L149-L153)
 
 More detail: [Importing values](03-workflows.md#5-importing-values)
 
@@ -300,17 +394,30 @@ More detail: [Importing values](03-workflows.md#5-importing-values)
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Added: Scanner, camera, photos or PDF
-    Added --> Checked: Encrypted, then quality checked
-    Checked --> Waiting: User taps Read
-    Waiting --> Reading: ICU pages go first
-    Reading --> Read: Values returned
-    Reading --> Failed: Offline, busy or not set up
+    [*] --> Added: Step 1 - Scanner, camera, photos or PDF
+    Added --> Checked: Step 2 - Encrypted, then quality checked
+    Checked --> Waiting: Step 3 - User taps Read
+    Waiting --> Reading: Step 4 - ICU pages go first
+    Reading --> Read: Step 5 - Values returned
+    Reading --> Failed: Step 5 - Offline, busy or not set up
     Failed --> Waiting: Retry
-    Read --> Confirmed: Doctor checks the values
-    Confirmed --> Handoff: Import review
-    Handoff --> [*]: Photos deleted by default
+    Read --> Confirmed: Step 6 - Doctor checks the values
+    Confirmed --> Handoff: Step 7 - Import review
+    Handoff --> [*]: Step 8 - Photos deleted by default
 ```
+
+Step 5 has two possible results: the values are returned, or the read fails and can be retried.
+
+**Sources**
+
+- **[Step 1]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164)
+- **[Step 2]** [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45) · [`capture_controller.dart` _work()](../app/lib/capture/session/capture_controller.dart#L232-L269)
+- **[Step 3]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500)
+- **[Step 4]** [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
+- **[Step 5]** [`read_queue.dart` _readOne()](../app/lib/capture/reading/read_queue.dart#L112)
+- **[Step 6]** [`capture_controller.dart` confirm()](../app/lib/capture/session/capture_controller.dart#L604)
+- **[Step 7]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
+- **[Step 8]** [`capture_controller.dart` finishAfterReview()](../app/lib/capture/session/capture_controller.dart#L681)
 
 > [!IMPORTANT]
 > No AI reader is connected yet, so tapping **Read** reports that a reader is not set up. The steps after it are built and
@@ -324,14 +431,23 @@ More detail: [Capturing a paper file](03-workflows.md#6-capturing-a-paper-file)
 flowchart TB
     subgraph backup["Backup"]
         direction LR
-        A["Records, team,<br/>groups, audit log"] --> C["Compress"] --> D["Encrypt with the<br/>backup password"]
+        A["<b>Step 1</b><br/>Records, team,<br/>groups, audit log"] --> C["<b>Step 2</b><br/>Compress"] --> D["<b>Step 3</b><br/>Encrypt with the<br/>backup password"]
     end
     subgraph restore["Restore"]
         direction LR
-        F["Decrypt<br/>and verify"] --> G["Merge: newer<br/>record wins"] --> H["Records on<br/>this tablet"]
+        F["<b>Step 5</b><br/>Decrypt<br/>and verify"] --> G["<b>Step 6</b><br/>Merge: newer<br/>record wins"] --> H["<b>Step 7</b><br/>Records on<br/>this tablet"]
     end
-    backup --> E[("One file chosen<br/>by the user")] --> restore
+    backup --> E[("<b>Step 4</b><br/>One file chosen<br/>by the user")] --> restore
 ```
+
+**Sources**
+
+- **[Step 1]** [`store.dart` snapshot()](../app/lib/data/store.dart#L325-L332)
+- **[Step 2]** [`backup_codec.dart` compression](../app/lib/data/backup_codec.dart#L37)
+- **[Step 3]** [`backup_codec.dart` encode()](../app/lib/data/backup_codec.dart#L34-L39)
+- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 5]** [`backup.dart` restore()](../app/lib/screens/backup.dart#L164-L186) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
+- **[Steps 6 and 7]** [`store.dart` merge()](../app/lib/data/store.dart#L337-L371)
 
 More detail: [Backup and restore](03-workflows.md#7-backup-and-restore)
 
@@ -339,16 +455,26 @@ More detail: [Backup and restore](03-workflows.md#7-backup-and-restore)
 
 ```mermaid
 flowchart LR
-    A["All visible<br/>records"] --> B["Filter into<br/>a group"]
-    B --> Q["Check quality"]
-    B --> T["Analyse"]
-    T --> T1["Describe"]
-    T --> T2["Compare groups"]
-    T --> T3["Outcome rates"]
-    T --> T4["Yearly trends"]
-    T --> T5["Observed vs<br/>expected deaths"]
-    T1 & T2 & T3 & T4 & T5 --> X["Export or copy"]
+    A["<b>Step 1</b><br/>All visible<br/>records"] --> B["<b>Step 2</b><br/>Filter into<br/>a group"]
+    B --> Q["<b>Step 3</b><br/>Check quality"]
+    B --> T["<b>Step 3</b><br/>Analyse"]
+    T --> T1["<b>Step 4</b><br/>Describe"]
+    T --> T2["<b>Step 4</b><br/>Compare groups"]
+    T --> T3["<b>Step 4</b><br/>Outcome rates"]
+    T --> T4["<b>Step 4</b><br/>Yearly trends"]
+    T --> T5["<b>Step 4</b><br/>Observed vs<br/>expected deaths"]
+    T1 & T2 & T3 & T4 & T5 --> X["<b>Step 5</b><br/>Export or copy"]
 ```
+
+Boxes with the same number are alternatives, or happen side by side.
+
+**Sources**
+
+- **[Step 1]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 2]** [`filters.dart`](../app/lib/data/filters.dart)
+- **[Step 3]** [`quality.dart`](../app/lib/screens/quality.dart) · [`analysis.dart`](../app/lib/data/analysis.dart)
+- **[Step 4]** [`analysis.dart`](../app/lib/data/analysis.dart) · [`stats.dart`](../app/lib/data/stats.dart)
+- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart) · [`explore.dart`](../app/lib/screens/explore.dart)
 
 More detail: [Research](03-workflows.md#9-research)
 
@@ -358,13 +484,23 @@ More detail: [Research](03-workflows.md#9-research)
 
 ```mermaid
 flowchart TB
-    E["Something goes wrong"] --> Q{"What kind?"}
-    Q -->|"Unusual value"| W["Warn beside the field<br/>and still save it"]
-    Q -->|"Unreadable input"| L["Leave it out and<br/>list it for the user"]
-    Q -->|"Temporary fault"| R["Keep the data and<br/>offer or schedule a retry"]
-    Q -->|"Feature cannot start"| F["Switch off that feature<br/>and offer another way"]
-    Q -->|"Database cannot open"| S["Stop and show the error;<br/>records are left unchanged"]
+    E["<b>Step 1</b><br/>Something goes wrong"] --> Q{"<b>Step 2</b><br/>What kind?"}
+    Q -->|"Unusual value"| W["<b>Step 3</b><br/>Warn beside the field<br/>and still save it"]
+    Q -->|"Unreadable input"| L["<b>Step 3</b><br/>Leave it out and<br/>list it for the user"]
+    Q -->|"Temporary fault"| R["<b>Step 3</b><br/>Keep the data and<br/>offer or schedule a retry"]
+    Q -->|"Feature cannot start"| F["<b>Step 3</b><br/>Switch off that feature<br/>and offer another way"]
+    Q -->|"Database cannot open"| S["<b>Step 3</b><br/>Stop and show the error;<br/>records are left unchanged"]
 ```
+
+Only one of the step 3 boxes happens, depending on the kind of error.
+
+**Sources**
+
+- **[Step 3, unusual value]** [`checks.dart`](../app/lib/data/checks.dart)
+- **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101)
+- **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
+- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
 
 More detail: [Error handling plan](06-error-handling.md)
 
@@ -374,13 +510,17 @@ The suite has 253 tests. They run on every push that changes the app.
 
 ```mermaid
 flowchart TB
-    A["Push to GitHub"] --> B["Create Android project<br/>and apply overrides"]
-    B --> C["Analyse"] --> D["Run all tests"] --> E["Build signed APK"]
-    E --> F{"Branch?"}
-    F -->|main| G["Publish a<br/>GitHub Release"]
-    F -->|other| H["Keep the APK<br/>for 7 days"]
+    A["<b>Step 1</b><br/>Push to GitHub"] --> B["<b>Step 2</b><br/>Create Android project<br/>and apply overrides"]
+    B --> C["<b>Step 3</b><br/>Analyse"] --> D["<b>Step 4</b><br/>Run all tests"] --> E["<b>Step 5</b><br/>Build signed APK"]
+    E --> F{"<b>Step 6</b><br/>Branch?"}
+    F -->|main| G["<b>Step 7</b><br/>Publish a<br/>GitHub Release"]
+    F -->|other| H["<b>Step 7</b><br/>Keep the APK<br/>for 7 days"]
     C & D & E -. "failure on main" .-> I["Open an issue<br/>with the log"]
 ```
+
+**Sources**
+
+- **[Steps 1 to 7]** [`build-app.yml`](../.github/workflows/build-app.yml)
 
 More detail: [Testing and release](07-testing-and-release.md)
 

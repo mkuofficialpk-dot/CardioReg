@@ -54,13 +54,17 @@ Every push that changes `app/` starts the [workflow](../.github/workflows/build-
 
 ```mermaid
 flowchart TB
-    A["Push to GitHub"] --> B["Create Android project<br/>and apply overrides"]
-    B --> C["Analyse"] --> D["Run all tests"] --> E["Build signed APK"]
-    E --> F{"Branch?"}
-    F -->|main| G["Publish a<br/>GitHub Release"]
-    F -->|other| H["Keep the APK<br/>for 7 days"]
+    A["<b>Step 1</b><br/>Push to GitHub"] --> B["<b>Step 2</b><br/>Create Android project<br/>and apply overrides"]
+    B --> C["<b>Step 3</b><br/>Analyse"] --> D["<b>Step 4</b><br/>Run all tests"] --> E["<b>Step 5</b><br/>Build signed APK"]
+    E --> F{"<b>Step 6</b><br/>Branch?"}
+    F -->|main| G["<b>Step 7</b><br/>Publish a<br/>GitHub Release"]
+    F -->|other| H["<b>Step 7</b><br/>Keep the APK<br/>for 7 days"]
     C & D & E -. "failure on main" .-> I["Open an issue<br/>with the log"]
 ```
+
+**Sources**
+
+- **[Steps 1 to 7]** [`build-app.yml`](../.github/workflows/build-app.yml)
 
 Every build uses the same signing key, so a new version installs over the old one and keeps the records.
 

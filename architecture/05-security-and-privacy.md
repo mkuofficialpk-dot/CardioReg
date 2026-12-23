@@ -6,12 +6,20 @@
 
 ```mermaid
 flowchart TB
-    A["Access<br/>6-digit PIN, optional fingerprint,<br/>increasing wait after wrong PINs, auto-lock"]
-    A --> B["Permissions<br/>consultant, registrar, data entry"]
-    B --> C["Storage<br/>SQLCipher database, AES-256-GCM photos"]
-    C --> D["Keys<br/>random, held in Android Keystore storage"]
-    D --> E["Leaving the tablet<br/>only when a user chooses it"]
+    A["<b>Layer 1</b><br/>Access<br/>6-digit PIN, optional fingerprint,<br/>increasing wait after wrong PINs, auto-lock"]
+    A --> B["<b>Layer 2</b><br/>Permissions<br/>consultant, registrar, data entry"]
+    B --> C["<b>Layer 3</b><br/>Storage<br/>SQLCipher database, AES-256-GCM photos"]
+    C --> D["<b>Layer 4</b><br/>Keys<br/>random, held in Android Keystore storage"]
+    D --> E["<b>Layer 5</b><br/>Leaving the tablet<br/>only when a user chooses it"]
 ```
+
+**Sources**
+
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Layer 2]** [`store.dart` canSee()](../app/lib/data/store.dart#L46-L47)
+- **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
+- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 ## What is encrypted
 

@@ -87,19 +87,32 @@ own layers, storage and keys, so a fault in it does not reach patient records.
 
 ```mermaid
 flowchart TB
-    APP["App screens"] --> ENTRY["ui/capture_entry.dart<br/>opens the module"]
-    ENTRY --> MOD["capture_module.dart<br/>storage, keys, failure state"]
-    ENTRY --> UI["ui/<br/>pages, sections, values"]
-    UI --> SES["session/<br/>capture_controller.dart"]
-    SES --> SRC["sources/<br/>scanner, camera,<br/>photos, PDF"]
-    SES --> PROC["processing/<br/>quality check,<br/>image clean-up"]
-    SES --> READ["reading/<br/>queue and results"]
-    SES --> STORE["store/<br/>capture.db and vault"]
+    APP["App screens"] --> ENTRY["<b>Step 1</b><br/>ui/capture_entry.dart<br/>opens the module"]
+    ENTRY --> MOD["<b>Step 2</b><br/>capture_module.dart<br/>storage, keys, failure state"]
+    ENTRY --> UI["<b>Step 3</b><br/>ui/<br/>pages, sections, values"]
+    UI --> SES["<b>Step 4</b><br/>session/<br/>capture_controller.dart"]
+    SES --> SRC["<b>Step 5</b><br/>sources/<br/>scanner, camera,<br/>photos, PDF"]
+    SES --> PROC["<b>Step 7</b><br/>processing/<br/>quality check,<br/>image clean-up"]
+    SES --> READ["<b>Step 8</b><br/>reading/<br/>queue and results"]
+    SES --> STORE["<b>Step 6</b><br/>store/<br/>capture.db and vault"]
     READ --> STORE
-    READ --> IF{{"SectionReader<br/>interface"}}
-    SES --> HAND["handoff.dart"]
-    HAND --> REV["App's Import review"]
+    READ --> IF{{"<b>Step 9</b><br/>SectionReader<br/>interface"}}
+    SES --> HAND["<b>Step 10</b><br/>handoff.dart"]
+    HAND --> REV["<b>Step 11</b><br/>App's Import review"]
 ```
+
+**Sources**
+
+- **[Step 1]** [`capture_entry.dart` open()](../app/lib/capture/ui/capture_entry.dart#L15-L16)
+- **[Step 2]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
+- **[Step 3]** [`ui` folder](../app/lib/capture/ui)
+- **[Steps 4 and 5]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164)
+- **[Step 6]** [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Step 7]** [`capture_controller.dart` _work()](../app/lib/capture/session/capture_controller.dart#L232-L269)
+- **[Step 8]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500) · [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
+- **[Step 9 (no AI reader connected yet)]** [`section_reader.dart`](../app/lib/capture/reading/section_reader.dart)
+- **[Step 10]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
+- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
 
 | Folder | Role |
 | --- | --- |

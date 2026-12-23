@@ -51,13 +51,15 @@ It runs on an Android tablet, works without internet and keeps its records in an
 
 ```mermaid
 flowchart LR
-    A["Type, scan<br/>or import"] --> B["Check and<br/>confirm"]
-    B --> C["Calculate<br/>scores"]
-    C --> D[("Encrypted<br/>database")]
-    D --> E["Follow-ups"]
-    D --> F["Research"]
-    D --> G["Reports"]
-    D --> H["Encrypted<br/>backup"]
+    U["<b>Step 1</b><br/>Unlock<br/>with a PIN"] --> A["<b>Step 2</b><br/>Type, scan<br/>or import"]
+    A --> B["<b>Step 3</b><br/>Check and<br/>confirm"]
+    B --> C["<b>Step 4</b><br/>Calculate<br/>scores"]
+    C --> D[("<b>Step 5</b><br/>Encrypted<br/>database")]
+    D --> E["<b>Step 6</b><br/>Follow-ups"]
+    D --> F["<b>Step 6</b><br/>Research"]
+    D --> G["<b>Step 6</b><br/>Reports"]
+    D --> H["<b>Step 7</b><br/>Encrypted<br/>backup"]
+    H --> R["<b>Step 8</b><br/>Restore on<br/>a new tablet"]
 ```
 
 One rule shapes the whole design: **software may suggest a value, but a person decides.** Imported values stay amber until
@@ -65,15 +67,16 @@ someone checks them against the file, and anything unclear is reported instead o
 
 ### Step by step
 
-| Step | What happens | Where the data is |
-| :---: | --- | --- |
-| 1 | The person unlocks the app with a PIN | Encrypted database, inside the tablet |
-| 2 | They type values, or import them and review them | Tablet memory |
-| 3 | The app calculates the risk scores | Tablet memory |
-| 4 | The app saves the record automatically | **Encrypted database** |
-| 5 | Screens, research and reports read it back | Screen |
-| 6 | The app writes an encrypted copy | **The user's backup file**, such as in Google Drive |
-| 7 | A new tablet restores from that file if needed | Encrypted database on the new tablet |
+| Step | What happens | Where the data is | Source |
+| :---: | --- | --- | --- |
+| 1 | The person unlocks the app with a PIN | Encrypted database, inside the tablet | [`store.dart` checkPin()](app/lib/data/store.dart#L310-L319) |
+| 2 | They type values, scan a form or import a reply | Tablet memory | [`record.dart` _set()](app/lib/screens/record.dart#L76-L103), [`import_parser.dart` parse()](app/lib/data/import_parser.dart#L128) |
+| 3 | They check imported values and confirm them | Tablet memory | [`import.dart` _apply()](app/lib/screens/import.dart#L187-L204) |
+| 4 | The app calculates the risk scores | Tablet memory | [`scores.dart` recalc()](app/lib/calc/scores.dart#L159-L168) |
+| 5 | The app saves the record automatically | **Encrypted database** | [`store.dart` save()](app/lib/data/store.dart#L225-L237) |
+| 6 | Follow-ups, research and reports read it back | Screen or exported file | [`store.dart` cases()](app/lib/data/store.dart#L198-L200) |
+| 7 | The app writes an encrypted copy | **The user's backup file**, such as in Google Drive | [`auto_backup.dart` run()](app/lib/data/auto_backup.dart#L74-L101) |
+| 8 | A new tablet restores from that file if needed | Encrypted database on the new tablet | [`store.dart` merge()](app/lib/data/store.dart#L337-L371) |
 
 **There is no server.** The database is a file inside the tablet, so the app works without internet.
 
@@ -89,13 +92,22 @@ flowchart TB
     LOGIC["Medical and research logic<br/>scores, ICU, checks, import, statistics"]
     DATA["Encrypted storage<br/>records, photos, backups"]
     AND["Android<br/>Keystore, scanner, files"]
-    UI --> CAP
-    UI --> LOGIC
-    CAP --> LOGIC
-    UI --> DATA
-    CAP --> DATA
-    DATA --> AND
+    UI -->|"<b>Step 1</b><br/>open a paper file"| CAP
+    UI -->|"<b>Step 2</b><br/>calculate, check"| LOGIC
+    CAP -->|"<b>Step 2</b><br/>parse values"| LOGIC
+    UI -->|"<b>Step 3</b><br/>save, load"| DATA
+    CAP -->|"<b>Step 3</b><br/>store pages"| DATA
+    DATA -->|"<b>Step 4</b><br/>keys and files"| AND
 ```
+
+Step 1 is only for paper files; typed values start at step 2.
+
+**Sources**
+
+- **[Step 1]** [`capture_entry.dart` open()](app/lib/capture/ui/capture_entry.dart#L15-L16)
+- **[Step 2]** [`scores.dart` recalc()](app/lib/calc/scores.dart#L159-L168) · [`import_parser.dart` parse()](app/lib/data/import_parser.dart#L128)
+- **[Step 3]** [`store.dart` save()](app/lib/data/store.dart#L225-L237) · [`capture_controller.dart` addPages()](app/lib/capture/session/capture_controller.dart#L129-L164)
+- **[Step 4]** [`store.dart` open()](app/lib/data/store.dart#L139-L148) · [`MainActivity.kt` write](app/android_overrides/MainActivity.kt#L96-L104)
 
 The [architecture folder](architecture/README.md) explains the project in full:
 

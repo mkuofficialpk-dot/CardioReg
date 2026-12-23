@@ -6,11 +6,17 @@
 
 ```mermaid
 flowchart LR
-    B[("capture.db and page vault<br/><b>temporary</b><br/><br/>sessions, pages, sections,<br/>settings, encrypted photos")]
-    R["Import review<br/>by a person"]
-    A[("cardioreg.db<br/><b>permanent</b><br/><br/>cases, people,<br/>cohorts, audit")]
+    B[("<b>Step 1</b><br/>capture.db and page vault<br/><b>temporary</b><br/><br/>sessions, pages, sections,<br/>settings, encrypted photos")]
+    R["<b>Step 2</b><br/>Import review<br/>by a person"]
+    A[("<b>Step 3</b><br/>cardioreg.db<br/><b>permanent</b><br/><br/>cases, people,<br/>cohorts, audit")]
     B -- "values" --> R -- "accepted values" --> A
 ```
+
+**Sources**
+
+- **[Step 1]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
+- **[Step 3]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204) · [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
 
 They use different encryption keys. Only the first is included in backups.
 
