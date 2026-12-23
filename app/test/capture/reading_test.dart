@@ -23,6 +23,8 @@ import 'package:cardioreg/capture/store/rows.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'wait.dart';
+
 Map<String, Object?> fixture(String name) =>
     (jsonDecode(File('test/capture/fixtures/$name.json').readAsStringSync()) as Map).cast<String, Object?>();
 
@@ -52,10 +54,17 @@ class _FakeReader implements SectionReader {
   ReadOutcome? next;
   Completer<void>? hold;
 
+  /// True while a read is paused at [hold].
+  bool held = false;
+
   @override
   Future<ReadOutcome> read(ReadRequest request, {void Function(int done)? onPage, bool Function()? cancelled}) async {
     calls.add((request.section, request.pages.length));
-    if (hold != null) await hold!.future;
+    if (hold != null) {
+      held = true;
+      await hold!.future;
+      held = false;
+    }
     for (var i = 1; i <= request.pages.length; i++) {
       onPage?.call(i);
     }
@@ -64,8 +73,6 @@ class _FakeReader implements SectionReader {
     return ReadDone(fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs'));
   }
 }
-
-Future<void> settle([int ms = 60]) => Future<void>.delayed(Duration(milliseconds: ms));
 
 void main() {
   setUpAll(() => Fields.loadFromString(File('assets/fields.json').readAsStringSync()));
@@ -139,7 +146,12 @@ void main() {
       await c.load();
     });
 
+    /// Waits until page checks and reading are finished, or reading is paused by the test.
+    Future<void> settle() => waitUntil(
+        () => c.isIdle && (queue.isIdle || (reader.held && !reader.hold!.isCompleted)), 'page checks and reading');
+
     tearDown(() async {
+      await settle();
       c.dispose();
       queue.dispose();
       await dir.delete(recursive: true);
@@ -156,7 +168,7 @@ void main() {
       await c.read(CaptureSection.icu);
       await settle();
       reader.hold!.complete();
-      await settle(120);
+      await settle();
       expect([for (final x in reader.calls) x.$1], [CaptureSection.labs, CaptureSection.icu],
           reason: 'labs had already started; ICU jumps the rest of the line');
       expect(c.stateOf(CaptureSection.labs), ReadState.read);
@@ -178,7 +190,7 @@ void main() {
       await c.read(CaptureSection.echoCath);
       await c.read(CaptureSection.icu);
       reader.hold!.complete();
-      await settle(150);
+      await settle();
       expect([for (final x in reader.calls) x.$1].skip(1).toList(), [CaptureSection.icu, CaptureSection.echoCath]);
     });
 
@@ -186,7 +198,7 @@ void main() {
       await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1)]));
       await settle();
       await c.read(CaptureSection.labs);
-      await settle(120);
+      await settle();
       const s = CaptureSection.labs;
       await c.confirm(s, ['hb', 'platelets']);
       await c.setValue(s, 'creatinine', 1.4);
@@ -202,14 +214,14 @@ void main() {
       await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1), page(2)]));
       await settle();
       await c.read(CaptureSection.labs);
-      await settle(120);
+      await settle();
       await c.confirm(CaptureSection.labs, ['hb']);
       await c.addPages(CaptureSection.labs, Stream.fromIterable([page(3)]));
       await settle();
       expect(c.newPagesIn(CaptureSection.labs), hasLength(1));
       expect(c.allRead, isFalse);
       await c.read(CaptureSection.labs);
-      await settle(120);
+      await settle();
       expect(reader.calls.last.$2, 1);
       expect(c.newPagesIn(CaptureSection.labs), isEmpty);
       expect(c.confirmedOf(CaptureSection.labs), contains('hb'));
@@ -220,7 +232,7 @@ void main() {
       await settle();
       reader.next = const ReadFailed(ReadFailure.offline, 'no internet');
       await c.read(CaptureSection.labs);
-      await settle(120);
+      await settle();
       expect(c.stateOf(CaptureSection.labs), ReadState.failed);
       expect(c.readOf(CaptureSection.labs)!.failure, ReadFailure.offline);
       final r2 = await const NotSetUpReader()
@@ -238,7 +250,7 @@ void main() {
       await c.read(CaptureSection.discharge);
       await c.cancelRead(CaptureSection.discharge);
       reader.hold!.complete();
-      await settle(120);
+      await settle();
       expect(c.stateOf(CaptureSection.discharge), ReadState.notRead);
       expect(reader.calls, hasLength(1));
     });
@@ -250,7 +262,7 @@ void main() {
       await settle();
       await c.read(CaptureSection.labs);
       await c.read(CaptureSection.icu);
-      await settle(150);
+      await settle();
       await c.confirm(CaptureSection.labs, ['hb']);
       final h = c.handoff();
       expect(h.result.values['hb'], 12.8);
@@ -268,7 +280,7 @@ void main() {
       await settle();
       await c.read(CaptureSection.labs);
       await c.read(CaptureSection.discharge);
-      await settle(150);
+      await settle();
       await c.setValue(CaptureSection.discharge, 'hb', 11.9);
       final h = c.handoff();
       expect(h.result.values['hb'], 11.9);
@@ -293,7 +305,7 @@ void main() {
       await c.addPages(CaptureSection.icu, Stream.fromIterable([page(1)]));
       await settle();
       await c.read(CaptureSection.icu);
-      await settle(120);
+      await settle();
       final icu = c.icuOf(CaptureSection.icu)!;
       final rows = [for (final r in icu['readings'] as List) {...(r as Map).cast<String, Object?>(), 'ok': true}];
       await c.setIcu(CaptureSection.icu, {...icu, 'readings': rows});
