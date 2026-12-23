@@ -26,6 +26,7 @@ flowchart LR
 
 | # | Document | Question it answers |
 | --- | --- | --- |
+| 0 | [**Step by step**](00-step-by-step.md) | What happens first, second and third, up to the final step? |
 | 1 | [System overview](01-system-overview.md) | What are the main parts, and how do they fit together? |
 | 2 | [Project structure](02-project-structure.md) | What is in each folder and file? |
 | 3 | [Workflows](03-workflows.md) | How does it work, step by step? |
@@ -36,6 +37,10 @@ flowchart LR
 | 8 | [Decisions and roadmap](08-decisions-and-roadmap.md) | Why was it built this way, and what is left? |
 
 This page shows the whole design in one place. Each document above explains its part in full.
+
+> [!TIP]
+> **New to the project? Start with [Step by step](00-step-by-step.md).** It follows one value from opening the app, into the
+> database, out to the user's backup file and back again, in 16 numbered steps with links to the code.
 
 ## On this page
 
@@ -188,6 +193,8 @@ More detail: [Security and privacy](05-security-and-privacy.md)
 ## Part 2: Workflows
 
 ### Whole journey
+
+For the same path in numbered steps, see [Step by step](00-step-by-step.md).
 
 ```mermaid
 flowchart TB

@@ -1,6 +1,6 @@
 # 1. System overview
 
-[← Architecture index](README.md) · [Next: Project structure →](02-project-structure.md)
+[← Step by step](00-step-by-step.md) · [Index](README.md) · [Next: Project structure →](02-project-structure.md)
 
 ## Goals
 

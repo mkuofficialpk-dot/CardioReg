@@ -63,7 +63,22 @@ flowchart LR
 One rule shapes the whole design: **software may suggest a value, but a person decides.** Imported values stay amber until
 someone checks them against the file, and anything unclear is reported instead of guessed.
 
-See every process step by step in [Workflows](architecture/03-workflows.md).
+### Step by step
+
+| Step | What happens | Where the data is |
+| :---: | --- | --- |
+| 1 | The person unlocks the app with a PIN | Encrypted database, inside the tablet |
+| 2 | They type values, or import them and review them | Tablet memory |
+| 3 | The app calculates the risk scores | Tablet memory |
+| 4 | The app saves the record automatically | **Encrypted database** |
+| 5 | Screens, research and reports read it back | Screen |
+| 6 | The app writes an encrypted copy | **The user's backup file**, such as in Google Drive |
+| 7 | A new tablet restores from that file if needed | Encrypted database on the new tablet |
+
+**There is no server.** The database is a file inside the tablet, so the app works without internet.
+
+[**Read all 16 steps in detail**](architecture/00-step-by-step.md), each with a link to the code that does it, or see every
+process in [Workflows](architecture/03-workflows.md).
 
 ## Architecture
 
@@ -86,6 +101,7 @@ The [architecture folder](architecture/README.md) explains the project in full:
 
 | Document | What it covers |
 | --- | --- |
+| [**Step by step**](architecture/00-step-by-step.md) | The whole path in 16 numbered steps, with links to the code |
 | [1. System overview](architecture/01-system-overview.md) | Goals, layers and technology |
 | [2. Project structure](architecture/02-project-structure.md) | Every folder and its purpose |
 | [3. Workflows](architecture/03-workflows.md) | How each process works, with diagrams |
