@@ -48,6 +48,15 @@ void main() {
         (i) => const {'package:flutter/material.dart', 'package:flutter/widgets.dart', 'package:flutter/cupertino.dart'}.contains(i)), isEmpty);
   });
 
+  test('a page reaches an AI only through the reader, and the reader gets covered pages only', () {
+    // One place hands pages to an AI, and one place makes a covered page.
+    String code(String f) => File(f).readAsStringSync();
+    expect([for (final f in _imports.keys) if (code(f).contains('.askPage(')) f], ['lib/reader/ai_page_reader.dart']);
+    expect([for (final f in _imports.keys) if (code(f).contains('CoveredPage._(')) f], ['lib/capture/reading/covered_page.dart']);
+    expect(_breaks((f) => f.startsWith('lib/capture/'), (i) => i.startsWith('lib/ai/') || i.startsWith('lib/reader/')), isEmpty);
+    expect(_breaks((f) => f.startsWith('lib/ai/'), (i) => i.startsWith('lib/capture/') || i.startsWith('lib/reader/')), isEmpty);
+  });
+
   test('only the AI module talks to the internet', () {
     expect(_breaks((f) => !f.startsWith('lib/ai/'), (i) => i.startsWith('package:http/') || i.startsWith('package:dio/')), isEmpty);
   });

@@ -1,4 +1,5 @@
 import 'capture_section.dart';
+import 'case_facts.dart';
 import 'look.dart';
 
 /// Where a whole capture session is.
@@ -21,6 +22,7 @@ class CaptureSession {
     this.state = SessionState.open,
     this.remindedAt,
     this.defaultLooks = const {},
+    this.dates = CaseDates.none,
   });
 
   final String id;
@@ -39,6 +41,9 @@ class CaptureSession {
   /// Default look per section, when the user changed it from [Look.standard].
   final Map<CaptureSection, Look> defaultLooks;
 
+  /// The record's dates when it was last opened here, so that reading can go on after a restart.
+  final CaseDates dates;
+
   Look defaultLookFor(CaptureSection s) => defaultLooks[s] ?? Look.standard;
 
   CaptureSession copyWith({
@@ -46,6 +51,7 @@ class CaptureSession {
     SessionState? state,
     DateTime? remindedAt,
     Map<CaptureSection, Look>? defaultLooks,
+    CaseDates? dates,
   }) =>
       CaptureSession(
         id: id,
@@ -55,6 +61,7 @@ class CaptureSession {
         state: state ?? this.state,
         remindedAt: remindedAt ?? this.remindedAt,
         defaultLooks: defaultLooks ?? this.defaultLooks,
+        dates: dates ?? this.dates,
       );
 
   Map<String, String> defaultLooksToJson() => {for (final e in defaultLooks.entries) e.key.id: e.value.id};

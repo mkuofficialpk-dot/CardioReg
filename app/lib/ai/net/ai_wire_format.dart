@@ -17,7 +17,9 @@ abstract class WireFormat {
   /// The models on this part of the list, and the path of the next part if there is one.
   (List<AiModel>, String?) models(Map<String, Object?> body);
   String askPath(String model);
-  Map<String, Object?> question(String model, String jpegBase64, String text);
+  /// [schema] is the form the answer must have. It is always in the words too; AIs that can hold a model to a form are
+  /// also told here. [extra]: the AI's own settings.
+  Map<String, Object?> question(String model, String jpegBase64, String text, {Map<String, Object?>? schema, Map<String, Object?> extra = const {}});
   String answer(Map<String, Object?> body);
 }
 
@@ -65,7 +67,7 @@ class _OpenAi extends WireFormat {
   String askPath(String model) => '/chat/completions';
 
   @override
-  Map<String, Object?> question(String model, String jpegBase64, String text) => {
+  Map<String, Object?> question(String model, String jpegBase64, String text, {Map<String, Object?>? schema, Map<String, Object?> extra = const {}}) => {
         'model': model,
         'messages': [
           {
@@ -79,6 +81,8 @@ class _OpenAi extends WireFormat {
             ],
           },
         ],
+        if (schema != null) 'response_format': {'type': 'json_object'},
+        ...extra,
       };
 
   @override
@@ -115,9 +119,9 @@ class _Anthropic extends WireFormat {
   String askPath(String model) => '/messages';
 
   @override
-  Map<String, Object?> question(String model, String jpegBase64, String text) => {
+  Map<String, Object?> question(String model, String jpegBase64, String text, {Map<String, Object?>? schema, Map<String, Object?> extra = const {}}) => {
         'model': model,
-        'max_tokens': 8000,
+        'max_tokens': 16000,
         'messages': [
           {
             'role': 'user',
@@ -130,6 +134,7 @@ class _Anthropic extends WireFormat {
             ],
           },
         ],
+        ...extra,
       };
 
   @override
@@ -165,7 +170,7 @@ class _Gemini extends WireFormat {
   String askPath(String model) => '/models/${Uri.encodeComponent(model)}:generateContent';
 
   @override
-  Map<String, Object?> question(String model, String jpegBase64, String text) => {
+  Map<String, Object?> question(String model, String jpegBase64, String text, {Map<String, Object?>? schema, Map<String, Object?> extra = const {}}) => {
         'contents': [
           {
             'role': 'user',
@@ -177,7 +182,27 @@ class _Gemini extends WireFormat {
             ],
           },
         ],
+        if (schema != null) 'generationConfig': {'responseMimeType': 'application/json', 'responseSchema': _form(schema)},
+        ...extra,
       };
+
+  /// Google writes the types in capitals, "may be empty" as its own word, and keeps the order only when told.
+  static Object? _form(Object? node) {
+    if (node is! Map) return node;
+    final type = node['type'];
+    final properties = node['properties'];
+    return {
+      for (final e in node.entries)
+        if (!const {'type', 'properties', 'items'}.contains(e.key)) e.key as String: e.value,
+      'type': '${type is List ? type.firstWhere((t) => t != 'null') : type}'.toUpperCase(),
+      if (type is List && type.contains('null')) 'nullable': true,
+      if (properties is Map) ...{
+        'properties': {for (final e in properties.entries) e.key as String: _form(e.value)},
+        'propertyOrdering': [...properties.keys],
+      },
+      if (node.containsKey('items')) 'items': _form(node['items']),
+    };
+  }
 
   @override
   String answer(Map<String, Object?> body) {

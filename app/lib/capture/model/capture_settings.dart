@@ -5,6 +5,7 @@ class CaptureSettings {
     this.remindDayBefore = true,
     this.keepPhotosAfterConfirming = false,
     this.icuTipsSeen = false,
+    this.checkCovers = true,
   });
 
   /// Unread pages are deleted this many days after the session was last changed (decision of 17 Dec 2026: 7).
@@ -19,18 +20,22 @@ class CaptureSettings {
   /// "Don't show again" was ticked on the ICU photo tips.
   final bool icuTipsSeen;
 
+  /// Show every page with its covers before it is sent. Off: only the pages where no name was found.
+  final bool checkCovers;
+
   static const defaults = CaptureSettings();
 
   /// Allowed choices for [deleteAfterDays].
   static const dayChoices = [3, 7, 14, 30];
 
   CaptureSettings copyWith(
-          {int? deleteAfterDays, bool? remindDayBefore, bool? keepPhotosAfterConfirming, bool? icuTipsSeen}) =>
+          {int? deleteAfterDays, bool? remindDayBefore, bool? keepPhotosAfterConfirming, bool? icuTipsSeen, bool? checkCovers}) =>
       CaptureSettings(
         deleteAfterDays: deleteAfterDays ?? this.deleteAfterDays,
         remindDayBefore: remindDayBefore ?? this.remindDayBefore,
         keepPhotosAfterConfirming: keepPhotosAfterConfirming ?? this.keepPhotosAfterConfirming,
         icuTipsSeen: icuTipsSeen ?? this.icuTipsSeen,
+        checkCovers: checkCovers ?? this.checkCovers,
       );
 
   Map<String, Object?> toJson() =>
@@ -39,6 +44,7 @@ class CaptureSettings {
         'remind': remindDayBefore,
         'keep_photos': keepPhotosAfterConfirming,
         'icu_tips_seen': icuTipsSeen,
+        'check_covers': checkCovers,
       };
 
   static CaptureSettings fromJson(Map<String, Object?>? j) {
@@ -49,6 +55,7 @@ class CaptureSettings {
       remindDayBefore: j['remind'] is bool ? j['remind'] as bool : defaults.remindDayBefore,
       keepPhotosAfterConfirming: j['keep_photos'] == true,
       icuTipsSeen: j['icu_tips_seen'] == true,
+      checkCovers: j['check_covers'] != false,
     );
   }
 }

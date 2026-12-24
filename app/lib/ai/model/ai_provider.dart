@@ -52,6 +52,7 @@ class AiProvider {
     this.freeIds = const {},
     this.paidIds = const {},
     this.also = const [],
+    this.ask = const {},
   });
 
   final String id, name, company;
@@ -73,6 +74,9 @@ class AiProvider {
 
   /// Other words people search for.
   final List<String> also;
+
+  /// Extra settings of this AI's own for reading a page, such as answering without "thinking" first.
+  final Map<String, Object?> ask;
 
   String get host => Uri.parse(base).host;
   String get place => keyPlace.isEmpty ? 'its website' : keyPlace;
@@ -101,6 +105,7 @@ class AiProvider {
         freeIds: {...?(j['free_ids'] as List?)?.cast<String>()},
         paidIds: {...?(j['paid_ids'] as List?)?.cast<String>()},
         also: [...?(j['also'] as List?)?.cast<String>()],
+        ask: {...?(j['ask'] as Map?)?.cast<String, Object?>()},
       );
 
   /// Only what an AI that is not built in needs to be used again. Built-in ones are read from the file each time.

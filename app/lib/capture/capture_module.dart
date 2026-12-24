@@ -18,7 +18,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
-import 'processing/writing_meter.dart';
+import 'processing/text_finder.dart';
 import 'reading/page_reader.dart';
 import 'reading/read_queue.dart';
 import 'reading/route_policy.dart';
@@ -46,8 +46,8 @@ class CaptureModule {
   late ReadQueue _queue;
   Future<bool>? _opening;
 
-  /// Tells printed pages from handwritten ones, on the tablet.
-  final WritingMeter meter = OcrWritingMeter();
+  /// Finds the words on a page, on the tablet: to tell print from handwriting, and to cover names and numbers.
+  final TextFinder finder = OcrTextFinder();
 
   /// What reads pages. Set by the app's reading settings (an AI provider behind [PageReader]);
   /// until then nothing is read and sections say a reader is not set up.
@@ -86,7 +86,7 @@ class CaptureModule {
         path: p.join(await getDatabasesPath(), 'capture.db'),
         password: await keys.databasePassword(),
       );
-      _queue = ReadQueue(_repo, _vault, () => reader, policy: await _loadPolicy(), meter: meter);
+      _queue = ReadQueue(_repo, _vault, () => reader, policy: await _loadPolicy(), finder: finder);
       _status = CaptureStatus.ready;
       unawaited(_cleanupQuietly());
       unawaited(_queue.resume());

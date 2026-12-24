@@ -7,7 +7,9 @@ import 'dart:convert';
 import '../model/capture_page.dart';
 import '../model/capture_section.dart';
 import '../model/capture_session.dart';
+import '../model/case_facts.dart';
 import '../model/look.dart';
+import '../model/page_cover.dart';
 import '../model/quality.dart';
 import '../model/read_job.dart';
 import '../model/section_read.dart';
@@ -40,6 +42,7 @@ class Rows {
         'state': s.state.id,
         'reminded_at': s.remindedAt == null ? null : _date(s.remindedAt!),
         'looks': jsonEncode(s.defaultLooksToJson()),
+        'dates': jsonEncode(s.dates.toJson()),
       };
 
   static CaptureSession sessionFrom(Map<String, Object?> r) => CaptureSession(
@@ -50,6 +53,7 @@ class Rows {
         state: SessionState.fromId(r['state'] as String?),
         remindedAt: r['reminded_at'] == null ? null : _parse(r['reminded_at']),
         defaultLooks: CaptureSession.defaultLooksFromJson(_json(r['looks'])),
+        dates: CaseDates.fromJson(_json(r['dates'])),
       );
 
   static Map<String, Object?> sectionRead(SectionRead r) => {
@@ -137,6 +141,7 @@ class Rows {
         'turns': p.quarterTurns,
         'printed_letters': p.printedLetters,
         'writing': p.writingChoice?.id,
+        'cover': p.cover == null ? null : jsonEncode(p.cover!.toJson()),
         'created_at': _date(p.createdAt),
       };
 
@@ -157,6 +162,7 @@ class Rows {
       quarterTurns: (r['turns'] as num?)?.toInt() ?? 0,
       printedLetters: (r['printed_letters'] as num?)?.toInt(),
       writingChoice: Writing.fromId(r['writing'] as String?),
+      cover: PageCover.fromJson(_json(r['cover'])),
       createdAt: _parse(r['created_at']),
     );
   }

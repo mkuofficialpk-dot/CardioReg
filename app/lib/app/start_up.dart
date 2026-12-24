@@ -1,10 +1,12 @@
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
+import '../capture/capture_module.dart';
 import '../data/auto_backup.dart';
 import '../data/prefs.dart';
 import '../data/secure_window.dart';
 import '../data/store.dart';
 import '../fields.dart';
+import '../reader/ai_page_reader.dart';
 import '../widgets/floating_dock.dart';
 import 'services.dart';
 
@@ -16,7 +18,7 @@ class Started {
   final Object? problem;
 }
 
-Future<Started> startUp() => startWith(open: _openRecords, extras: [_backup, _screenshots, _bottomBar]);
+Future<Started> startUp() => startWith(open: _openRecords, extras: [_backup, _screenshots, _bottomBar, _reader]);
 
 /// Only the records are needed to work. An extra that fails is skipped, and the app still opens.
 @visibleForTesting
@@ -71,3 +73,6 @@ Future<void> _screenshots(AppServices _) async {
 }
 
 Future<void> _bottomBar(AppServices _) => DockPrefs.load();
+
+/// Pages are read by the AIs added in Settings. Nothing is opened until the first page.
+Future<void> _reader(AppServices _) async => CaptureModule.instance.reader = AiPageReader();

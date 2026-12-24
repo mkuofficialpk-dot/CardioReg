@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:cardioreg/capture/model/capture_page.dart';
 import 'package:cardioreg/capture/model/quality.dart';
 import 'package:cardioreg/capture/model/capture_section.dart';
+import 'package:cardioreg/capture/model/capture_settings.dart';
+import 'package:cardioreg/capture/model/page_cover.dart';
 import 'package:cardioreg/capture/model/look.dart';
 import 'package:cardioreg/capture/model/read_job.dart';
 import 'package:cardioreg/capture/model/section_read.dart';
@@ -25,6 +27,7 @@ import 'package:cardioreg/capture/store/rows.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cover_fakes.dart';
 import 'wait.dart';
 
 Map<String, Object?> fixture(String name) =>
@@ -53,6 +56,10 @@ class _FakeProcessor extends PageProcessor {
 /// Reads by returning a fixture; records what it was asked; can be told to fail or to wait.
 class _FakeReader implements PageReader {
   final calls = <CaptureSection>[];
+
+  @override
+  Future<bool> get isSetUp async => true;
+
   PageOutcome? next;
   Completer<void>? hold;
 
@@ -138,9 +145,10 @@ void main() {
       repo = MemoryCaptureRepository();
       vault = await PageVault.open(dir, _MemKeys());
       reader = _FakeReader();
-      queue = ReadQueue(repo, vault, () => reader, retryOffline: const Duration(hours: 1));
-      c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue);
+      queue = ReadQueue(repo, vault, () => reader, painter: const NoPainter(), retryOffline: const Duration(hours: 1));
+      c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue, finder: const NameFinder());
       await c.load();
+      await c.saveSettings(alone);
     });
 
     /// Waits until page checks and reading are finished, or reading is paused by the test.
@@ -232,10 +240,30 @@ void main() {
       await settle();
       expect(c.stateOf(CaptureSection.labs), ReadState.failed);
       expect(c.readOf(CaptureSection.labs)!.failure, ReadFailure.offline);
-      final route = RoutePolicy.builtIn.route('printed')!;
-      final r2 = await const NotSetUpReader()
-          .read(PageRequest(section: CaptureSection.labs, jpeg: Uint8List(0), route: route, tier: route.tier));
-      expect((r2 as PageFailed).failure, ReadFailure.notSetUp);
+      expect(await const NotSetUpReader().isSetUp, isFalse);
+    });
+
+    test('covers: agreed with once, thrown away when the photo is turned or taken again', () async {
+      await c.saveSettings(CaptureSettings.defaults);
+      await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1)]));
+      await settle();
+      CapturePage p() => c.pagesIn(CaptureSection.labs).single;
+      expect((p().cover!.nameFound, p().cover!.checked), (true, false));
+      expect(c.pagesToCover([CaptureSection.labs]), hasLength(1));
+
+      await c.setCover(p().id, const [CoverBox(10, 10, 500, 60)]);
+      expect(p().cover!.boxes, const [CoverBox(10, 10, 500, 60)]);
+      expect(c.pagesToCover([CaptureSection.labs]), isEmpty);
+
+      await c.rotatePage(p().id);
+      await settle();
+      expect(p().cover!.checked, isFalse, reason: 'the boxes no longer lie on the name');
+      expect(c.pagesToCover([CaptureSection.labs]), hasLength(1));
+
+      await c.setCover(p().id, const []);
+      await c.replacePage(p().id, page(9));
+      await settle();
+      expect(p().cover!.checked, isFalse);
     });
 
     test('cancel takes a waiting section out of the line', () async {

@@ -13,7 +13,6 @@ import 'package:cardioreg/capture/model/section_read.dart';
 import 'package:cardioreg/capture/processing/measure.dart';
 import 'package:cardioreg/capture/processing/page_processor.dart';
 import 'package:cardioreg/capture/processing/pixels.dart';
-import 'package:cardioreg/capture/processing/writing_meter.dart';
 import 'package:cardioreg/capture/reading/read_queue.dart';
 import 'package:cardioreg/capture/reading/page_reader.dart';
 import 'package:cardioreg/capture/session/capture_controller.dart';
@@ -30,6 +29,7 @@ import 'package:cardioreg/fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cover_fakes.dart';
 import 'wait.dart';
 
 Map<String, Object?> _fixture(String name) =>
@@ -57,15 +57,15 @@ class _FakeProcessor extends PageProcessor {
 
 class _FixtureReader implements PageReader {
   @override
+  Future<bool> get isSetUp async => true;
+
+  @override
   Future<PageOutcome> read(PageRequest request, {bool Function()? cancelled}) async =>
       PageRead(PageAnswer(_fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs')));
 }
 
 /// A page's letter count is ten times its first byte.
-class _FakeMeter implements WritingMeter {
-  @override
-  Future<int?> letters(Uint8List jpeg) async => jpeg[0] * 10;
-}
+final _finder = NameFinder((page) => page[0] * 10);
 
 void main() {
   setUpAll(() => Fields.loadFromString(File('assets/fields.json').readAsStringSync()));
@@ -78,9 +78,10 @@ void main() {
         dir = await Directory.systemTemp.createTemp('screens_test');
         final repo = MemoryCaptureRepository();
         final vault = await PageVault.open(dir, _MemKeys());
-        queue = ReadQueue(repo, vault, () => _FixtureReader());
-        c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue, meter: _FakeMeter());
+        queue = ReadQueue(repo, vault, () => _FixtureReader(), painter: const NoPainter());
+        c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue, finder: _finder);
         await c.load();
+        await c.saveSettings(alone);
         for (final s in [CaptureSection.labs, CaptureSection.icu]) {
           await c.addPages(s, Stream.fromIterable([IncomingPage(Uint8List.fromList([s.index + 1, 0]), PageSource.scanner)]));
         }

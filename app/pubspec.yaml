@@ -42,7 +42,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/fields.json
-    - assets/reader/routes.json
+    - assets/reader/
+    - assets/reader/prompts/
     - assets/ai/
     - assets/ai/logos/
     - assets/fonts/DejaVuSans.ttf

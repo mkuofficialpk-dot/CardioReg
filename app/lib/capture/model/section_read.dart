@@ -27,6 +27,9 @@ enum ReadFailure {
 
   /// No reader is set up in Settings yet.
   notSetUp('not_set_up'),
+
+  /// Someone has to look at what is covered first. The page has not left the tablet.
+  cover('cover'),
   other('other');
 
   const ReadFailure(this.id);

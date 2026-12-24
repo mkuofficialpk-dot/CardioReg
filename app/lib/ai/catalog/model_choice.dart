@@ -76,6 +76,15 @@ class ModelChoice {
       ai.models.where((m) => m.id == ai.picks[kind]).firstOrNull ?? automatic(ai, kind);
 }
 
+/// One model of one AI, to read a page with.
+class ReaderChoice {
+  const ReaderChoice(this.ai, this.model);
+  final SavedAi ai;
+  final AiModel model;
+  String get id => '${ai.id}/${model.id}';
+  String get name => '${ai.name}, ${model.name}';
+}
+
 /// Which AI reads what, over all the AIs the user added.
 class ReadingPlan {
   const ReadingPlan({this.handwritten, this.printed, this.second});
@@ -83,6 +92,29 @@ class ReadingPlan {
 
   /// Reads an unclear page once more: always a different AI than the one for handwriting.
   final SavedAi? second;
+
+  /// Who reads a page of this kind, best first: the AI for it, then the others in the plan, then what is left of the first
+  /// one. Later ones are for when an earlier one is busy, used up, or not sure.
+  static List<ReaderChoice> order(List<SavedAi> ais, Map<PageKind, String> chosen, PageKind kind) {
+    final plan = ReadingPlan.of(ais, chosen);
+    final first = kind == PageKind.handwritten ? plan.handwritten : plan.printed;
+    final others = [plan.second, plan.handwritten, plan.printed, for (final a in ais) if (a.status.usable) a];
+    final out = <String, ReaderChoice>{};
+    void add(SavedAi? ai, AiModel? model) {
+      if (ai != null && model != null) out.putIfAbsent('${ai.id}/${model.id}', () => ReaderChoice(ai, model));
+    }
+
+    for (final ai in [first, ...others]) {
+      add(ai, ai == null ? null : ModelChoice.inUse(ai, kind));
+    }
+    // A model the user picked for this AI is their choice; its other models are then left alone.
+    if (first != null && first.picks[kind] == null) {
+      for (final m in ModelChoice.ranked(first)) {
+        add(first, m);
+      }
+    }
+    return [...out.values];
+  }
 
   /// [chosen]: the AI the user picked for a kind of page, by id. Without one it is automatic.
   factory ReadingPlan.of(List<SavedAi> ais, Map<PageKind, String> chosen) {

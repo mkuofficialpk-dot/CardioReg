@@ -85,7 +85,6 @@ class PageProcessor {
         return encodeJpeg(Pixels(width, height, 4, out), quality: 90);
       });
 
-  @visibleForTesting
   static Uint8List encodeJpeg(Pixels rgba, {int quality = jpegQuality}) {
     final d = rgba.data;
     final bytes = d.offsetInBytes == 0 && d.lengthInBytes == d.buffer.lengthInBytes ? d : Uint8List.fromList(d);

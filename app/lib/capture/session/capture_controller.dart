@@ -14,7 +14,9 @@ import '../model/capture_page.dart';
 import '../model/capture_section.dart';
 import '../model/capture_session.dart';
 import '../model/capture_settings.dart';
+import '../model/case_facts.dart';
 import '../model/look.dart';
+import '../model/page_cover.dart';
 import '../model/page_ops.dart';
 import '../model/quality.dart';
 import '../model/section_read.dart';
@@ -24,7 +26,8 @@ import '../../fields.dart';
 import '../handoff.dart';
 import '../processing/measure.dart';
 import '../processing/page_processor.dart';
-import '../processing/writing_meter.dart';
+import '../processing/identity_finder.dart';
+import '../processing/text_finder.dart';
 import '../reading/read_queue.dart';
 import '../reading/read_result.dart';
 import '../reading/route_policy.dart';
@@ -40,23 +43,27 @@ class CaptureController extends ChangeNotifier {
     required PageVault vault,
     PageProcessor processor = const PageProcessor(),
     ReadQueue? queue,
-    WritingMeter? meter,
+    TextFinder? finder,
+    this.facts = CaseFacts.none,
     DateTime Function()? clock,
   })  : _repo = repository,
         _vault = vault,
         _processor = processor,
         _readQueue = queue,
-        _meter = meter,
+        _finder = finder,
         _now = clock ?? DateTime.now {
     _readQueue?.addListener(_onQueue);
   }
 
   final String caseId;
+
+  /// Whose file this is, to cover it. Kept in memory only.
+  final CaseFacts facts;
   final CaptureRepository _repo;
   final PageVault _vault;
   final PageProcessor _processor;
   final ReadQueue? _readQueue;
-  final WritingMeter? _meter;
+  final TextFinder? _finder;
   final DateTime Function() _now;
   static const _uuid = Uuid();
 
@@ -101,10 +108,11 @@ class CaptureController extends ChangeNotifier {
           if (p.quality.isPending) _enqueue(p.id);
         }
         await _loadReads();
-        // Pages added before the app could tell print from handwriting.
-        if (_meter != null) {
+        if (_session!.dates != facts.dates && !facts.dates.isEmpty) await _ensureSession(touch: false);
+        // Pages added before the app could tell print from handwriting, or cover names.
+        if (_finder != null) {
           for (final p in _pages) {
-            if (p.printedLetters == null && !isRead(p)) _enqueue(p.id);
+            if ((p.printedLetters == null || p.cover == null) && !isRead(p)) _enqueue(p.id);
           }
         }
       }
@@ -113,10 +121,10 @@ class CaptureController extends ChangeNotifier {
     _notify();
   }
 
-  Future<CaptureSession> _ensureSession() async {
+  Future<CaptureSession> _ensureSession({bool touch = true}) async {
     final now = _now().toUtc();
     final s = _session ?? CaptureSession(id: _uuid.v4(), caseId: caseId, createdAt: now, updatedAt: now);
-    _session = s.copyWith(updatedAt: now);
+    _session = s.copyWith(updatedAt: touch ? now : null, dates: facts.dates.isEmpty ? null : facts.dates);
     await _repo.saveSession(_session!);
     return _session!;
   }
@@ -185,7 +193,7 @@ class CaptureController extends ChangeNotifier {
       await _vault.put(p.originalFile, inc.bytes);
       await _vault.delete([p.lookFile]);
       _thumbs.remove(id);
-      await _save([p.copyWith(quality: QualityReport.pending, hash: '', quarterTurns: 0, printedLetters: () => null, writingChoice: () => null)]);
+      await _save([p.copyWith(quality: QualityReport.pending, hash: '', quarterTurns: 0, printedLetters: () => null, writingChoice: () => null, cover: () => null)]);
       _enqueue(id);
       await _touch();
     }, 'The new photo could not be saved. The old one is kept.');
@@ -268,7 +276,7 @@ class CaptureController extends ChangeNotifier {
         await _vault.put(current.lookFile, look);
         _thumbs[id] = look;
         _lookVersion[id] = lookVersion(id) + 1;
-        await _measureWriting(id, look);
+        await _lookThrough(id, look, current.look, current.quarterTurns);
         debugPrint('Capture: page checked in ${watch.elapsedMilliseconds} ms');
       } catch (e) {
         debugPrint('Capture: page check failed: $e');
@@ -276,19 +284,56 @@ class CaptureController extends ChangeNotifier {
         if (current != null && current.quality.isPending) {
           await _guard(() => _save([current.copyWith(quality: QualityReport.failed)]), null);
         }
+        final left = page(id);
+        if (_finder != null && left != null && left.cover == null) {
+          await _guard(() => _save([left.copyWith(cover: () => const PageCover([]))]), null);
+        }
       }
       _notify();
     }
     _working = false;
   }
 
-  Future<void> _measureWriting(String id, Uint8List look) async {
-    final meter = _meter;
-    if (meter == null || page(id)?.printedLetters != null) return;
-    final letters = await meter.letters(look);
-    final current = page(id);
-    if (letters == null || current == null) return;
-    await _save([current.copyWith(printedLetters: () => letters)]);
+  /// Counts the printed letters and finds what has to be covered. Nothing leaves the tablet.
+  Future<void> _lookThrough(String id, Uint8List look, Look ofLook, int turns) async {
+    final finder = _finder;
+    if (finder == null || (page(id)?.printedLetters != null && page(id)?.cover != null)) return;
+    final text = await finder.words(look);
+    final now = page(id);
+    // Turned or given another look meanwhile: the places would be wrong, and the page is in line again.
+    if (now == null || now.look != ofLook || now.quarterTurns != turns) return;
+    await _save([
+      now.copyWith(
+        printedLetters: text == null ? null : () => text.letters,
+        // Without its words the page is still shown, uncovered, for the user to cover by hand.
+        cover: now.cover != null ? null : () => text == null ? const PageCover([]) : IdentityFinder.find(text, facts),
+      ),
+    ]);
+  }
+
+  // ------------------------------------------------------------------ what is covered
+
+  /// The pages of [sections] someone has to look at before they can be sent. [again]: also those read before.
+  List<CapturePage> pagesToCover(Iterable<CaptureSection> sections, {bool again = false}) => [
+        for (final s in sections)
+          for (final p in pagesIn(s))
+            if ((again || !isRead(p)) && !(p.cover?.mayLeave(alone: !settings.checkCovers) ?? false)) p,
+      ];
+
+  /// Looks through pages that have not been yet.
+  void findCovers(Iterable<CapturePage> pages) {
+    for (final p in pages) {
+      if (p.cover == null) _enqueue(p.id);
+    }
+  }
+
+  /// The user looked at the page and agreed with [boxes].
+  Future<void> setCover(String id, List<CoverBox> boxes) async {
+    final p = page(id);
+    if (p == null) return;
+    await _guard(() => _save([p.copyWith(cover: () => PageCover(boxes, nameFound: p.cover?.nameFound ?? false, checked: true))]),
+        'What you covered could not be saved.');
+    _notify();
   }
 
   // ------------------------------------------------------------------ printed or handwritten
@@ -342,7 +387,7 @@ class CaptureController extends ChangeNotifier {
       await _repo.saveSession(_session!);
       final changed = [
         for (final p in pagesIn(s))
-          if (!p.lookSet && p.look != look) p.copyWith(look: look),
+          if (!p.lookSet && p.look != look) p.copyWith(look: look, cover: () => null),
       ];
       await _save(changed);
       for (final p in changed) {
@@ -359,7 +404,7 @@ class CaptureController extends ChangeNotifier {
     if (p == null || (p.look == look && p.lookSet)) return null;
     final before = (look: p.look, lookSet: p.lookSet);
     await _guard(() async {
-      await _save([p.copyWith(look: look, lookSet: true)]);
+      await _save([p.copyWith(look: look, lookSet: true, cover: () => p.look == look ? p.cover : null)]);
       _enqueue(id);
     }, 'The look could not be changed.');
     _notify();
@@ -371,7 +416,7 @@ class CaptureController extends ChangeNotifier {
     final p = page(id);
     if (p == null) return;
     await _guard(() async {
-      await _save([p.copyWith(look: before.look, lookSet: before.lookSet)]);
+      await _save([p.copyWith(look: before.look, lookSet: before.lookSet, cover: () => null)]);
       _enqueue(id);
     }, 'The look could not be changed back.');
     _notify();
@@ -382,7 +427,7 @@ class CaptureController extends ChangeNotifier {
     final p = page(id);
     if (p == null) return;
     await _guard(() async {
-      await _save([p.copyWith(quarterTurns: p.quarterTurns + 1, printedLetters: () => null)]);
+      await _save([p.copyWith(quarterTurns: p.quarterTurns + 1, printedLetters: () => null, cover: () => null)]);
       _enqueue(id);
       await _touch();
     }, 'The page could not be turned.');
@@ -510,6 +555,9 @@ class CaptureController extends ChangeNotifier {
   }
 
   bool get canRead => _readQueue != null;
+
+  /// False while no AI has been added in Settings.
+  Future<bool> get readerSetUp async => await _readQueue?.readerSetUp ?? false;
   SectionRead? readOf(CaptureSection s) => _reads[s];
   ReadState stateOf(CaptureSection s) => _reads[s]?.state ?? ReadState.notRead;
   (int, int)? progressOf(CaptureSection s) => _session == null ? null : _readQueue?.progress(_session!.id, s);

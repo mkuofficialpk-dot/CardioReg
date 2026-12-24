@@ -372,7 +372,9 @@ class _SectionRow extends StatelessWidget {
         case ReadState.failed:
           sub = 'Couldn\'t read: ${read?.failureText ?? 'something went wrong'}';
           strong = navy ? const Color(0xFFFDA29B) : C.red;
-          if (read?.failure != ReadFailure.notSetUp) trailing = small('Retry', () => c.read(section));
+          if (read?.failure != ReadFailure.notSetUp) {
+            trailing = small(read?.failure == ReadFailure.cover ? 'Check' : 'Retry', onRead);
+          }
         case ReadState.read:
           final fresh = c.newPagesIn(section).length;
           final toCheck = c.toCheckCount(section);

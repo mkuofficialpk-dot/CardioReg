@@ -134,6 +134,42 @@ class AiController extends ChangeNotifier {
   Future<void> setReader(PageKind kind, String? aiId) =>
       _save(_ais, {..._readers}..update(kind, (_) => aiId ?? '', ifAbsent: () => aiId ?? '')..removeWhere((_, id) => id.isEmpty));
 
+  // ------------------------------------------------------------------ reading a page
+
+  /// Who reads a page of this kind, best first. Empty: no AI is added that can.
+  List<ReaderChoice> order(PageKind kind) => ReadingPlan.order(_ais, _readers, kind);
+
+  /// Sends one page to one model and returns its answer. Only the page reader calls this, with covered pages only.
+  /// What went wrong is remembered on the AI, so Settings shows it. Throws [AiException].
+  Future<String> askPage(ReaderChoice by, Uint8List coveredJpeg, String question, Map<String, Object?> schema) async {
+    final key = await _store.key(by.ai.id);
+    if (key == null) throw const AiException(AiProblem.badKey);
+    try {
+      final answer = await _client.ask(by.ai.provider, key, by.model.id, coveredJpeg, question, schema: schema);
+      await _setStatus(by.ai.id, AiStatus.working);
+      return answer;
+    } on AiException catch (e) {
+      final status = switch (e.problem) {
+        AiProblem.badKey => AiStatus.badKey,
+        AiProblem.noCredit => AiStatus.noCredit,
+        AiProblem.limit => AiStatus.limit,
+        _ => null,
+      };
+      if (status != null) await _setStatus(by.ai.id, status);
+      rethrow;
+    }
+  }
+
+  Future<void> _setStatus(String aiId, AiStatus status) async {
+    final ai = byId(aiId);
+    if (ai == null || ai.status == status) return;
+    try {
+      await update(ai.copyWith(status: status));
+    } catch (e) {
+      debugPrint('The state of an AI could not be saved: ${e.runtimeType}'); // the page was read all the same
+    }
+  }
+
   // ------------------------------------------------------------------ keeping model lists new
 
   static const _daily = Duration(hours: 24);

@@ -15,12 +15,14 @@ import 'package:flutter/foundation.dart';
 
 import '../model/capture_page.dart';
 import '../model/capture_section.dart';
+import '../model/case_facts.dart';
 import '../model/page_ops.dart';
 import '../model/read_job.dart';
 import '../model/section_read.dart';
-import '../processing/writing_meter.dart';
+import '../processing/text_finder.dart';
 import '../store/capture_repository.dart';
 import '../store/page_vault.dart';
+import 'covered_page.dart';
 import 'page_reader.dart';
 import 'read_order.dart';
 import 'result_merge.dart';
@@ -33,14 +35,16 @@ class ReadQueue extends ChangeNotifier {
     this._vault,
     this._reader, {
     RoutePolicy? policy,
-    SectionAssembler assembler = const MergeAssembler(),
-    WritingMeter? meter,
+    SectionAssembler assembler = const DatedAssembler(),
+    TextFinder? finder,
+    CoverPainter painter = const JpegCoverPainter(),
     DateTime Function()? clock,
     this.retryOffline = const Duration(seconds: 30),
     this.busyWaits = const [Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 2)],
   })  : policy = policy ?? RoutePolicy.builtIn,
         _assembler = assembler,
-        _meter = meter,
+        _finder = finder,
+        _painter = painter,
         _now = clock ?? DateTime.now;
 
   final CaptureRepository _repo;
@@ -48,7 +52,8 @@ class ReadQueue extends ChangeNotifier {
   final PageReader Function() _reader;
   final RoutePolicy policy;
   final SectionAssembler _assembler;
-  final WritingMeter? _meter;
+  final TextFinder? _finder;
+  final CoverPainter _painter;
   final DateTime Function() _now;
   final Duration retryOffline;
 
@@ -74,6 +79,8 @@ class ReadQueue extends ChangeNotifier {
   bool get isIdle => !_router.running && _lanes.values.every((l) => !l.worker.running);
 
   static String _key(String sessionId, CaptureSection s) => '$sessionId|${s.id}';
+
+  Future<bool> get readerSetUp => _reader().isSetUp;
 
   /// Pages finished and total while a section is being read.
   (int, int)? progress(String sessionId, CaptureSection s) => _progress[_key(sessionId, s)];
@@ -156,7 +163,7 @@ class ReadQueue extends ChangeNotifier {
   }
 
   bool _needsMeasuring(CapturePage p) =>
-      _meter != null && p.printedLetters == null && p.writingChoice == null && !policy.isFixed(p.section);
+      _finder != null && p.printedLetters == null && p.writingChoice == null && !policy.isFixed(p.section);
 
   /// The job with its route, or without one if the page has to be measured first ([_routeNext]).
   ReadJob _routed(ReadJob j, CapturePage p) {
@@ -176,7 +183,7 @@ class ReadQueue extends ChangeNotifier {
     int? letters;
     if (page != null && _needsMeasuring(page)) {
       final bytes = await _bytes(page);
-      if (bytes != null) letters = await _meter?.letters(bytes);
+      if (bytes != null) letters = (await _finder?.words(bytes))?.letters;
     }
     await _locked(() async {
       final current = await _job(job.pageId);
@@ -226,9 +233,14 @@ class ReadQueue extends ChangeNotifier {
     try {
       final bytes = await _bytes(page);
       if (bytes == null) return const PageFailed(ReadFailure.other, 'a photo could not be opened');
+      final reader = _reader();
+      if (!await reader.isSetUp) return PageFailed.notSetUp;
+      final settings = await _repo.settings();
+      final covered = await CoveredPage.make(bytes, page.cover, alone: !settings.checkCovers, painter: _painter);
+      if (covered == null) return const PageFailed(ReadFailure.cover, 'check what is covered first');
       final route = policy.route(job.route) ?? policy.routeFor(page);
-      return await _reader().read(
-        PageRequest(section: job.section, jpeg: bytes, route: route, tier: job.tier!),
+      return await reader.read(
+        PageRequest(section: job.section, page: covered, route: route, tier: job.tier!, dates: await _datesOf(job.sessionId)),
         cancelled: () => ticket.cancelled || _disposed,
       );
     } catch (e, st) {
@@ -340,7 +352,7 @@ class ReadQueue extends ChangeNotifier {
     }
     final result = _assembler.assemble(s, [
       for (final p in pages) byPage[p.id]!.state == JobState.done ? byPage[p.id]!.answer : null,
-    ]);
+    ], await _datesOf(sessionId));
     await _finish(
         r,
         r.copyWith(
@@ -403,6 +415,9 @@ class ReadQueue extends ChangeNotifier {
         for (final p in PageOps.inSection(await _repo.pages(r.sessionId), r.section))
           if (!r.readPageIds.contains(p.id)) p,
       ];
+
+  Future<CaseDates> _datesOf(String sessionId) async =>
+      (await _repo.allSessions()).where((s) => s.id == sessionId).firstOrNull?.dates ?? CaseDates.none;
 
   Future<Uint8List?> _bytes(CapturePage p) async => await _vault.get(p.lookFile) ?? await _vault.get(p.originalFile);
 

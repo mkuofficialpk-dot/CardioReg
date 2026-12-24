@@ -455,12 +455,17 @@ String? drugKey(Object? name) {
   return null;
 }
 
-String? _support(Object? v) {
+/// "Extubated" written in the row for breathing support: the event it means, or null.
+String? tubeEvent(Object? written) => icuSupportOf(written) != null
+    ? null
+    : _eventAliases.entries.where((e) => e.key.endsWith('tubated') && e.value.contains(_k(written))).map((e) => e.key).firstOrNull;
+
+String? icuSupportOf(Object? v) {
   final n = _k(v);
   if (n.isEmpty) return null;
   if (const ['ventilator', 'vent', 'mv', 'intubated', 'ett', 'invasive', 'ippv', 'simv', 'cmv', 'psv', 'cpapett'].contains(n)) return 'Ventilator';
   if (const ['ra', 'roomair', 'air'].contains(n)) return 'Room air';
-  if (const ['oxygen', 'o2', 'nc', 'nasalcannula', 'mask', 'facemask', 'nrb', 'venturi', 'hfnc', 'niv', 'bipap', 'cpap', 'tpiece'].contains(n)) {
+  if (const ['oxygen', 'o2', 'nc', 'nasalcannula', 'mask', 'facemask', 'nrb', 'venturi', 'venti', 'vm', 'hfnc', 'niv', 'bipap', 'cpap', 'tpiece'].contains(n)) {
     return 'Oxygen';
   }
   return null;
@@ -468,9 +473,9 @@ String? _support(Object? v) {
 
 String? _shift(Object? v) {
   final n = _k(v);
-  if (const ['0715', '715', '73', '0703', 'morning', 'm', 'day', '1'].contains(n)) return icuShifts[0];
-  if (const ['1522', '322', '1510', 'evening', 'e', '2'].contains(n)) return icuShifts[1];
-  if (const ['2207', '227', '1007', 'night', 'n', '3'].contains(n)) return icuShifts[2];
+  if (const ['0715', '715', '73', '0703', '07001500', '7001500', '0700to1500', '7am3pm', 'morning', 'm', 'day', '1'].contains(n)) return icuShifts[0];
+  if (const ['1522', '322', '1510', '311', '15002200', '15002300', '1500to2200', '1500to2300', '3pm11pm', 'evening', 'e', '2'].contains(n)) return icuShifts[1];
+  if (const ['2207', '227', '1007', '117', '22000700', '23000700', '2200to0700', '2300to0700', '11pm7am', 'night', 'n', '3'].contains(n)) return icuShifts[2];
   return icuShifts.contains(v?.toString()) ? v.toString() : null;
 }
 
@@ -509,7 +514,9 @@ DateTime? parseSheetTime(Object? raw) {
 Object? _numIn(Object? raw) {
   if (raw == null) return null;
   if (raw is num) return raw == raw.roundToDouble() ? raw.toInt() : raw;
-  final m = RegExp(r'^\s*-?\d+(\.\d+)?').firstMatch(raw.toString());
+  var text = raw.toString().trim();
+  if (RegExp(r'^\d{1,3}(,\d{3})+(\.\d+)?$').hasMatch(text)) text = text.replaceAll(',', ''); // "1,200" is not 1
+  final m = RegExp(r'^\s*-?\d+(\.\d+)?').firstMatch(text);
   if (m == null) return null;
   final n = double.parse(m[0]!.trim());
   return m[1] == null ? n.toInt() : n;
@@ -560,7 +567,7 @@ Map<String, Object?>? normalizeIcu(Object? raw, List<String> problems) {
     } else if (_numIn(v) case final n?) {
       row['v'] = n;
     }
-    if (_support(r['support']) case final s?) row['support'] = s;
+    if (icuSupportOf(r['support']) case final s?) row['support'] = s;
     if (r['support'] != null && row['support'] == null) problems.add('ICU ${fmtT(t)}: support "${r['support']}" not recognised — left out.');
     if (r['drugs'] is Map) {
       final drugs = <String, Object?>{};

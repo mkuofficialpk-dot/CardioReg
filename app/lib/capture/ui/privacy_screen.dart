@@ -37,6 +37,14 @@ class PrivacyScreen extends StatelessWidget {
                       },
                     ),
                     _switch(
+                      'Show me the covers first',
+                      s.checkCovers
+                          ? 'You see what is covered on every page before it is sent to an AI'
+                          : 'You only see the pages where the tablet didn’t find the name',
+                      s.checkCovers,
+                      (v) => controller.saveSettings(controller.settings.copyWith(checkCovers: v)),
+                    ),
+                    _switch(
                       'Remind me a day before',
                       'A note in the record before unread pages are deleted',
                       s.remindDayBefore,

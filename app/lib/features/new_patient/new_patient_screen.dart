@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/services.dart';
+import '../../capture/model/case_facts.dart';
 import '../../capture/ui/capture_entry.dart';
 import '../../domain/domain.dart';
 import '../../fields.dart';
@@ -62,6 +63,7 @@ class _NewPatientScreenState extends State<NewPatientScreen> with UsesServices {
       context,
       caseId: record.id,
       patientLabel: record.name.isNotEmpty ? record.name : 'MR ${record.mrn}',
+      facts: CaseFacts.of(record.data),
       onReview: (h) async {
         final updated = await Navigator.of(context).push<CaseRecord>(MaterialPageRoute(
           builder: (_) => ImportScreen(

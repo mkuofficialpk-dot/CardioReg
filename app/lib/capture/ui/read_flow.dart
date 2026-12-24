@@ -1,5 +1,5 @@
 // Read, with the one-time blur check (decision of 17 Dec 2026: the doctor decides; values from a blurry page come
-// back marked to check). Used by the section screen, the Pages rows and Read all.
+// back marked to check), and the look at what is covered. Used by the section screen, the Pages rows and Read all.
 
 import 'package:flutter/material.dart';
 
@@ -8,6 +8,7 @@ import '../model/capture_section.dart';
 import '../model/quality.dart';
 import '../session/capture_controller.dart';
 import 'add_flow.dart';
+import 'cover_screen.dart';
 import 'sheets.dart';
 
 Future<void> readWithCheck(BuildContext context, CaptureController c, List<CaptureSection> sections) async {
@@ -30,7 +31,23 @@ Future<void> readWithCheck(BuildContext context, CaptureController c, List<Captu
       return;
     }
   }
+  if (!context.mounted || !await coversChecked(context, c, sections)) return;
   for (final s in sections) {
     await c.read(s);
   }
+}
+
+/// Nothing leaves the tablet before someone has seen what is covered (or, if they chose so in Privacy, before the
+/// tablet has found the name itself). False when the user turned back.
+Future<bool> coversChecked(BuildContext context, CaptureController c, List<CaptureSection> sections, {bool again = false}) async {
+  // Without an AI nothing is sent, and the section says what to do.
+  final pages = c.pagesToCover(sections, again: again);
+  if (pages.isEmpty || !await c.readerSetUp) return true;
+  if (!context.mounted) return false;
+  c.findCovers(pages);
+  final done = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
+    fullscreenDialog: true,
+    builder: (_) => CoverScreen(controller: c, pageIds: [for (final p in pages) p.id]),
+  ));
+  return done ?? false;
 }

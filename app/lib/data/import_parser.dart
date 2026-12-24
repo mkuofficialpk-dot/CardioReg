@@ -116,7 +116,9 @@ class ImportParser {
   static Object? number(Object? raw) {
     if (raw is int) return raw;
     if (raw is double) return raw == raw.roundToDouble() ? raw.toInt() : raw;
-    final v = raw.toString().trim();
+    var v = raw.toString().trim();
+    // "25,400" is twenty-five thousand four hundred.
+    if (RegExp(r'^\d{1,3}(,\d{3})+(\.\d+)?(?!\d)').hasMatch(v)) v = v.replaceAllMapped(RegExp(r'(\d),(?=\d{3})'), (m) => m[1]!);
     final m = RegExp(r'^-?\d+(\.\d+)?').firstMatch(v);
     if (m == null) return null;
     final rest = v.substring(m.end).trim();
@@ -166,6 +168,9 @@ class ImportParser {
     if (values.isEmpty && icu == null) throw ImportError('No usable values were found in the copied text.');
     return ImportResult(values, problems, uncertain, notes, icu: icu);
   }
+
+  /// One value cleaned for its field, or null with the reason added to [problems].
+  static Object? value(FieldDef f, Object raw, List<String> problems) => _value(f.label, f.type, f.opts, f.cols, raw, problems);
 
   static Object? _value(String label, String type, List<String>? opts, List<FieldCol>? cols, Object raw, List<String> problems) {
     switch (type) {

@@ -18,11 +18,17 @@ import 'ai_problem.dart';
 import 'ai_wire_format.dart';
 
 class AiClient {
-  AiClient({http.Client Function()? connect, this.listTimeout = const Duration(seconds: 20), this.readTimeout = const Duration(seconds: 90)})
+  AiClient({http.Client Function()? connect, this.listTimeout = const Duration(seconds: 20), this.readTimeout = const Duration(seconds: 90), this.pageTimeout = const Duration(minutes: 3)})
       : _connect = connect ?? http.Client.new;
 
   final http.Client Function() _connect;
   final Duration listTimeout, readTimeout;
+
+  /// A full ICU sheet takes a strong model a while.
+  final Duration pageTimeout;
+
+  /// Models that refused to be held to a form. They are asked in words only.
+  final Set<String> _wordsOnly = {};
 
   /// The models this key can use, as the AI itself lists them. Also proves that the key is right.
   Future<List<AiModel>> listModels(AiProvider p, String key) async {
@@ -40,10 +46,23 @@ class AiClient {
   }
 
   /// Sends one page and a question about it, and returns the AI's answer as text.
-  Future<String> ask(AiProvider p, String key, String model, Uint8List jpeg, String question) async {
-    final format = WireFormat.of(p.wire);
-    final body = await _send(p, 'POST', format.askPath(model), key,
-        aboutModel: true, timeout: readTimeout, body: format.question(model, base64Encode(jpeg), question));
+  /// [schema]: the form the answer must have.
+  Future<String> ask(AiProvider p, String key, String model, Uint8List jpeg, String question, {Map<String, Object?>? schema}) async {
+    final format = WireFormat.of(p.wire), picture = base64Encode(jpeg), name = '${p.base} $model';
+    Future<Map<String, Object?>> send({required bool strict}) => _send(p, 'POST', format.askPath(model), key,
+        aboutModel: true,
+        timeout: schema == null ? readTimeout : pageTimeout,
+        body: strict ? format.question(model, picture, question, schema: schema, extra: p.ask) : format.question(model, picture, question));
+
+    Map<String, Object?> body;
+    try {
+      body = await send(strict: schema != null && !_wordsOnly.contains(name));
+    } on AiException catch (e) {
+      // "I don't know this setting": every company has its own, and not every model takes them.
+      if (schema == null || _wordsOnly.contains(name) || e.problem != AiProblem.other) rethrow;
+      body = await send(strict: false);
+      _wordsOnly.add(name);
+    }
     final text = _understood(() => format.answer(body));
     if (text.trim().isEmpty) throw const AiException(AiProblem.cannotRead);
     return text;

@@ -1,0 +1,90 @@
+{
+ "page_type": "lab_report",
+ "fields": [
+  {
+   "key": "hb",
+   "value": "11.8",
+   "as_written": "Haemoglobin 11.8 g/dL",
+   "box": [
+    170,
+    60,
+    195,
+    640
+   ]
+  },
+  {
+   "key": "tlc",
+   "value": "8.4",
+   "as_written": "TLC 8.4",
+   "box": [
+    210,
+    60,
+    235,
+    640
+   ]
+  },
+  {
+   "key": "platelets",
+   "value": "245",
+   "as_written": "Platelets 245",
+   "box": [
+    250,
+    60,
+    275,
+    640
+   ]
+  },
+  {
+   "key": "creatinine",
+   "value": "1.8",
+   "as_written": "Creatinine 1.8 mg/dL",
+   "box": [
+    290,
+    60,
+    315,
+    640
+   ]
+  },
+  {
+   "key": "hba1c",
+   "value": "7.9",
+   "as_written": "HbA1c 7.9 %",
+   "box": [
+    330,
+    60,
+    355,
+    640
+   ],
+   "unsure": true
+  },
+  {
+   "key": "bilirubin",
+   "value": "0.8",
+   "as_written": "Bilirubin 0.8",
+   "box": [
+    410,
+    60,
+    435,
+    640
+   ]
+  },
+  {
+   "key": "inr_preop",
+   "value": "1.1",
+   "as_written": "INR 1.1",
+   "box": [
+    450,
+    60,
+    475,
+    640
+   ]
+  },
+  {
+   "key": "mrn",
+   "value": "XXXXXX",
+   "as_written": "MR: XXXXXX"
+  }
+ ],
+ "unreadable": [],
+ "notes": "Synthetic page."
+}

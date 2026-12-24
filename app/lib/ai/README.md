@@ -1,7 +1,8 @@
 # AI for reading
 
 Settings › AI for reading: the AIs that may read photographed pages, their keys, and which model reads what.
-**The page reader is not connected to it yet.** Until it is, a key is only used for the sample page and the model list.
+The page reader (`lib/reader/`) asks through `AiController.askPage`; nothing else sends pages. This module knows nothing
+about patients or pages: it gets a picture that is already covered, a question, and the form the answer must have.
 
 | Folder | What it does |
 | --- | --- |
@@ -16,8 +17,8 @@ Settings › AI for reading: the AIs that may read photographed pages, their key
 ## Rules
 - A key is only in secure storage. It is sent only to that AI's own https address, and redirects are not followed. It is
   never shown again, logged, or put in an address or an error.
-- Nothing about a patient may be sent before name, MR number, phone and CNIC are covered on the device. The page reader
-  must do this; the settings screen already promises it.
+- Nothing about a patient may be sent before name, MR number, phone and CNIC are covered on the device. The capture
+  module does this: a `PageRequest` only takes a `CoveredPage`, and only `CoveredPage.make` can make one.
 - Automatic picks the strongest model for handwriting and the next one for print. Free models go before paid ones.
 - A new model is used by Automatic only after it read at least 10 of the 12 sample values.
 - Whether a model is free or reads photos is never guessed. If it isn't known, the list says so.

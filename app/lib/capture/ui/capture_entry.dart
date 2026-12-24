@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../capture_module.dart';
 import '../handoff.dart';
+import '../model/case_facts.dart';
 import '../session/capture_controller.dart';
 import 'pages_screen.dart';
 
@@ -11,11 +12,13 @@ class CaptureEntry {
   const CaptureEntry._();
 
   /// Opens the Pages list for a record. If the module cannot open, says why; the app is not affected.
+  /// [facts]: the names and numbers to cover on every page, and the dates that place a result before or after surgery.
   /// [onReview] shows the app's Import review for the values (design v4 screen 40) and says whether they were added.
   static Future<void> open(
     BuildContext context, {
     required String caseId,
     required String patientLabel,
+    CaseFacts facts = CaseFacts.none,
     CaptureReview? onReview,
   }) async {
     final module = CaptureModule.instance;
@@ -33,7 +36,7 @@ class CaptureEntry {
     }
     if (!context.mounted) return;
     final controller = CaptureController(
-        caseId: caseId, repository: module.repository, vault: module.vault, queue: module.queue, meter: module.meter);
+        caseId: caseId, facts: facts, repository: module.repository, vault: module.vault, queue: module.queue, finder: module.finder);
     controller.load();
     int? deleted;
     try {

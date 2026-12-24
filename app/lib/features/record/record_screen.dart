@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/services.dart';
 import '../../capture/handoff.dart';
+import '../../capture/model/case_facts.dart';
 import '../../capture/ui/capture_entry.dart';
 import '../../capture/ui/pending_note.dart';
 import '../../data/icu.dart' show icuFilledKeys;
@@ -120,7 +121,7 @@ class _RecordScreenState extends State<RecordScreen> with UsesServices {
     await model.flush();
     if (!mounted) return;
     final r = model.record;
-    await CaptureEntry.open(context, caseId: r.id, patientLabel: r.name.isNotEmpty ? r.name : 'MR ${r.mrn}', onReview: _review);
+    await CaptureEntry.open(context, caseId: r.id, patientLabel: r.name.isNotEmpty ? r.name : 'MR ${r.mrn}', facts: CaseFacts.of(r.data), onReview: _review);
     if (mounted) setState(() => _captured++);
   }
 

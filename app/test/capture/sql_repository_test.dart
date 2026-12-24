@@ -3,7 +3,9 @@
 import 'package:cardioreg/capture/model/capture_page.dart';
 import 'package:cardioreg/capture/model/capture_section.dart';
 import 'package:cardioreg/capture/model/capture_session.dart';
+import 'package:cardioreg/capture/model/case_facts.dart';
 import 'package:cardioreg/capture/model/look.dart';
+import 'package:cardioreg/capture/model/page_cover.dart';
 import 'package:cardioreg/capture/model/quality.dart';
 import 'package:cardioreg/capture/model/read_job.dart';
 import 'package:cardioreg/capture/model/section_read.dart';
@@ -98,7 +100,7 @@ void main() {
         onCreate: (db, _) async {
           for (final sql in SqlCaptureRepository.createStatements) {
             if (sql == SqlCaptureRepository.readJobsTable) continue;
-            await db.execute(sql.replaceAll('      printed_letters INTEGER,\n      writing TEXT,\n', ''));
+            await db.execute(sql.replaceAll('      printed_letters INTEGER,\n      writing TEXT,\n      cover TEXT,\n', '').replaceAll(",\n      dates TEXT NOT NULL DEFAULT '{}'", ''));
           }
         });
     await db.insert('capture_sessions',
@@ -107,12 +109,17 @@ void main() {
       'id': 'p', 'session_id': 's', 'section': 'labs', 'position': 0, 'source': 'scanner', 'look': 'enhanced',
       'state': 'added', 'created_at': '$now', //
     });
-    await SqlCaptureRepository.upgrade(db, 2, 3);
+    await SqlCaptureRepository.upgrade(db, 2, SqlCaptureRepository.schemaVersion);
     repo = SqlCaptureRepository.on(db);
     final p = (await repo.pages('s')).single;
     expect((p.printedLetters, p.writingChoice), (null, null));
-    await repo.savePages([p.copyWith(printedLetters: () => 5)]);
+    await repo.savePages([p.copyWith(printedLetters: () => 5, cover: () => const PageCover([CoverBox(1, 2, 3, 4)], checked: true))]);
     await repo.saveReadJobs([job]);
     expect((await repo.pages('s')).single.printedLetters, 5);
+    expect((await repo.pages('s')).single.cover!.boxes, const [CoverBox(1, 2, 3, 4)]);
+    final session = (await repo.allSessions()).single;
+    await repo.saveSession(session.copyWith(dates: const CaseDates(surgery: '2026-12-05')));
+    expect((await repo.allSessions()).single.dates.surgery, '2026-12-05');
+    expect(await repo.pages('s'), hasLength(1), reason: 'saving a session never touches its pages');
   });
 }

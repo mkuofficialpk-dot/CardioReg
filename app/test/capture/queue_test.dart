@@ -10,11 +10,11 @@ import 'package:cardioreg/capture/model/capture_page.dart';
 import 'package:cardioreg/capture/model/capture_section.dart';
 import 'package:cardioreg/capture/model/capture_session.dart';
 import 'package:cardioreg/capture/model/look.dart';
+import 'package:cardioreg/capture/model/page_cover.dart';
 import 'package:cardioreg/capture/model/quality.dart';
 import 'package:cardioreg/capture/model/read_job.dart';
 import 'package:cardioreg/capture/model/section_read.dart';
 import 'package:cardioreg/capture/model/writing.dart';
-import 'package:cardioreg/capture/processing/writing_meter.dart';
 import 'package:cardioreg/capture/reading/page_reader.dart';
 import 'package:cardioreg/capture/reading/read_queue.dart';
 import 'package:cardioreg/capture/reading/read_result.dart';
@@ -23,6 +23,7 @@ import 'package:cardioreg/capture/store/page_vault.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cover_fakes.dart';
 import 'wait.dart';
 
 class _MemKeys implements VaultKeyStore {
@@ -33,22 +34,20 @@ class _MemKeys implements VaultKeyStore {
   Future<void> write(List<int> k) async => key = k;
 }
 
-class _Meter implements WritingMeter {
-  @override
-  Future<int?> letters(Uint8List jpeg) async => jpeg.first * 10;
-}
-
 /// Every read waits until the test answers it.
 class _Reader implements PageReader {
   final open = <int, Completer<PageOutcome>>{};
   final log = <(int, ReadTier)>[];
+
+  @override
+  Future<bool> get isSetUp async => true;
 
   /// Answers at once when set.
   PageOutcome Function(int page, ReadTier tier)? auto;
 
   @override
   Future<PageOutcome> read(PageRequest request, {bool Function()? cancelled}) {
-    final n = request.jpeg.first;
+    final n = request.page.jpeg.first;
     log.add((n, request.tier));
     final now = auto;
     if (now != null) return Future.value(now(n, request.tier));
@@ -81,7 +80,7 @@ void main() {
 
   ReadQueue newQueue({List<Duration> busyWaits = const [Duration.zero, Duration.zero]}) => ReadQueue(
         repo, vault, () => reader,
-        meter: _Meter(), busyWaits: busyWaits, retryOffline: const Duration(milliseconds: 20), //
+        finder: NameFinder((page) => page.first * 10), painter: const NoPainter(), busyWaits: busyWaits, retryOffline: const Duration(milliseconds: 20), //
       );
 
   setUp(() async {
@@ -111,6 +110,7 @@ void main() {
         quality: QualityReport.pending,
         state: PageState.added,
         createdAt: DateTime.utc(2026, 12, 24),
+        cover: const PageCover([], checked: true),
       );
       await repo.savePages([p]);
       await vault.put(p.originalFile, Uint8List.fromList([n]));
@@ -314,5 +314,21 @@ void main() {
     await waitUntil(() => queue.isIdle, 'the queue to rest');
     expect(await repo.allSectionReads(), isEmpty);
     expect(await repo.readJobs(), isEmpty);
+  });
+
+  test('a page whose covers nobody has seen stays on the tablet; the others are read', () async {
+    await add(labs, [90, 91]);
+    final page = (await repo.pages('s')).last;
+    await repo.savePages([page.copyWith(cover: () => const PageCover([], nameFound: true))]);
+    reader.auto = (n, _) => _ok(n);
+    await queue.enqueue('s', labs);
+    await untilState(labs, ReadState.failed);
+    expect((await section(labs)).failure, ReadFailure.cover);
+    expect(reader.log, [(90, ReadTier.fast)]);
+    // Seen and agreed with: only the page that was left is read.
+    await repo.savePages([page.copyWith(cover: () => const PageCover([], checked: true))]);
+    await queue.enqueue('s', labs);
+    await untilState(labs, ReadState.read);
+    expect(reader.log, [(90, ReadTier.fast), (91, ReadTier.fast)]);
   });
 }

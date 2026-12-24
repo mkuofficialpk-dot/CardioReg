@@ -23,7 +23,7 @@ class SqlCaptureRepository implements CaptureRepository {
   @visibleForTesting
   SqlCaptureRepository.on(this._db);
 
-  static const schemaVersion = 3;
+  static const schemaVersion = 4;
 
   static Future<SqlCaptureRepository> open({required String path, required String password}) async {
     final db = await openDatabase(
@@ -57,7 +57,11 @@ class SqlCaptureRepository implements CaptureRepository {
       await db.execute('ALTER TABLE capture_pages ADD COLUMN writing TEXT');
       await db.execute(readJobsTable);
     }
-    // Later versions add their steps here: if (from < 4) { ... }
+    if (from < 4) {
+      await db.execute('ALTER TABLE capture_pages ADD COLUMN cover TEXT');
+      await db.execute("ALTER TABLE capture_sessions ADD COLUMN dates TEXT NOT NULL DEFAULT '{}'");
+    }
+    // Later versions add their steps here: if (from < 5) { ... }
   }
 
   /// Public so a test can check the statements are valid SQL.
@@ -69,7 +73,8 @@ class SqlCaptureRepository implements CaptureRepository {
       updated_at TEXT NOT NULL,
       state TEXT NOT NULL,
       reminded_at TEXT,
-      looks TEXT NOT NULL DEFAULT '{}')''',
+      looks TEXT NOT NULL DEFAULT '{}',
+      dates TEXT NOT NULL DEFAULT '{}')''',
     'CREATE INDEX capture_sessions_case ON capture_sessions(case_id, state)',
     '''CREATE TABLE capture_pages(
       id TEXT PRIMARY KEY,
@@ -86,6 +91,7 @@ class SqlCaptureRepository implements CaptureRepository {
       turns INTEGER NOT NULL DEFAULT 0,
       printed_letters INTEGER,
       writing TEXT,
+      cover TEXT,
       created_at TEXT NOT NULL)''',
     'CREATE INDEX capture_pages_session ON capture_pages(session_id, section, position)',
     '''CREATE TABLE capture_settings(

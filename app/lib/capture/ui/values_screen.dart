@@ -38,7 +38,8 @@ class ValuesScreen extends StatelessWidget {
       no: 'Cancel',
       yes: 'Read again',
     );
-    if (ok == true) await c.readAgain(section);
+    if (ok != true || !context.mounted || !await coversChecked(context, c, [section], again: true)) return;
+    await c.readAgain(section);
   }
 
   @override

@@ -1,0 +1,160 @@
+{
+  "_about": "What is asked on each kind of page, and which numbers are converted. The same words as the reader lab's catalog/rules.json, so both read alike.",
+  "identity_fields": [
+    "mrn",
+    "name",
+    "guardian",
+    "phone"
+  ],
+  "page_types": {
+    "clinic_note": {
+      "label": "Clinic / admission note (handwritten)",
+      "sections": [
+        "demo",
+        "risk",
+        "scores",
+        "echo"
+      ],
+      "icu": false
+    },
+    "lab_report": {
+      "label": "Lab report (printed)",
+      "sections": [
+        "risk"
+      ],
+      "icu": false
+    },
+    "echo_report": {
+      "label": "Echo report",
+      "sections": [
+        "echo"
+      ],
+      "icu": false
+    },
+    "cath_report": {
+      "label": "Angiography / cath report",
+      "sections": [
+        "scores"
+      ],
+      "icu": false
+    },
+    "op_note": {
+      "label": "Operation note",
+      "sections": [
+        "op",
+        "cabg",
+        "valve",
+        "blood"
+      ],
+      "icu": false
+    },
+    "perfusion_record": {
+      "label": "Perfusion record",
+      "sections": [
+        "cpb",
+        "cabg",
+        "blood"
+      ],
+      "icu": false
+    },
+    "icu_flow_sheet": {
+      "label": "ICU flow sheet",
+      "sections": [],
+      "icu": true
+    },
+    "discharge_summary": {
+      "label": "Discharge summary",
+      "sections": [
+        "demo",
+        "postop",
+        "ac",
+        "blood"
+      ],
+      "icu": false,
+      "extra_fields": [
+        "diabetes",
+        "hypertension",
+        "smoking",
+        "dyslipidemia",
+        "ckd",
+        "copd",
+        "cva",
+        "prior_mi",
+        "prior_pci",
+        "surgery_date",
+        "procedure_category",
+        "procedure_details"
+      ]
+    },
+    "followup_note": {
+      "label": "Follow-up / clinic visit",
+      "sections": [
+        "fu",
+        "ac"
+      ],
+      "icu": false
+    },
+    "other": {
+      "label": "Other / not sure",
+      "sections": [
+        "demo",
+        "risk",
+        "scores",
+        "echo",
+        "op",
+        "cabg",
+        "valve",
+        "cpb",
+        "blood",
+        "postop",
+        "ac",
+        "fu"
+      ],
+      "icu": true
+    }
+  },
+  "dated_page_types": [
+    "lab_report"
+  ],
+  "unit_rules": {
+    "_about": "Code converts a number copied as written into CardioReg's unit. only a size test is used (unit words on reports are unreliable); if_at_least / if_below: a value that can only be the other unit.",
+    "tlc": {
+      "from": "/cmm",
+      "to": "×10⁹/L",
+      "factor": 0.001,
+      "if_at_least": 1000
+    },
+    "platelets": {
+      "from": "/cmm",
+      "to": "×10⁹/L",
+      "factor": 0.001,
+      "if_at_least": 2000
+    },
+    "lvedd": {
+      "from": "cm",
+      "to": "mm",
+      "factor": 10,
+      "if_below": 10
+    },
+    "lvesd": {
+      "from": "cm",
+      "to": "mm",
+      "factor": 10,
+      "if_below": 10
+    },
+    "la_size": {
+      "from": "cm",
+      "to": "mm",
+      "factor": 10,
+      "if_below": 10
+    }
+  },
+  "max_dose": {
+    "norad": 1.0,
+    "adr": 1.0,
+    "dobu": 20,
+    "dopa": 20,
+    "vaso": 0.004,
+    "milri": 1.0
+  }
+}

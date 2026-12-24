@@ -1,5 +1,6 @@
 import 'capture_section.dart';
 import 'look.dart';
+import 'page_cover.dart';
 import 'quality.dart';
 import 'writing.dart';
 
@@ -50,6 +51,7 @@ class CapturePage {
     this.quarterTurns = 0,
     this.printedLetters,
     this.writingChoice,
+    this.cover,
   });
 
   final String id;
@@ -77,6 +79,10 @@ class CapturePage {
   /// The user said how the page is written; null while it follows what was measured.
   final Writing? writingChoice;
 
+  /// What is blacked out before the page is sent; null until the page has been looked through. Belongs to the look
+  /// and turn it was made for.
+  final PageCover? cover;
+
   /// Image hash for the repeat check (64 hex characters), null until measured.
   final String? hash;
 
@@ -87,7 +93,7 @@ class CapturePage {
   String get originalFile => '$id.orig';
   String get lookFile => '$id.look';
 
-  /// The last two take a function so that null can be set: `printedLetters: () => null`.
+  /// The last three take a function so that null can be set: `printedLetters: () => null`.
   CapturePage copyWith({
     CaptureSection? section,
     int? position,
@@ -99,6 +105,7 @@ class CapturePage {
     int? quarterTurns,
     int? Function()? printedLetters,
     Writing? Function()? writingChoice,
+    PageCover? Function()? cover,
   }) =>
       CapturePage(
         id: id,
@@ -116,6 +123,7 @@ class CapturePage {
         quarterTurns: (quarterTurns ?? this.quarterTurns) % 4,
         printedLetters: printedLetters == null ? this.printedLetters : printedLetters(),
         writingChoice: writingChoice == null ? this.writingChoice : writingChoice(),
+        cover: cover == null ? this.cover : cover(),
       );
 
   @override
@@ -130,7 +138,8 @@ class CapturePage {
       other.lookSet == lookSet &&
       other.quarterTurns == quarterTurns &&
       other.printedLetters == printedLetters &&
-      other.writingChoice == writingChoice;
+      other.writingChoice == writingChoice &&
+      other.cover == cover;
 
   @override
   int get hashCode => Object.hash(id, section, position, look, state, hash);

@@ -8,6 +8,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:cardioreg/capture/model/capture_section.dart';
+import 'package:cardioreg/capture/ui/cover_screen.dart';
+import 'package:cardioreg/capture/model/page_cover.dart';
+import 'package:cardioreg/capture/model/capture_settings.dart';
 import 'package:cardioreg/capture/model/look.dart';
 import 'package:cardioreg/capture/model/quality.dart';
 import 'package:cardioreg/capture/model/section_read.dart';
@@ -35,6 +38,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'cover_fakes.dart';
 import 'wait.dart';
 
 const _shots = String.fromEnvironment('SHOTS');
@@ -71,6 +75,10 @@ class _Processor extends PageProcessor {
 class _Reader implements PageReader {
   Set<CaptureSection> slow = {}, failing = {}, offline = {};
   final _answered = <CaptureSection>{};
+
+  @override
+  Future<bool> get isSetUp async => true;
+
 
   @override
   Future<PageOutcome> read(PageRequest request, {bool Function()? cancelled}) async {
@@ -182,9 +190,10 @@ void main() {
           final repo = MemoryCaptureRepository();
           final vault = await PageVault.open(dir, _MemKeys());
           reader = _Reader();
-          queue = ReadQueue(repo, vault, () => reader);
-          c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _Processor(), queue: queue);
+          queue = ReadQueue(repo, vault, () => reader, painter: const NoPainter());
+          c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _Processor(), queue: queue, finder: const NameFinder());
           await c.load();
+          await c.saveSettings(alone);
         });
       }
 
@@ -295,6 +304,55 @@ void main() {
         scannerNotReady(nav.currentContext!, 'details').ignore();
         await shot(t, 's12-scanner');
         nav.currentState!.pop();
+        await finish(t);
+      });
+
+      testWidgets('checking what is covered', (t) async {
+        await start(t);
+        await t.runAsync(() => c.saveSettings(CaptureSettings.defaults));
+        await add(t, CaptureSection.labs, [1, 1]);
+        await openSection(t, CaptureSection.labs);
+        await t.tap(find.text('Read 2 pages'));
+        Future<void> shown() async {
+          for (var i = 0; i < 6; i++) {
+            await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 30)));
+            await t.pump(const Duration(milliseconds: 200));
+          }
+        }
+
+        List<CoverBox> boxes() => t.widget<CoverCanvas>(find.byType(CoverCanvas)).boxes;
+        await shown();
+        await shot(t, 's50-cover');
+        final found = boxes();
+        expect(found, hasLength(1), reason: 'the tablet found the name');
+
+        // Draw over a line, take it back, draw again, and take away the first one with a tap.
+        final page = t.getCenter(find.byType(CoverCanvas));
+        await t.dragFrom(page, const Offset(90, 40));
+        await shown();
+        expect(boxes(), hasLength(2));
+        await t.tap(find.byTooltip('Undo'));
+        await shown();
+        expect(boxes(), found);
+        await t.dragFrom(page, const Offset(90, 40));
+        await shown();
+        await shot(t, 's51-cover-drawn');
+        await t.tapAt(page + const Offset(70, 30));
+        await shown();
+        expect(boxes(), found);
+
+        expect(c.stateOf(CaptureSection.labs), ReadState.notRead, reason: 'nothing is read before every page is agreed with');
+        await t.tap(find.text('All covered, next page'));
+        await shown();
+        await t.tap(find.text('All covered, read them'));
+        await shown();
+        expect(find.byType(CoverScreen), findsNothing);
+        // Started by the tap, so the reading moves on with the frames.
+        for (var i = 0; i < 20 && c.stateOf(CaptureSection.labs) != ReadState.read; i++) {
+          await shown();
+        }
+        expect(c.stateOf(CaptureSection.labs), ReadState.read);
+        await shown();
         await finish(t);
       });
 
