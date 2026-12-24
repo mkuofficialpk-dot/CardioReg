@@ -1,0 +1,133 @@
+{
+ "_about": "Made-up operation reading as in the design (no patient data).",
+ "cardioreg": {
+  "graft_list": [
+   {
+    "conduit": "LIMA",
+    "target": "LAD",
+    "config": "Single"
+   },
+   {
+    "conduit": "SVG",
+    "target": "OM",
+    "config": "Single"
+   },
+   {
+    "conduit": "SVG",
+    "target": "PDA",
+    "config": "Single"
+   }
+  ],
+  "cpb_time": 94,
+  "xclamp_time": 62,
+  "lowest_temp": 32,
+  "blood_units": 2,
+  "tranexamic": "Yes"
+ },
+ "evidence": {
+  "values": {
+   "graft_list": {
+    "status": "red",
+    "reasons": [
+     "reader unsure of the third target"
+    ],
+    "sources": [
+     {
+      "page": 1,
+      "as_written": "SVG-PDA?",
+      "box": [
+       400,
+       70,
+       440,
+       640
+      ]
+     }
+    ]
+   },
+   "cpb_time": {
+    "status": "amber",
+    "reasons": [],
+    "sources": [
+     {
+      "page": 2,
+      "as_written": "CPB 94 min",
+      "box": [
+       400,
+       70,
+       440,
+       640
+      ]
+     }
+    ]
+   },
+   "xclamp_time": {
+    "status": "amber",
+    "reasons": [],
+    "sources": [
+     {
+      "page": 2,
+      "as_written": "AXC 62",
+      "box": [
+       400,
+       70,
+       440,
+       640
+      ]
+     }
+    ]
+   },
+   "lowest_temp": {
+    "status": "amber",
+    "reasons": [],
+    "sources": [
+     {
+      "page": 2,
+      "as_written": "32°C",
+      "box": [
+       400,
+       70,
+       440,
+       640
+      ]
+     }
+    ]
+   },
+   "blood_units": {
+    "status": "amber",
+    "reasons": [],
+    "sources": [
+     {
+      "page": 1,
+      "as_written": "2 pints PRBC",
+      "box": [
+       400,
+       70,
+       440,
+       640
+      ]
+     }
+    ]
+   },
+   "tranexamic": {
+    "status": "amber",
+    "reasons": [],
+    "sources": [
+     {
+      "page": 1,
+      "as_written": "TXA 1 g",
+      "box": [
+       400,
+       70,
+       440,
+       640
+      ]
+     }
+    ]
+   }
+  },
+  "unreadable": [],
+  "icu_rows": [],
+  "warnings": [],
+  "problems": []
+ }
+}

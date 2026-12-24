@@ -4,10 +4,10 @@
 
 import 'package:flutter/material.dart';
 
-import '../../theme.dart';
 import '../capture_module.dart';
 import '../model/cleanup_policy.dart';
-import 'kit/capture_tokens.dart';
+import 'kit/capture_theme.dart';
+import 'widgets.dart';
 
 class CapturePendingNote extends StatefulWidget {
   const CapturePendingNote({super.key, required this.caseId, required this.onContinue, this.version = 0});
@@ -58,26 +58,12 @@ class _CapturePendingNoteState extends State<CapturePendingNote> {
         builder: (context, snap) {
           final text = snap.data;
           if (text == null) return const SizedBox.shrink();
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+          return CaptureTheme(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.photo_camera_outlined, size: 18, color: C.ink3)),
-                const SizedBox(width: 8),
-                Expanded(child: Text(text, style: const TextStyle(fontSize: 14, color: C.ink2, height: 1.4))),
-              ]),
-              const SizedBox(height: 8),
+              QuietNote(Icons.photo_camera_outlined, text),
               Padding(
-                padding: const EdgeInsets.only(left: 26),
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: CaptureTokens.tonal,
-                    foregroundColor: CaptureTokens.tonalInk,
-                    minimumSize: const Size(120, 44),
-                  ),
-                  onPressed: widget.onContinue,
-                  child: const Text('Continue'),
-                ),
+                padding: const EdgeInsets.only(left: 31, bottom: 14),
+                child: SoftButton(small: true, label: 'Continue', onPressed: widget.onContinue),
               ),
             ]),
           );

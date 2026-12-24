@@ -311,6 +311,23 @@ void main() {
       final after = c.icuOf(CaptureSection.icu)!;
       expect((after['readings'] as List).every((r) => (r as Map)['ok'] == true), isTrue);
     });
+
+    test('an ICU row deleted or moved in the grid is not brought back by the reading', () async {
+      await c.addPages(CaptureSection.icu, Stream.fromIterable([page(1)]));
+      await settle();
+      await c.read(CaptureSection.icu);
+      await settle();
+      List<Object?> times() => [for (final r in c.icuOf(CaptureSection.icu)!['readings'] as List) (r as Map)['t']];
+      final icu = c.icuOf(CaptureSection.icu)!;
+      final rows = [for (final r in icu['readings'] as List) (r as Map).cast<String, Object?>()];
+      expect(rows.length, greaterThan(1));
+      final moved = {...rows.last, 't': '2020-01-02 03:00'};
+      await c.setIcu(CaptureSection.icu, {...icu, 'readings': [...rows.sublist(1, rows.length - 1), moved]});
+      expect(times(), hasLength(rows.length - 1));
+      expect(times(), isNot(contains(rows.first['t'])));
+      expect(times(), isNot(contains(rows.last['t'])));
+      expect(times(), contains('2020-01-02 03:00'));
+    });
   });
 
   test('a section reading survives a save and load', () {

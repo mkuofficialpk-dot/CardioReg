@@ -114,7 +114,7 @@ class _SectionScreenState extends State<SectionScreen> {
       context,
       title: ids.length == 1 ? 'Move page ${numbers.first} to' : 'Move ${ids.length} pages to',
       from: section,
-      counts: {for (final s in CaptureSection.values) s: c.pagesIn(s).length},
+      counts: ids.length == 1 ? null : {for (final s in CaptureSection.values) s: c.pagesIn(s).length},
     );
     if (target == null || !mounted) return;
     setState(() => _selected = null);
@@ -185,11 +185,9 @@ class _SectionScreenState extends State<SectionScreen> {
       final other = all.where((p) => !p.quality.isPending && p.quality.issues.isNotEmpty).length - blurry;
       sub = '${Copy.pages(all.length)}, ${checking > 0 ? 'checking' : blurry > 0 ? '$blurry blurry' : other > 0 ? '$other to look at' : 'all sharp'}';
     }
-    return AppBar(
-      backgroundColor: C.bg,
-      surfaceTintColor: Colors.transparent,
-      titleSpacing: 0,
-      title: TitleWithSub(section.title, sub),
+    return CaptureBar(
+      title: section.title,
+      sub: sub,
       actions: [
         if (all.isNotEmpty && !_newView)
           PopupMenuButton<String>(
@@ -201,10 +199,9 @@ class _SectionScreenState extends State<SectionScreen> {
               if (v == 'tips') photoTips(context);
             },
             itemBuilder: (_) => [
-              if (section == CaptureSection.notSure)
-                const PopupMenuItem(value: 'sort', height: 52, child: Text('Sort pages into sections')),
-              const PopupMenuItem(value: 'select', height: 52, child: Text('Select pages')),
-              const PopupMenuItem(value: 'tips', height: 52, child: Text('How to photograph pages')),
+              if (section == CaptureSection.notSure) menuItem('sort', Icons.drive_file_move_outline, 'Sort pages into sections'),
+              menuItem('select', Icons.check_circle_outline, 'Select pages'),
+              menuItem('tips', Icons.help_outline, 'How to photograph pages'),
             ],
           ),
       ],
@@ -214,11 +211,9 @@ class _SectionScreenState extends State<SectionScreen> {
   PreferredSizeWidget _selectionBar(List<CapturePage> all) {
     final sel = _selected!;
     final everything = sel.length == all.length && all.isNotEmpty;
-    return AppBar(
-      backgroundColor: C.bg,
-      surfaceTintColor: Colors.transparent,
+    return CaptureBar(
       leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => setState(() => _selected = null)),
-      title: Text('${sel.length} selected', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      title: '${sel.length} selected',
       actions: [
         IconButton(
           tooltip: everything ? 'Select none' : 'Select all',
@@ -231,63 +226,75 @@ class _SectionScreenState extends State<SectionScreen> {
 
   Widget _body(List<CapturePage> all, List<CapturePage> shown) {
     final progress = c.justAddedTo == section ? c.progress : null;
-    if (all.isEmpty && progress == null) return _empty();
-    return CustomScrollView(slivers: [
-      if (!_newView)
-        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), sliver: SliverToBoxAdapter(child: _lookRow())),
-      if (progress != null)
-        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 12), sliver: SliverToBoxAdapter(child: _progress(progress))),
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        sliver: SliverLayoutBuilder(builder: (context, cons) {
-          final columns = (cons.crossAxisExtent / 180).floor().clamp(2, 6).toInt();
-          return SliverGrid(
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: columns,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.66,
-            ),
+    return LayoutBuilder(builder: (context, box) {
+      final side = sideOf(box.maxWidth);
+      if (all.isEmpty && progress == null) return _empty(side);
+      SliverPadding part(Widget child, {double bottom = 14}) =>
+          SliverPadding(padding: EdgeInsets.fromLTRB(side, 4, side, bottom), sliver: SliverToBoxAdapter(child: child));
+      final wide = side > 16;
+      final width = box.maxWidth - 2 * side;
+      // Pages just taken lie three in a row, so their marks are seen at once; when they are sorted, two larger ones.
+      final columns = wide ? (width / 200).floor().clamp(3, 6) : (_newView && progress == null ? 3 : 2);
+      return CustomScrollView(slivers: [
+        if (!_newView && _selected == null) part(_lookRow()),
+        if (progress != null) part(_progress(progress)),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(side, 4, side, 8),
+          sliver: SliverGrid(
+            gridDelegate: pageGrid(width, columns: columns, gap: columns == 3 && !wide ? 10 : 14),
             delegate: SliverChildBuilderDelegate((context, i) => _cell(shown, i), childCount: shown.length),
-          );
-        }),
-      ),
-      if (_newView) SliverPadding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), sliver: _checks(all, shown)),
-    ]);
+          ),
+        ),
+        if (wide && !_newView && _selected == null && all.isNotEmpty)
+          part(const Text('Drag the dots to reorder. Tap a page to check it, hold it to select.',
+              style: TextStyle(fontSize: 13, color: C.ink4))),
+        if (_newView) SliverPadding(padding: EdgeInsets.fromLTRB(side, 10, side, 0), sliver: _checks(all, shown)),
+        const SliverToBoxAdapter(child: SizedBox(height: listEnd)),
+      ]);
+    });
   }
 
-  Widget _empty() => ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-        _lookRow(),
-        const SizedBox(height: 40),
+  Widget _empty(double side) => ListView(padding: EdgeInsets.fromLTRB(side, 60, side, listEnd), children: [
         const Center(child: _EmptyPages()),
-        const SizedBox(height: 24),
+        const SizedBox(height: 26),
         Text(Copy.emptyTitle(section),
-            textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.ink)),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.ink, height: 1.3)),
         const SizedBox(height: 8),
         Text(Copy.emptyBody(section),
-            textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: C.ink3, height: 1.45)),
+            textAlign: TextAlign.center, style: const TextStyle(fontSize: 14.5, color: C.ink3, height: 1.45)),
+        const SizedBox(height: 18),
+        _lookRow(),
       ]);
 
   Widget _lookRow() {
     final look = c.defaultLook(section);
     return Material(
       color: C.surface,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(CaptureTokens.rCard), side: const BorderSide(color: C.border)),
+      borderRadius: BorderRadius.circular(CaptureTokens.rBox),
+      elevation: .6,
+      shadowColor: const Color(0x33101828),
       child: InkWell(
-        borderRadius: BorderRadius.circular(CaptureTokens.rCard),
+        borderRadius: BorderRadius.circular(CaptureTokens.rBox),
         onTap: () async {
           final l = await pickLook(context, section, look);
           if (l != null && l != look) await c.setDefaultLook(section, l);
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           child: Row(children: [
-            const Icon(Icons.tune, size: 20, color: C.ink3),
-            const SizedBox(width: 10),
-            const Expanded(child: Text('Default look', style: TextStyle(fontSize: 14, color: C.ink2))),
-            Text(look.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.blue)),
-            const Icon(Icons.expand_more, color: C.blue),
+            const Icon(Icons.tune, size: 21, color: C.ink3),
+            const SizedBox(width: 12),
+            const Text('Default look', style: TextStyle(fontSize: 14.5, color: C.ink2)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(look.title, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: C.blue)),
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(Icons.expand_more, size: 22, color: C.ink4),
           ]),
         ),
       ),
@@ -298,7 +305,7 @@ class _SectionScreenState extends State<SectionScreen> {
     final total = p.total;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.5)),
+        const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 3)),
         const SizedBox(width: 10),
         Text(total == null ? 'Page ${p.done + 1}' : 'Page ${(p.done + 1).clamp(1, total)} of $total',
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.ink)),
@@ -306,9 +313,8 @@ class _SectionScreenState extends State<SectionScreen> {
       const SizedBox(height: 10),
       LinearProgressIndicator(
         value: total == null || total == 0 ? null : p.done / total,
-        minHeight: 6,
-        borderRadius: BorderRadius.circular(3),
-        backgroundColor: C.track,
+        minHeight: 8,
+        borderRadius: BorderRadius.circular(4),
       ),
     ]);
   }
@@ -340,13 +346,7 @@ class _SectionScreenState extends State<SectionScreen> {
       },
       builder: (context, candidates, _) => candidates.isEmpty
           ? card
-          : Container(
-              decoration: BoxDecoration(
-                color: C.blueSoft,
-                borderRadius: BorderRadius.circular(CaptureTokens.rCard),
-                border: Border.all(color: C.blue, width: 2),
-              ),
-            ),
+          : const Padding(padding: EdgeInsets.only(bottom: 34), child: CustomPaint(painter: _DropPlace())),
     );
   }
 
@@ -356,17 +356,18 @@ class _SectionScreenState extends State<SectionScreen> {
           onDragStarted: () => setState(() => _dragging = true),
           onDragEnd: (_) => setState(() => _dragging = false),
           feedback: Material(
-            elevation: 8,
-            borderRadius: BorderRadius.circular(CaptureTokens.rCard),
+            elevation: 12,
+            shadowColor: const Color(0x66101828),
+            borderRadius: BorderRadius.circular(CaptureTokens.rPage),
             clipBehavior: Clip.antiAlias,
             child: SizedBox(width: 140, height: 190, child: PageThumb(controller: c, pageId: p.id)),
           ),
           child: Semantics(
             label: 'Drag to move page ${p.position + 1}',
             child: const SizedBox(
-              width: 40,
-              height: 36,
-              child: Icon(Icons.drag_indicator, size: 20, color: C.ink4),
+              width: 36,
+              height: 34,
+              child: Align(alignment: Alignment.centerRight, child: Icon(Icons.drag_indicator, size: 21, color: C.ink4)),
             ),
           ),
         ),
@@ -375,16 +376,19 @@ class _SectionScreenState extends State<SectionScreen> {
   /// Under the new pages: what the check found (screens 16-20).
   Widget _checks(List<CapturePage> all, List<CapturePage> shown) {
     if (shown.isEmpty || shown.any((p) => p.quality.isPending)) {
-      return const SliverToBoxAdapter(child: Text(Copy.checkingNote, style: TextStyle(fontSize: 13, color: C.ink3)));
+      return const SliverToBoxAdapter(child: Text(Copy.checkingNote, style: TextStyle(fontSize: 13, color: C.ink4, height: 1.45)));
     }
     final flagged = shown.where((p) => p.quality.issues.isNotEmpty).toList();
     if (flagged.isEmpty) {
       return SliverToBoxAdapter(
         child: Row(children: [
-          const Icon(Icons.check_circle_outline, color: C.green, size: 20),
-          const SizedBox(width: 8),
-          Text(shown.length == 1 ? 'The page is sharp.' : 'All ${shown.length} pages are sharp.',
-              style: const TextStyle(fontSize: 14, color: C.greenInk)),
+          const SizedBox(width: 3),
+          const Icon(Icons.check_circle_outline, color: CaptureTokens.confirmed, size: 20),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(shown.length == 1 ? 'The page is sharp.' : 'All ${shown.length} pages are sharp.',
+                style: const TextStyle(fontSize: 14.5, color: CaptureTokens.confirmed)),
+          ),
         ]),
       );
     }
@@ -424,19 +428,14 @@ class _SectionScreenState extends State<SectionScreen> {
     if (_selected != null) {
       final none = _selected!.isEmpty;
       return BottomActions(children: [
-        Row(children: [
+        Row(spacing: 10, children: [
           Expanded(
-            child: TonalButton(
-                label: 'Move to…', icon: Icons.drive_file_move_outline, onPressed: none ? null : () => _move({..._selected!})),
+            child: SoftButton(
+                slim: true, label: 'Move to…', icon: Icons.drive_file_move_outline, onPressed: none ? null : () => _move({..._selected!})),
           ),
-          const SizedBox(width: 10),
           Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: C.redSoft, foregroundColor: C.red),
-              onPressed: none ? null : () => _delete({..._selected!}),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete'),
-            ),
+            child: SoftButton(
+                slim: true, label: 'Delete', icon: Icons.delete_outline, ink: C.red, onPressed: none ? null : () => _delete({..._selected!})),
           ),
         ]),
       ]);
@@ -447,7 +446,7 @@ class _SectionScreenState extends State<SectionScreen> {
       return BottomActions(children: [
         clean
             ? FilledButton(onPressed: _backToPages, child: const Text('Back to Pages'))
-            : TonalButton(label: 'Back to Pages', onPressed: _backToPages),
+            : SoftButton(label: 'Back to Pages', onPressed: _backToPages),
       ]);
     }
     if (all.isEmpty) {
@@ -458,11 +457,8 @@ class _SectionScreenState extends State<SectionScreen> {
     final state = c.stateOf(section);
     final read = c.readOf(section);
     if (state == ReadState.reading || state == ReadState.waiting) {
-      return BottomActions(children: [
-        TonalButton(label: 'Cancel reading', onPressed: () => c.cancelRead(section)),
-        const SizedBox(height: 8),
-        const Text('You can leave this screen; reading goes on.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
+      return BottomActions(hint: 'You can leave this screen; reading goes on.', children: [
+        SoftButton(label: 'Cancel reading', onPressed: () => c.cancelRead(section)),
       ]);
     }
     final fresh = c.newPagesIn(section);
@@ -487,7 +483,7 @@ class _SectionScreenState extends State<SectionScreen> {
       main = FilledButton(onPressed: c.canRead ? _read : null, child: Text('Read ${Copy.pages(all.length)}'));
     }
     return BottomActions(children: [
-      if (state == ReadState.failed) ...[
+      if (state == ReadState.failed)
         Text(
           read?.failure == ReadFailure.offline
               ? 'Waiting for internet. Reading continues by itself.'
@@ -495,10 +491,7 @@ class _SectionScreenState extends State<SectionScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 13, color: read?.failure == ReadFailure.offline ? C.ink3 : C.red),
         ),
-        const SizedBox(height: 8),
-      ],
       main,
-      const SizedBox(height: 10),
       SourceButtons(onCamera: _add.camera, onPhotos: _add.photos, onFiles: _add.files),
     ]);
   }
@@ -510,8 +503,8 @@ class _EmptyPages extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 170,
-        height: 70,
+        width: 183,
+        height: 78,
         child: CustomPaint(painter: _DashedPages()),
       );
 }
@@ -519,34 +512,41 @@ class _EmptyPages extends StatelessWidget {
 class _DashedPages extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = C.borderStrong
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    const w = 46.0, h = 60.0, gap = 16.0;
+    const w = 53.0, h = 70.0, gap = 12.0;
     for (var i = 0; i < 3; i++) {
-      final dy = i == 1 ? 0.0 : 8.0;
-      _dashedRect(canvas, Rect.fromLTWH(i * (w + gap), dy, w, h), paint);
+      dashedOutline(canvas, Rect.fromLTWH(i * (w + gap), i == 1 ? 1 : 8, w, h), radius: 7, color: const Color(0xFFC8CFDA));
     }
-  }
-
-  void _dashedRect(Canvas canvas, Rect r, Paint p) {
-    const dash = 5.0, space = 4.0;
-    void line(Offset a, Offset b) {
-      final len = (b - a).distance;
-      final dir = (b - a) / len;
-      for (var d = 0.0; d < len; d += dash + space) {
-        final end = d + dash > len ? len : d + dash;
-        canvas.drawLine(a + dir * d, a + dir * end, p);
-      }
-    }
-
-    line(r.topLeft, r.topRight);
-    line(r.topRight, r.bottomRight);
-    line(r.bottomRight, r.bottomLeft);
-    line(r.bottomLeft, r.topLeft);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// Where a dragged page will land.
+class _DropPlace extends CustomPainter {
+  const _DropPlace();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final box = (Offset.zero & size).deflate(1);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(box, const Radius.circular(CaptureTokens.rPage)), Paint()..color = const Color(0xFFEEF3FF));
+    dashedOutline(canvas, box, radius: CaptureTokens.rPage, color: const Color(0xFFA4BCFD));
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+void dashedOutline(Canvas canvas, Rect box, {required double radius, required Color color}) {
+  final paint = Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2;
+  final outline = Path()..addRRect(RRect.fromRectAndRadius(box, Radius.circular(radius)));
+  for (final m in outline.computeMetrics()) {
+    for (var d = 0.0; d < m.length; d += 10) {
+      canvas.drawPath(m.extractPath(d, d + 6), paint);
+    }
+  }
 }

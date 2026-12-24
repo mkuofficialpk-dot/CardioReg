@@ -688,7 +688,8 @@ IcuMerge mergeIcu(Map<String, Object?>? existing, Map<String, Object?> incoming,
   }
 
   mergeList('readings', (r) => '${r['t']}');
-  mergeList('events', (r) => '${r['t']}|${r['type']}');
+  // Two products can be given at the same time.
+  mergeList('events', (r) => '${r['t']}|${r['type']}|${r['product'] ?? ''}');
   mergeList('labs', (r) => '${r['t']}');
   mergeList('fluids', (r) => '${r['date']}|${r['shift']}');
   return IcuMerge(m, added, replaced, kept, conflict);

@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 
 import '../../theme.dart';
 import '../handoff.dart';
-import '../model/section_read.dart';
+import '../model/capture_page.dart';
 import '../model/capture_section.dart';
+import '../model/section_read.dart';
 import '../session/capture_controller.dart';
 import 'copy.dart';
 import 'kit/capture_theme.dart';
@@ -105,15 +106,13 @@ class _PagesScreenState extends State<PagesScreen> {
         ),
       );
 
-  Widget _phone({bool inPane = false}) {
-    final total = c.total;
-    return Scaffold(
-      backgroundColor: C.bg,
-      appBar: _appBar(total, exit: inPane),
-      body: c.loading ? const Center(child: CircularProgressIndicator()) : SafeArea(bottom: false, child: _list()),
-      bottomNavigationBar: c.loading ? null : _bottom(total),
-    );
-  }
+  /// The list of sections. On tablets ([inPane]) the main action stands on the right, where there is room for it.
+  Widget _phone({bool inPane = false}) => Scaffold(
+        backgroundColor: C.bg,
+        appBar: _appBar(exit: inPane),
+        body: c.loading ? const Center(child: CircularProgressIndicator()) : SafeArea(bottom: inPane, child: _list(tablet: inPane)),
+        bottomNavigationBar: c.loading || inPane ? null : _bottom(),
+      );
 
   /// Design v4 tablet: the section list stays on the left, the chosen section opens on the right.
   /// Back closes the section first, then leaves the module.
@@ -131,60 +130,64 @@ class _PagesScreenState extends State<PagesScreen> {
               child: Navigator(
                 key: _pane,
                 observers: _observers,
-                onGenerateRoute: (_) => _PaneRoute<void>(const _ChooseSection()),
+                onGenerateRoute: (_) => _PaneRoute<void>(CaptureTheme(
+                  child: ListenableBuilder(
+                    listenable: c,
+                    builder: (context, _) => Scaffold(
+                      backgroundColor: C.bg,
+                      body: const _ChooseSection(),
+                      bottomNavigationBar: c.loading ? null : _bottom(),
+                    ),
+                  ),
+                )),
               ),
             ),
           ]),
         ),
       );
 
-  PreferredSizeWidget _appBar(int total, {bool exit = false}) => AppBar(
-        // On tablets the list's back arrow always leaves the module; system Back closes the open section first.
-        leading: exit ? BackButton(onPressed: () => Navigator.of(context).pop()) : null,
-        backgroundColor: C.bg,
-        surfaceTintColor: Colors.transparent,
-        titleSpacing: 0,
-        title: TitleWithSub('Pages', '${widget.patientLabel}, ${total == 0 ? 'no pages yet' : Copy.pages(total)}'),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'More',
-            icon: const Icon(Icons.more_vert),
-            onSelected: (v) {
-              if (v == 'tips') photoTips(context);
-              if (v == 'privacy') {
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivacyScreen(controller: c)));
-              }
-              if (v == 'delete') _deleteAll();
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'tips',
-                height: 52,
-                child: ListTile(
-                    leading: Icon(Icons.help_outline), title: Text('How to photograph pages'), contentPadding: EdgeInsets.zero),
-              ),
-              const PopupMenuItem(
-                value: 'privacy',
-                height: 52,
-                child: ListTile(leading: Icon(Icons.lock_outline), title: Text('Privacy'), contentPadding: EdgeInsets.zero),
-              ),
-              if (total > 0)
-                const PopupMenuItem(
-                  value: 'delete',
-                  height: 52,
-                  child: ListTile(
-                    leading: Icon(Icons.delete_outline, color: C.red),
-                    title: Text('Delete all pages', style: TextStyle(color: C.red)),
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-            ],
-          ),
-        ],
-      );
+  static bool _busy(ReadState s) => s == ReadState.waiting || s == ReadState.reading;
 
-  Widget _list() {
-    final counts = {for (final s in CaptureSection.values) s: c.pagesIn(s).length};
+  /// Reading has begun: from here the rows say how each section stands, and the page count steps back.
+  bool get _started => CaptureSection.values.any((s) => c.stateOf(s) != ReadState.notRead);
+
+  PreferredSizeWidget _appBar({bool exit = false}) {
+    final total = c.total;
+    final reading = CaptureSection.values.where((s) => _busy(c.stateOf(s))).length;
+    final stand = total == 0
+        ? 'no pages yet'
+        : reading > 0
+            ? 'reading ${reading == 1 ? '1 section' : '$reading sections'}'
+            : c.allRead
+                ? 'all read'
+                : Copy.pages(total);
+    return CaptureBar(
+      // On tablets the list's back arrow always leaves the module; system Back closes the open section first.
+      leading: exit ? BackButton(onPressed: () => Navigator.of(context).pop()) : null,
+      title: 'Pages',
+      sub: '${widget.patientLabel}, $stand',
+      actions: [
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (v) {
+            if (v == 'tips') photoTips(context);
+            if (v == 'privacy') {
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivacyScreen(controller: c)));
+            }
+            if (v == 'delete') _deleteAll();
+          },
+          itemBuilder: (_) => [
+            menuItem('tips', Icons.help_outline, 'How to photograph pages'),
+            menuItem('privacy', Icons.lock_outline, 'Privacy'),
+            if (total > 0) menuItem('delete', Icons.delete_outline, 'Delete all pages', danger: true),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _list({required bool tablet}) {
     final total = c.total;
     final read = c.pages.where(c.isRead).length;
     final retake = c.retakeCount;
@@ -196,60 +199,58 @@ class _PagesScreenState extends State<PagesScreen> {
           ].join(', ');
     final offline = CaptureSection.values
         .any((s) => c.stateOf(s) == ReadState.failed && c.readOf(s)?.failure == ReadFailure.offline);
-    final queued = CaptureSection.values.any((s) => c.stateOf(s) == ReadState.waiting || c.stateOf(s) == ReadState.reading);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-      if (offline) ...[
-        const Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.wifi_off, size: 18, color: C.ink3)),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text('No internet. Waiting sections continue by themselves when you\'re online.',
-                style: TextStyle(fontSize: 14, color: C.ink2, height: 1.4)),
+    final queued = CaptureSection.values.any((s) => _busy(c.stateOf(s)));
+    return ListView(padding: EdgeInsets.fromLTRB(16, 4, 16, tablet ? 16 : listEnd), children: [
+      if (offline) const QuietNote(Icons.wifi_off, 'No internet. Waiting sections continue by themselves when you\'re online.'),
+      if (c.leftAt != null)
+        QuietNote(
+            Icons.history,
+            'You left ${Copy.pages(c.unreadCount)} here ${leftWhen(c.leftAt!, DateTime.now())}. '
+            'Unread pages are deleted after ${c.settings.deleteAfterDays} days.'),
+      if (!_started) ...[
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(Copy.pages(total), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: C.ink, letterSpacing: -.6)),
+            const SizedBox(width: 12),
+            Expanded(child: Text(summary, style: const TextStyle(fontSize: 14, color: C.ink3))),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        if (!tablet) ...[
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: SectionBar(counts: {for (final s in CaptureSection.values) s: c.pagesIn(s).length}),
           ),
-        ]),
-        const SizedBox(height: 12),
+          const SizedBox(height: 18),
+        ],
       ],
-      if (c.leftAt != null) ...[
-        _LeftNote(at: c.leftAt!, pages: c.unreadCount, days: c.settings.deleteAfterDays),
-        const SizedBox(height: 12),
-      ],
-      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-        Text(Copy.pages(total), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: C.ink)),
-        const SizedBox(width: 10),
-        Expanded(child: Text(summary, style: const TextStyle(fontSize: 14, color: C.ink3))),
-      ]),
-      const SizedBox(height: 12),
-      SectionBar(counts: counts),
-      const SizedBox(height: 16),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(CaptureTokens.rCard),
-        child: Column(children: [
-          for (final s in CaptureSection.values) ...[
+      KitGroup(children: [
+        for (final s in CaptureSection.values)
+          if (s != CaptureSection.notSure || !_started || c.pagesIn(s).isNotEmpty)
             _SectionRow(
               controller: c,
               section: s,
+              started: _started,
+              tablet: tablet,
               selected: _shown == s,
               onTap: () => _openSection(s),
               onRead: () => readWithCheck(context, c, [s]),
             ),
-            if (s != CaptureSection.values.last) const Divider(height: 1, thickness: 1, color: C.divider),
-          ],
-        ]),
-      ),
-      if (queued || c.allRead) ...[
-        const SizedBox(height: 12),
-        Text(
-          c.allRead
-              ? 'Amber values can still be confirmed in the final check.'
-              : Copy.queueNote,
-          style: const TextStyle(fontSize: 13, color: C.ink3, height: 1.4),
+      ]),
+      if (queued || c.allRead)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 12, 2, 0),
+          child: Text(
+            c.allRead ? 'Amber values can still be confirmed in the final check.' : Copy.queueNote,
+            style: const TextStyle(fontSize: 13, color: C.ink4, height: 1.45),
+          ),
         ),
-      ],
     ]);
   }
 
-  Widget _bottom(int total) {
-    if (total == 0) {
+  Widget _bottom() {
+    if (c.total == 0) {
       return const BottomActions(children: [FilledButton(onPressed: null, child: Text('Add pages to read them'))]);
     }
     if (c.allRead) {
@@ -258,20 +259,16 @@ class _PagesScreenState extends State<PagesScreen> {
         FilledButton(onPressed: _review, child: Text('Review all $values values')),
       ]);
     }
-    final ready = c.unreadSections.where((s) => c.stateOf(s) != ReadState.waiting && c.stateOf(s) != ReadState.reading);
+    final ready = c.unreadSections.where((s) => !_busy(c.stateOf(s)));
     if (c.canRead && ready.isNotEmpty) {
       final pages = ready.fold<int>(0, (n, s) => n + (c.newPagesIn(s).isEmpty ? c.pagesIn(s).length : c.newPagesIn(s).length));
-      return BottomActions(children: [
+      return BottomActions(hint: Copy.readHint, children: [
         FilledButton(
             onPressed: () => readWithCheck(context, c, ready.toList()), child: Text('Read all ${Copy.pages(pages)}')),
-        const SizedBox(height: 8),
-        const Text(Copy.readHint, textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
       ]);
     }
-    return const BottomActions(children: [
+    return const BottomActions(hint: 'Available when every section is read', children: [
       FilledButton(onPressed: null, child: Text('Review all values')),
-      SizedBox(height: 8),
-      Text('Available when every section is read', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
     ]);
   }
 
@@ -292,45 +289,38 @@ class _PagesScreenState extends State<PagesScreen> {
   }
 }
 
-/// "You left 7 pages here yesterday at 6:40 pm. Unread pages are deleted after 7 days." (screen 5)
-class _LeftNote extends StatelessWidget {
-  const _LeftNote({required this.at, required this.pages, required this.days});
-  final DateTime at;
-  final int pages, days;
-
-  static String when(DateTime at, DateTime now) {
-    final local = at.toLocal(), today = DateTime(now.year, now.month, now.day);
-    final day = DateTime(local.year, local.month, local.day);
-    final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
-    final time = '$h:${local.minute.toString().padLeft(2, '0')} ${local.hour < 12 ? 'am' : 'pm'}';
-    final diff = today.difference(day).inDays;
-    if (diff == 0) return 'today at $time';
-    if (diff == 1) return 'yesterday at $time';
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return 'on ${local.day} ${months[local.month - 1]} at $time';
-  }
-
-  @override
-  Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.history, size: 18, color: C.ink3)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            'You left ${Copy.pages(pages)} here ${when(at, DateTime.now())}. '
-            'Unread pages are deleted after $days days.',
-            style: const TextStyle(fontSize: 14, color: C.ink2, height: 1.4),
-          ),
-        ),
-      ]);
+/// "yesterday at 6:40 pm" (screen 5).
+String leftWhen(DateTime at, DateTime now) {
+  final local = at.toLocal(), today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(local.year, local.month, local.day);
+  final h = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final time = '$h:${local.minute.toString().padLeft(2, '0')} ${local.hour < 12 ? 'am' : 'pm'}';
+  final diff = today.difference(day).inDays;
+  if (diff == 0) return 'today at $time';
+  if (diff == 1) return 'yesterday at $time';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return 'on ${local.day} ${months[local.month - 1]} at $time';
 }
 
+/// One section: how it stands in words, and at the right the one thing to do with it.
 class _SectionRow extends StatelessWidget {
-  const _SectionRow(
-      {required this.controller, required this.section, required this.onTap, required this.onRead, this.selected = false});
+  const _SectionRow({
+    required this.controller,
+    required this.section,
+    required this.started,
+    required this.tablet,
+    required this.onTap,
+    required this.onRead,
+    this.selected = false,
+  });
   final CaptureController controller;
   final CaptureSection section;
 
-  /// Open in the pane beside the list (tablet).
+  /// Reading has begun somewhere, so unread sections offer Read instead of showing their pages.
+  final bool started;
+
+  /// Beside the open section: no navy row, the open one is soft blue.
+  final bool tablet;
   final bool selected;
   final VoidCallback onTap, onRead;
 
@@ -340,98 +330,107 @@ class _SectionRow extends StatelessWidget {
     final pages = c.pagesIn(section);
     final state = c.stateOf(section);
     final read = c.readOf(section);
-    final reading = state == ReadState.reading;
-    final dark = section.readFirst || reading;
-    final ink = dark ? Colors.white : (selected ? CaptureTokens.tonalInk : C.ink);
-    final quiet = dark ? C.navInk : C.ink3;
-    final warnInk = dark ? C.amber : CaptureTokens.warnAction;
+    // The section read first stands out on the phone (design v4: the ICU sheet is the front page of the file).
+    final navy = section.readFirst && !tablet;
+    final ink = navy ? Colors.white : (selected ? C.tonalInk : C.ink);
+    final quiet = navy ? CaptureTokens.darkInk : C.ink4;
+    final warn = navy ? const Color(0xFFFDB022) : CaptureTokens.toCheck;
+    final action = navy ? CaptureTokens.darkBar : C.blue;
 
     String sub;
-    Color subInk = quiet;
+    Color? strong;
     Widget? trailing;
     Widget? below;
+    Widget icon(IconData i, [Color? color]) =>
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: Icon(i, size: 24, color: color ?? action));
+    Widget small(String label, VoidCallback onTap) => SoftButton(small: true, label: label, onPressed: onTap);
+
     if (pages.isEmpty) {
-      sub = 'No pages yet';
-      trailing = Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.add, color: dark ? Colors.white : C.blue));
-    } else if (reading) {
-      final p = c.progressOf(section);
-      sub = p == null ? 'Reading' : Copy.readingProgress(p.$1, p.$2);
-      below = Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: LinearProgressIndicator(
-          value: p == null || p.$2 == 0 ? null : p.$1 / p.$2,
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(3),
-          backgroundColor: const Color(0x33FFFFFF),
-          color: const Color(0xFF7FA6FF),
-        ),
-      );
-    } else if (state == ReadState.waiting) {
-      sub = 'Waiting to be read';
-      trailing = _small('Cancel', () => c.cancelRead(section));
-    } else if (state == ReadState.failed && read?.failure == ReadFailure.offline) {
-      sub = 'Waiting for internet';
-      trailing = Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.wifi_off, color: dark ? Colors.white : C.blue));
-    } else if (state == ReadState.failed) {
-      sub = 'Couldn\'t read: ${read?.failureText ?? 'something went wrong'}';
-      subInk = dark ? const Color(0xFFFF8A80) : C.red;
-      if (read?.failure != ReadFailure.notSetUp) trailing = _small('Retry', () => c.read(section));
-    } else if (state == ReadState.read) {
-      final fresh = c.newPagesIn(section).length;
-      final toCheck = c.toCheckCount(section);
-      final values = c.valueCount(section);
-      if (fresh > 0) {
-        sub = '${fresh == 1 ? '1 new page' : '$fresh new pages'}, not read yet';
-        trailing = _small('Read', onRead);
-      } else if (toCheck > 0) {
-        sub = '$values values, $toCheck to check';
-        trailing = _ToCheck(dark: dark);
-      } else {
-        sub = '$values values, checked';
-        trailing = const Padding(padding: EdgeInsets.all(12), child: Icon(Icons.check_circle_outline, color: C.green));
-      }
+      sub = c.allRead ? 'No pages added' : 'No pages yet';
+      trailing = c.allRead ? null : icon(Icons.add);
     } else {
-      final retake = pages.where(CaptureController.needsRetake).length;
-      if (retake > 0) {
-        sub = '${Copy.pages(pages.length)}, ${retake == 1 ? 'retake suggested' : '$retake to retake'}';
-        subInk = warnInk;
-      } else if (pages.any((p) => p.quality.isPending)) {
-        sub = '${Copy.pages(pages.length)}, checking';
-      } else {
-        sub = '${Copy.pages(pages.length)}, not read yet';
+      switch (state) {
+        case ReadState.reading:
+          final p = c.progressOf(section);
+          sub = p == null ? 'Reading' : Copy.readingProgress(p.$1, p.$2);
+          below = Padding(
+            padding: const EdgeInsets.only(top: 8, right: 4),
+            child: LinearProgressIndicator(
+              value: p == null || p.$2 == 0 ? null : p.$1 / p.$2,
+              minHeight: 7,
+              borderRadius: BorderRadius.circular(4),
+              backgroundColor: navy ? const Color(0x33FFFFFF) : C.track,
+              color: action,
+            ),
+          );
+        case ReadState.waiting:
+          sub = 'Waiting to be read';
+          trailing = small('Cancel', () => c.cancelRead(section));
+        case ReadState.failed when read?.failure == ReadFailure.offline:
+          sub = 'Waiting for internet';
+          trailing = icon(Icons.wifi_off);
+        case ReadState.failed:
+          sub = 'Couldn\'t read: ${read?.failureText ?? 'something went wrong'}';
+          strong = navy ? const Color(0xFFFDA29B) : C.red;
+          if (read?.failure != ReadFailure.notSetUp) trailing = small('Retry', () => c.read(section));
+        case ReadState.read:
+          final fresh = c.newPagesIn(section).length;
+          final toCheck = c.toCheckCount(section);
+          final values = c.valueCount(section);
+          if (fresh > 0) {
+            sub = '${fresh == 1 ? '1 new page' : '$fresh new pages'}, not read yet';
+            trailing = small('Read', onRead);
+          } else if (toCheck > 0) {
+            sub = '$values values, $toCheck to check';
+            trailing = Padding(padding: const EdgeInsets.only(right: 4), child: DotWord('To check', warn));
+          } else {
+            sub = '$values values, checked';
+            trailing = icon(Icons.check_circle_outline, navy ? const Color(0xFF47CD89) : C.green);
+          }
+        case ReadState.notRead:
+          final retake = pages.where(CaptureController.needsRetake).length;
+          if (retake > 0) {
+            sub = '${Copy.pages(pages.length)}, ${retake == 1 ? 'retake suggested' : '$retake to retake'}';
+            strong = warn;
+          } else if (pages.any((p) => p.quality.isPending)) {
+            sub = '${Copy.pages(pages.length)}, checking';
+          } else {
+            sub = '${Copy.pages(pages.length)}${started ? ', not read yet' : section.readFirst ? ', read first, most carefully' : ''}';
+          }
+          trailing = started && c.canRead
+              ? small('Read', onRead)
+              : Row(mainAxisSize: MainAxisSize.min, children: [
+                  _Stack(controller: c, pages: pages),
+                  const SizedBox(width: 6),
+                  Icon(Icons.chevron_right, size: 22, color: navy ? CaptureTokens.darkInk : C.ink4),
+                ]);
       }
-      trailing = c.canRead ? _small('Read', onRead) : null;
     }
 
     return Semantics(
       selected: selected,
       child: Material(
-        color: dark ? (selected ? C.navActive : C.nav) : (selected ? CaptureTokens.tonal : C.surface),
+        color: navy ? C.nav : (selected ? C.tonal : C.surface),
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 64),
+            constraints: const BoxConstraints(minHeight: 70),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
               child: Row(children: [
-                Container(
-                  width: 4,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: dark ? (selected ? Colors.white : const Color(0xFF7FA6FF)) : SectionStyle.of(section).color,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(width: 12),
+                SectionTab(navy ? CaptureTokens.darkBar : sectionColor(section)),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(section.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ink)),
+                    Text(section.title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ink)),
                     const SizedBox(height: 2),
-                    Text(sub, style: TextStyle(fontSize: 13, color: subInk, fontWeight: subInk == quiet ? FontWeight.w400 : FontWeight.w600)),
+                    Text(sub,
+                        style: TextStyle(
+                            fontSize: 13.5, height: 1.35, color: strong ?? quiet, fontWeight: strong == null ? FontWeight.w400 : FontWeight.w600)),
                     if (below != null) below,
                   ]),
                 ),
-                if (trailing != null) trailing,
+                if (trailing != null) ...[const SizedBox(width: 10), trailing],
               ]),
             ),
           ),
@@ -439,36 +438,45 @@ class _SectionRow extends StatelessWidget {
       ),
     );
   }
-
-  static Widget _small(String label, VoidCallback onTap) => Padding(
-        padding: const EdgeInsets.only(left: 8),
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: CaptureTokens.tonal,
-            foregroundColor: CaptureTokens.tonalInk,
-            minimumSize: const Size(72, 40),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-          ),
-          onPressed: onTap,
-          child: Text(label),
-        ),
-      );
 }
 
-class _ToCheck extends StatelessWidget {
-  const _ToCheck({required this.dark});
-  final bool dark;
+/// The first pages of a section, lying on each other.
+class _Stack extends StatelessWidget {
+  const _Stack({required this.controller, required this.pages});
+  final CaptureController controller;
+  final List<CapturePage> pages;
+
+  static const _w = 26.0, _h = 35.0, _step = 15.0;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Container(width: 8, height: 8, decoration: const BoxDecoration(color: C.amber, shape: BoxShape.circle)),
-          const SizedBox(width: 6),
-          Text('To check',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: dark ? C.amber : CaptureTokens.warnAction)),
+  Widget build(BuildContext context) {
+    final shown = pages.take(3).toList();
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: _w + _step * (shown.length - 1),
+        height: _h,
+        child: Stack(children: [
+          for (final (i, p) in shown.indexed)
+            Positioned(
+              left: i * _step,
+              width: _w,
+              height: _h,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: const [BoxShadow(color: Color(0x33101828), blurRadius: 3, offset: Offset(0, 1))],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: PageThumb(controller: controller, pageId: p.id, width: 90),
+                ),
+              ),
+            ),
         ]),
-      );
+      ),
+    );
+  }
 }
 
 /// The pane's first screen on tablets, before a section is chosen.
@@ -476,20 +484,17 @@ class _ChooseSection extends StatelessWidget {
   const _ChooseSection();
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: C.bg,
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(32),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.touch_app_outlined, size: 40, color: C.ink4),
-              SizedBox(height: 12),
-              Text('Choose a section', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: C.ink)),
-              SizedBox(height: 6),
-              Text('Its pages, or its values once read, open here.',
-                  textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.ink3, height: 1.4)),
-            ]),
-          ),
+  Widget build(BuildContext context) => const Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.touch_app_outlined, size: 40, color: C.ink4),
+            SizedBox(height: 12),
+            Text('Choose a section', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.ink)),
+            SizedBox(height: 6),
+            Text('Its pages, or its values once read, open here.',
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, color: C.ink3, height: 1.4)),
+          ]),
         ),
       );
 }

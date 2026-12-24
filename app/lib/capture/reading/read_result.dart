@@ -53,17 +53,29 @@ class Unreadable {
   final List<double>? box;
 }
 
-/// An ICU row (hour, event, lab, shift) that needs its own look.
+/// Where an ICU row (hour, event, lab, shift) was read, and what about it needs its own look.
 class IcuFlag {
-  const IcuFlag({required this.list, required this.row, required this.status, this.reasons = const [], this.page, this.box});
+  const IcuFlag(
+      {required this.list, required this.row, required this.status, this.reasons = const [], this.cells = const {}, this.page, this.box});
   final String list; // readings | events | labs | fluids
   final Map<String, Object?> row;
   final Evidence status;
   final List<String> reasons;
+
+  /// Which values the reasons are about: {"urine": ["reader not sure"]}; "*" is the whole row.
+  final Map<String, List<String>> cells;
   final int? page;
   final List<double>? box;
 
-  String get time => (row['t'] ?? '${row['date'] ?? ''} ${row['shift'] ?? ''}').toString();
+  /// The same for a row of the reading and the same row of the record.
+  String get id => idOf(list, row);
+
+  static String idOf(String list, Map<String, Object?> row) => switch (list) {
+        'fluids' => '$list|${row['date']}|${row['shift']}',
+        'events' => '$list|${_time(row)}|${row['type']}|${row['product'] ?? ''}',
+        _ => '$list|${_time(row)}',
+      };
+  static String _time(Map<String, Object?> row) => '${row['t']}'.replaceFirst('T', ' ');
 }
 
 class ReadResult {
@@ -140,18 +152,31 @@ class ReadResult {
           ),
       ];
 
-  List<IcuFlag> get icuFlags => [
+  /// Every ICU row the reader placed on a photo.
+  List<IcuFlag> get icuRows => [
         for (final r in _maps(_evidence['icu_rows']))
-          if (_status(r['status']) == Evidence.red)
-            IcuFlag(
-              list: (r['list'] ?? 'readings').toString(),
-              row: _map(r['row']),
-              status: Evidence.red,
-              reasons: [for (final x in (r['reasons'] as List? ?? const [])) x.toString()],
-              page: (r['page'] as num?)?.toInt(),
-              box: _box(r['box']),
-            ),
+          IcuFlag(
+            list: (r['list'] ?? 'readings').toString(),
+            row: _map(r['row']),
+            status: _status(r['status']),
+            reasons: _words(r['reasons']),
+            cells: _cells(r),
+            page: (r['page'] as num?)?.toInt(),
+            box: _box(r['box']),
+          ),
       ];
+
+  List<IcuFlag> get icuFlags => [for (final r in icuRows) if (r.status == Evidence.red) r];
+
+  static List<String> _words(Object? v) => [for (final x in (v is List ? v : const [])) x.toString()];
+
+  static Map<String, List<String>> _cells(Map<String, Object?> r) {
+    final given = _map(r['flags']);
+    if (given.isNotEmpty) return {for (final e in given.entries) e.key: _words(e.value)};
+    // Without them: a row with one value is about that value.
+    final keys = _map(r['row']).keys.where((k) => !const {'t', 'date', 'shift', 'ok', 'type', 'product', 'units', 'note'}.contains(k)).toList();
+    return {keys.length == 1 ? keys.single : '*': _words(r['reasons'])};
+  }
 
   /// Plain-words notes for the doctor ("Names and numbers on photo 1 were covered before reading.").
   List<String> get warnings => [for (final w in (_evidence['warnings'] as List? ?? const [])) w.toString()];

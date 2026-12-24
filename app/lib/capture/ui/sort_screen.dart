@@ -13,6 +13,7 @@ import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
 import 'sheets.dart';
 import 'suggest_screen.dart';
+import 'viewer.dart';
 import 'widgets.dart';
 
 class SortScreen extends StatefulWidget {
@@ -100,13 +101,10 @@ class _SortScreenState extends State<SortScreen> {
             }
             return Scaffold(
               backgroundColor: C.bg,
-              appBar: AppBar(
-                backgroundColor: C.bg,
-                surfaceTintColor: Colors.transparent,
-                titleSpacing: 0,
-                leading: IconButton(
-                    tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
-                title: TitleWithSub('Sort pages', sub),
+              appBar: CaptureBar(
+                leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop()),
+                title: 'Sort pages',
+                sub: sub,
               ),
               body: SafeArea(bottom: false, child: pages.isEmpty ? _empty() : _grid(pages)),
               bottomNavigationBar: _bottom(pages),
@@ -129,117 +127,72 @@ class _SortScreenState extends State<SortScreen> {
         ),
       );
 
-  Widget _grid(List<CapturePage> pages) => CustomScrollView(slivers: [
-        if (_moved == 0 && _selected.isEmpty)
-          const SliverPadding(
-            padding: EdgeInsets.fromLTRB(16, 4, 16, 12),
-            sliver: SliverToBoxAdapter(
-              child: Text(
-                'Select the pages of one kind, then move them to their section. What you leave stays in Not sure.',
-                style: TextStyle(fontSize: 14, color: C.ink2, height: 1.45),
+  Widget _grid(List<CapturePage> pages) => LayoutBuilder(builder: (context, box) {
+        final side = sideOf(box.maxWidth);
+        final width = box.maxWidth - 2 * side;
+        final columns = side > 16 ? (width / 200).floor().clamp(3, 6) : 3;
+        return CustomScrollView(slivers: [
+          if (_moved == 0 && _selected.isEmpty)
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(side + 2, 4, side + 2, 14),
+              sliver: const SliverToBoxAdapter(
+                child: Text(
+                  'Select the pages of one kind, then move them to their section. What you leave stays in Not sure.',
+                  style: TextStyle(fontSize: 14.5, color: C.ink2, height: 1.45),
+                ),
               ),
             ),
-          ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-          sliver: SliverLayoutBuilder(builder: (context, cons) {
-            final columns = (cons.crossAxisExtent / 120).floor().clamp(3, 8).toInt();
-            return SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.62,
-              ),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(side + 3, 4, side + 3, listEnd),
+            sliver: SliverGrid(
+              gridDelegate: pageGrid(width - 6, columns: columns, line: 30, gap: side > 16 ? 16 : 18),
               delegate: SliverChildBuilderDelegate((context, i) {
                 final p = pages[i];
-                return _Tile(
-                  controller: c,
-                  page: p,
-                  selected: _selected.contains(p.id),
-                  onTap: () => _toggle(p.id),
-                  onLongPress: () => _preview(pages, i),
+                final on = _selected.contains(p.id);
+                return Semantics(
+                  label: 'Page ${p.position + 1}',
+                  selected: on,
+                  button: true,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: PageSheet(
+                          controller: c, page: p, selected: on, onTap: () => _toggle(p.id), onLongPress: () => _preview(pages, i)),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6, top: 6),
+                      child: Text('${p.position + 1}', style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: C.ink2, height: 1.2)),
+                    ),
+                  ]),
                 );
               }, childCount: pages.length),
-            );
-          }),
-        ),
-      ]);
+            ),
+          ),
+        ]);
+      });
 
   Widget _bottom(List<CapturePage> pages) {
     if (_selected.isNotEmpty) {
       return BottomActions(children: [
         FilledButton.icon(
           onPressed: _move,
-          icon: const Icon(Icons.drive_file_move_outline),
+          icon: const Icon(Icons.drive_file_move_outline, size: 20),
           label: Text('Move ${_selected.length} to…'),
         ),
-        const SizedBox(height: 4),
-        TextButton(onPressed: () => setState(_selected.clear), child: const Text('Clear selection')),
+        _quiet('Clear selection', () => setState(_selected.clear)),
       ]);
     }
     return BottomActions(children: [
       if (pages.isEmpty)
         FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done'))
       else if (_moved > 0)
-        TonalButton(label: 'Done', onPressed: () => Navigator.of(context).pop())
+        SoftButton(label: 'Done', onPressed: () => Navigator.of(context).pop())
       else
         const FilledButton(onPressed: null, child: Text('Select pages to move them')),
-      if (pages.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        TextButton(onPressed: _suggest, child: const Text('Suggest sections, free, on this tablet')),
-      ],
+      if (pages.isNotEmpty) _quiet('Suggest sections, free, on this tablet', _suggest),
     ]);
   }
-}
 
-class _Tile extends StatelessWidget {
-  const _Tile({
-    required this.controller,
-    required this.page,
-    required this.selected,
-    required this.onTap,
-    required this.onLongPress,
-  });
-
-  final CaptureController controller;
-  final CapturePage page;
-  final bool selected;
-  final VoidCallback onTap, onLongPress;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        label: 'Page ${page.position + 1}',
-        selected: selected,
-        button: true,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(
-            child: Material(
-              color: C.surface,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(CaptureTokens.rChip),
-                side: selected ? const BorderSide(color: C.blue, width: 3) : const BorderSide(color: C.border),
-              ),
-              child: InkWell(
-                onTap: onTap,
-                onLongPress: onLongPress,
-                child: Stack(fit: StackFit.expand, children: [
-                  Padding(padding: const EdgeInsets.all(4), child: PageThumb(controller: controller, pageId: page.id, width: 300)),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: Icon(selected ? Icons.check_circle : Icons.radio_button_unchecked,
-                        size: 26, color: selected ? C.blue : C.ink3),
-                  ),
-                ]),
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text('${page.position + 1}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.ink2)),
-        ]),
-      );
+  Widget _quiet(String text, VoidCallback onTap) => TextButton(onPressed: onTap, child: Text(text, textAlign: TextAlign.center));
 }
 
 class _PreviewResult {
@@ -291,92 +244,58 @@ class _SortPreviewState extends State<_SortPreview> {
       },
       child: CaptureTheme(
         child: Scaffold(
-          backgroundColor: C.nav,
-          appBar: AppBar(
-            backgroundColor: C.nav,
-            foregroundColor: Colors.white,
-            surfaceTintColor: Colors.transparent,
-            titleSpacing: 0,
-            leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: _close),
-            title: Text('Page ${pages[_index].position + 1} of ${pages.length}',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: 12),
-                child: isSelected
-                    ? FilledButton.icon(
-                        style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                        onPressed: () => setState(() => _selected.remove(id)),
-                        icon: const Icon(Icons.check, size: 18),
-                        label: const Text('Selected'),
-                      )
-                    : FilledButton(
-                        style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 40),
-                            backgroundColor: const Color(0x33FFFFFF),
-                            foregroundColor: Colors.white),
-                        onPressed: () => setState(() => _selected.add(id)),
-                        child: const Text('Select'),
-                      ),
-              ),
-            ],
+          backgroundColor: CaptureTokens.viewer,
+          appBar: ViewerBar(
+            leading: IconButton(
+                style: IconButton.styleFrom(foregroundColor: Colors.white), tooltip: 'Close', icon: const Icon(Icons.close), onPressed: _close),
+            title: 'Page ${pages[_index].position + 1} of ${pages.length}',
+            action: isSelected
+                ? FilledButton.icon(
+                    style: ViewerBar.actionStyle,
+                    onPressed: () => setState(() => _selected.remove(id)),
+                    icon: const Icon(Icons.check),
+                    label: const Text('Selected'),
+                  )
+                : OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: const Color(0xFFC7D7FE),
+                      side: const BorderSide(color: CaptureTokens.darkBar, width: 1.5),
+                      shape: const StadiumBorder(),
+                      textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: () => setState(() => _selected.add(id)),
+                    child: const Text('Select'),
+                  ),
           ),
           body: SafeArea(
             child: Column(children: [
               Expanded(
-                child: PageView.builder(
-                  controller: _pager,
-                  itemCount: pages.length,
-                  onPageChanged: (i) => setState(() => _index = i),
-                  itemBuilder: (_, i) => InteractiveViewer(
-                    maxScale: 6,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Center(
-                        child: PageThumb(
-                            controller: widget.controller, pageId: pages[i].id, width: 1600, fit: BoxFit.contain),
-                      ),
-                    ),
-                  ),
-                ),
+                child: PagePager(
+                    controller: widget.controller, pager: _pager, pages: pages, onPage: (i) => setState(() => _index = i)),
               ),
-              const Padding(
-                padding: EdgeInsets.only(bottom: 4),
-                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(Icons.zoom_in, size: 16, color: C.navInk),
-                  SizedBox(width: 6),
-                  Text('Pinch to zoom, swipe for the next page', style: TextStyle(fontSize: 13, color: C.navInk)),
+              const ZoomHint('Pinch to zoom, swipe for the next page'),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Row(children: [
+                  _arrow(Icons.chevron_left, 'Previous page', _index > 0 ? () => _go(-1) : null),
+                  Expanded(child: Center(child: _place(pages.length))),
+                  _arrow(Icons.chevron_right, 'Next page', _index < pages.length - 1 ? () => _go(1) : null),
                 ]),
               ),
-              Row(children: [
-                IconButton(
-                  tooltip: 'Previous page',
-                  color: Colors.white,
-                  onPressed: _index > 0 ? () => _go(-1) : null,
-                  icon: const Icon(Icons.chevron_left),
-                ),
-                Expanded(
-                  child: Center(
-                    child: Text('${_index + 1} / ${pages.length}',
-                        style: const TextStyle(fontSize: 13, color: C.navInk)),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Next page',
-                  color: Colors.white,
-                  onPressed: _index < pages.length - 1 ? () => _go(1) : null,
-                  icon: const Icon(Icons.chevron_right),
-                ),
-              ]),
               if (_selected.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => _close(move: true),
-                      icon: const Icon(Icons.drive_file_move_outline),
-                      label: Text('Move ${_selected.length} to…'),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => _close(move: true),
+                        icon: const Icon(Icons.drive_file_move_outline, size: 20),
+                        label: Text('Move ${_selected.length} to…'),
+                      ),
                     ),
                   ),
                 ),
@@ -386,4 +305,29 @@ class _SortPreviewState extends State<_SortPreview> {
       ),
     );
   }
+
+  Widget _arrow(IconData icon, String tip, VoidCallback? onTap) => IconButton(
+        tooltip: tip,
+        style: IconButton.styleFrom(foregroundColor: Colors.white, disabledForegroundColor: const Color(0x55FFFFFF)),
+        onPressed: onTap,
+        icon: Icon(icon, size: 30),
+      );
+
+  /// Dots for a few pages; with many, the number says more.
+  Widget _place(int count) => count > 9
+      ? Text('${_index + 1} / $count', style: const TextStyle(fontSize: 14, color: C.navInk))
+      : ExcludeSemantics(
+          child: Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: [
+            for (var i = 0; i < count; i++)
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: i == _index ? Colors.white : null,
+                  border: Border.all(color: i == _index ? Colors.white : C.navInk, width: 2),
+                ),
+              ),
+          ]),
+        );
 }

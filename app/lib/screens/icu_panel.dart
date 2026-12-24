@@ -10,6 +10,7 @@ import '../data/icu.dart';
 import '../data/prefs.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'icu_sheets.dart';
 
 /// Unit-wide default strengths (Settings › ICU drugs). New stays copy them; old stays keep their own.
 Future<Map<String, double>> unitStrengths() async {
@@ -41,29 +42,11 @@ Object? _num(String s) {
   return n == n.roundToDouble() && !s.contains('.') ? n.toInt() : n;
 }
 
-Future<DateTime?> pickDateTime(BuildContext context, DateTime? initial) async {
-  final init = initial ?? DateTime.now();
-  final d = await showDatePicker(
-      context: context, initialDate: init, firstDate: DateTime(2000), lastDate: DateTime.now().add(const Duration(days: 30)));
-  if (d == null || !context.mounted) return null;
-  final t = await showTimePicker(
-    context: context,
-    initialTime: TimeOfDay.fromDateTime(init),
-    builder: (c, child) => MediaQuery(data: MediaQuery.of(c).copyWith(alwaysUse24HourFormat: true), child: child!),
-  );
-  if (t == null) return null;
-  return DateTime(d.year, d.month, d.day, t.hour, t.minute);
-}
-
 class IcuPanel extends StatefulWidget {
-  const IcuPanel({super.key, required this.data, required this.onChanged, this.onImport, this.showConfirmAll = true});
+  const IcuPanel({super.key, required this.data, required this.onChanged, this.onImport});
   final Map<String, Object?> data;
   final ValueChanged<Map<String, Object?>?> onChanged;
   final VoidCallback? onImport; // Import from Claude (flow-sheet photos), same path as the rest of the record
-
-  /// The "I checked all — confirm" button on each tab. The capture module turns it off and shows its own, which
-  /// leaves rows flagged red for their own look.
-  final bool showConfirmAll;
   @override
   State<IcuPanel> createState() => _IcuPanelState();
 }
@@ -268,7 +251,7 @@ class _IcuPanelState extends State<IcuPanel> {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           ...left,
-          if (unchecked > 0 && widget.showConfirmAll)
+          if (unchecked > 0)
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(foregroundColor: C.amberInk, side: const BorderSide(color: C.amber)),
               onPressed: onConfirmAll,
@@ -408,14 +391,7 @@ class _IcuPanelState extends State<IcuPanel> {
   }
 
   Future<void> _editReading(Map<String, Object?> m, Map<String, Object?> r, {bool isNew = false}) async {
-    final res = await showModalBottomSheet<Map<String, Object?>?>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: C.surface,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (_) => _ReadingSheet(reading: r, icu: m, kg: kg, isNew: isNew),
-    );
+    final res = await editIcuHour(context, reading: r, icu: m, kg: kg, isNew: isNew);
     if (res == null || !mounted) return;
     _update((x) {
       final list = _rows(x, 'readings')..removeWhere((e) => e['t'] == r['t'] && !isNew);
@@ -535,14 +511,7 @@ class _IcuPanelState extends State<IcuPanel> {
   }
 
   Future<void> _editEvent(Map<String, Object?>? e) async {
-    final res = await showModalBottomSheet<Map<String, Object?>?>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: C.surface,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (_) => _EventSheet(event: e),
-    );
+    final res = await editIcuEvent(context, e);
     if (res == null || !mounted) return;
     _update((x) {
       final list = _rows(x, 'events');
@@ -554,19 +523,13 @@ class _IcuPanelState extends State<IcuPanel> {
 
   // ---------- labs ----------
 
-  static const labDefs = <(String, String)>[
-    ('ph', 'pH'), ('pco2', 'pCO₂ mmHg'), ('po2', 'pO₂ mmHg'), ('hco3', 'HCO₃ mmol/L'), ('be', 'BE'), ('lactate', 'Lactate mmol/L'),
-    ('na', 'Na'), ('k', 'K'), ('hb', 'Hb g/dL'), ('creatinine', 'Creatinine mg/dL'), ('urea', 'Urea mg/dL'),
-    ('tlc', 'TLC ×10⁹/L'), ('plt', 'Platelets ×10⁹/L'),
-  ];
-
   Widget _labs(Map<String, Object?> m) {
     final ls = sortedByTime(_rows(m, 'labs'));
     final unchecked = ls.where((e) => e['ok'] == false).length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _toolbar([
         OutlinedButton.icon(
-          onPressed: () => _editForm(title: 'ABG / labs', defs: labDefs, row: {'t': fmtT(DateTime.now())}, list: 'labs', timed: true),
+          onPressed: () => _editForm(title: 'ABG / labs', defs: icuLabDefs, row: {'t': fmtT(DateTime.now())}, list: 'labs', timed: true),
           icon: const Icon(Icons.add),
           label: const Text('Add ABG / labs'),
         ),
@@ -583,11 +546,11 @@ class _IcuPanelState extends State<IcuPanel> {
                 tileColor: l['ok'] == false ? C.amberSoft : null,
                 title: Text(_dayHm(parseT(l['t'])!), style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: tabular)),
                 subtitle: Text(
-                  [for (final d in labDefs) if (l[d.$1] != null) '${d.$2.split(' ').first} ${_n(l[d.$1])}'].join(' · '),
-                  style: TextStyle(color: labDefs.any((d) => outOfRange(d.$1, l[d.$1])) ? C.red : C.ink3),
+                  [for (final d in icuLabDefs) if (l[d.$1] != null) '${d.$2.split(' ').first} ${icuExact(l[d.$1])}'].join(' · '),
+                  style: TextStyle(color: icuLabDefs.any((d) => outOfRange(d.$1, l[d.$1])) ? C.red : C.ink3),
                 ),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _editForm(title: 'ABG / labs', defs: labDefs, row: l, list: 'labs', timed: true),
+                onTap: () => _editForm(title: 'ABG / labs', defs: icuLabDefs, row: l, list: 'labs', timed: true),
               ),
           ]),
         ),
@@ -596,24 +559,19 @@ class _IcuPanelState extends State<IcuPanel> {
 
   // ---------- fluids ----------
 
-  static const fluidDefs = <(String, String)>[
-    ('in_iv', 'In: IV mL'), ('in_oral', 'In: oral / NG mL'), ('in_blood', 'In: blood mL'),
-    ('out_urine', 'Out: urine mL'), ('out_drain', 'Out: drains mL'), ('out_other', 'Out: other mL'),
-  ];
-
   Widget _fluids(Map<String, Object?> m, IcuSummary s) {
     final fs = [..._rows(m, 'fluids')]
       ..sort((a, b) => '${a['date']}${icuShifts.indexOf('${a['shift']}')}'.compareTo('${b['date']}${icuShifts.indexOf('${b['shift']}')}'));
     final unchecked = fs.where((e) => e['ok'] == false).length;
     double tot(Map<String, Object?> f, String p) =>
-        fluidDefs.where((d) => d.$1.startsWith(p)).fold<double>(0, (a, d) => a + (toNum(f[d.$1]) ?? 0));
+        icuFluidDefs.where((d) => d.$1.startsWith(p)).fold<double>(0, (a, d) => a + (toNum(f[d.$1]) ?? 0));
     final arrival = parseT(m['arrival']);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _toolbar([
         OutlinedButton.icon(
           onPressed: () => _editForm(
               title: 'Shift totals',
-              defs: fluidDefs,
+              defs: icuFluidDefs,
               row: {'date': isoDate(arrival ?? DateTime.now()), 'shift': icuShifts.first},
               list: 'fluids',
               timed: false),
@@ -636,7 +594,7 @@ class _IcuPanelState extends State<IcuPanel> {
                 title: Text('${fmtDate(f['date'])} · ${f['shift'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w600)),
                 subtitle: Text('In ${_n(tot(f, 'in'))} · Out ${_n(tot(f, 'out'))} · Balance ${_n(tot(f, 'in') - tot(f, 'out'))} mL'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => _editForm(title: 'Shift totals', defs: fluidDefs, row: f, list: 'fluids', timed: false),
+                onTap: () => _editForm(title: 'Shift totals', defs: icuFluidDefs, row: f, list: 'fluids', timed: false),
               ),
           ]),
         ),
@@ -651,14 +609,7 @@ class _IcuPanelState extends State<IcuPanel> {
 
   Future<void> _editForm(
       {required String title, required List<(String, String)> defs, required Map<String, Object?> row, required String list, required bool timed}) async {
-    final res = await showModalBottomSheet<Map<String, Object?>?>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: C.surface,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (_) => _FormSheet(title: title, defs: defs, row: row, timed: timed),
-    );
+    final res = await editIcuValues(context, title: title, defs: defs, row: row, timed: timed);
     if (res == null || !mounted) return;
     _update((x) {
       final l = _rows(x, list)..removeWhere((y) => jsonEncode(y) == jsonEncode(row));
@@ -720,307 +671,6 @@ Future<String?> _askNumber(BuildContext context, String title, Object? current, 
       ],
     ),
   );
-}
-
-Widget _numField(TextEditingController c, String label, {double width = 132, String? key, bool allowT = false, ValueChanged<String>? onChanged}) =>
-    SizedBox(
-      width: width,
-      child: TextField(
-        controller: c,
-        keyboardType: allowT ? TextInputType.text : const TextInputType.numberWithOptions(decimal: true, signed: true),
-        inputFormatters: [FilteringTextInputFormatter.allow(RegExp(allowT ? r'[0-9tT]' : r'[0-9.\-]'))],
-        textCapitalization: TextCapitalization.characters,
-        style: const TextStyle(fontSize: 17, fontFeatures: tabular),
-        decoration: InputDecoration(
-          labelText: label,
-          errorText: key != null && outOfRange(key, c.text) ? 'unusual' : null,
-          isDense: true,
-        ),
-        onChanged: onChanged,
-      ),
-    );
-
-Widget _sheetFrame(BuildContext context, String title, List<Widget> body, List<Widget> actions) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 16),
-            ...body,
-            const SizedBox(height: 20),
-            Row(children: actions),
-          ]),
-        ),
-      ),
-    );
-
-class _TimeButton extends StatelessWidget {
-  const _TimeButton({required this.t, required this.onPick});
-  final DateTime? t;
-  final ValueChanged<DateTime> onPick;
-  @override
-  Widget build(BuildContext context) => OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), alignment: Alignment.centerLeft),
-        onPressed: () async {
-          final v = await pickDateTime(context, t);
-          if (v != null) onPick(v);
-        },
-        icon: const Icon(Icons.schedule),
-        label: Text(t == null ? 'Set time' : _dayHm(t!), style: const TextStyle(fontSize: 16, fontFeatures: tabular)),
-      );
-}
-
-// ---------- one hour ----------
-
-class _ReadingSheet extends StatefulWidget {
-  const _ReadingSheet({required this.reading, required this.icu, required this.kg, required this.isNew});
-  final Map<String, Object?> reading, icu;
-  final double? kg;
-  final bool isNew;
-  @override
-  State<_ReadingSheet> createState() => _ReadingSheetState();
-}
-
-class _ReadingSheetState extends State<_ReadingSheet> {
-  static const keys = [('hr', 'HR'), ('sbp', 'Systolic'), ('dbp', 'Diastolic'), ('spo2', 'SpO₂ %'), ('rbs', 'RBS mg/dL'), ('urine', 'Urine mL'), ('drain', 'Drain mL')];
-  late DateTime? t = parseT(widget.reading['t']);
-  late String? support = widget.reading['support']?.toString();
-  late final ctrls = {
-    for (final k in [...keys.map((e) => e.$1), 'e', 'v', 'm']) k: TextEditingController(text: _n(widget.reading[k])),
-  };
-  late final drugCtrls = {
-    for (final d in icuDrugs) d.key: TextEditingController(text: _n((widget.reading['drugs'] as Map?)?[d.key])),
-  };
-
-  @override
-  void dispose() {
-    for (final c in [...ctrls.values, ...drugCtrls.values]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Map<String, Object?> _result() {
-    final out = <String, Object?>{'t': fmtT(t!), 'ok': true};
-    for (final e in ctrls.entries) {
-      final txt = e.value.text.trim();
-      if (txt.isEmpty) continue;
-      out[e.key] = e.key == 'v' && txt.toUpperCase() == 'T' ? 'T' : _num(txt);
-    }
-    if (support != null) out['support'] = support;
-    final drugs = <String, Object?>{};
-    for (final e in drugCtrls.entries) {
-      final v = _num(e.value.text);
-      if (v != null) drugs[e.key] = v;
-    }
-    if (drugs.isNotEmpty) out['drugs'] = drugs;
-    return out;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final r = _result();
-    return _sheetFrame(context, widget.isNew ? 'Add hour' : 'Edit hour', [
-      _TimeButton(t: t, onPick: (v) => setState(() => t = v)),
-      const SizedBox(height: 16),
-      Wrap(spacing: 12, runSpacing: 14, children: [
-        for (final k in keys) _numField(ctrls[k.$1]!, k.$2, key: k.$1, onChanged: (_) => setState(() {})),
-      ]),
-      const SizedBox(height: 16),
-      const Text('GCS', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
-      const SizedBox(height: 8),
-      Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        _numField(ctrls['e']!, 'Eye 1–4', width: 96, key: 'e', onChanged: (_) => setState(() {})),
-        _numField(ctrls['v']!, 'Verbal 1–5 / T', width: 120, allowT: true, onChanged: (_) => setState(() {})),
-        _numField(ctrls['m']!, 'Motor 1–6', width: 96, key: 'm', onChanged: (_) => setState(() {})),
-        if (gcsOf(r) != null) Text('= ${gcsOf(r)}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-      ]),
-      const SizedBox(height: 16),
-      const Text('Support', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
-      const SizedBox(height: 8),
-      Segmented(options: icuSupports, value: support, expand: true, onChanged: (v) => setState(() => support = v)),
-      const SizedBox(height: 18),
-      const Text('Infusions (mL/h, as on the sheet)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: C.ink2)),
-      const SizedBox(height: 8),
-      for (final d in icuDrugs)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Row(children: [
-            Expanded(child: Text('${d.name} (${_n(strengthOf(widget.icu, d.key))} ${d.strengthUnit}/50 mL)', style: const TextStyle(fontSize: 14))),
-            _numField(drugCtrls[d.key]!, 'mL/h', width: 96, key: 'drug', onChanged: (_) => setState(() {})),
-            SizedBox(
-              width: 128,
-              child: Text(
-                () {
-                  final dose = doseOf(d.key, toNum(drugCtrls[d.key]!.text), strengthOf(widget.icu, d.key), widget.kg);
-                  if (drugCtrls[d.key]!.text.trim().isEmpty) return '';
-                  return dose == null ? 'needs weight' : '  ${dose.toStringAsFixed(d.iu ? 4 : 3)} ${d.unit}';
-                }(),
-                style: const TextStyle(fontSize: 12, color: C.autoInk),
-              ),
-            ),
-          ]),
-        ),
-      if (visOf(widget.icu, r, widget.kg) case final v? when v > 0)
-        Text('VIS ${_n(v)}', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: C.autoInk)),
-    ], [
-      if (!widget.isNew)
-        TextButton(
-          style: TextButton.styleFrom(foregroundColor: C.red),
-          onPressed: () => Navigator.pop(context, {'_delete': true}),
-          child: const Text('Delete hour'),
-        ),
-      const Spacer(),
-      FilledButton(
-        onPressed: t == null ? null : () => Navigator.pop(context, _result()),
-        child: Text(widget.reading['ok'] == false ? 'Save & confirm' : 'Save'),
-      ),
-    ]);
-  }
-}
-
-// ---------- event ----------
-
-class _EventSheet extends StatefulWidget {
-  const _EventSheet({required this.event});
-  final Map<String, Object?>? event;
-  @override
-  State<_EventSheet> createState() => _EventSheetState();
-}
-
-class _EventSheetState extends State<_EventSheet> {
-  late DateTime? t = parseT(widget.event?['t']) ?? DateTime.now();
-  late String? type = widget.event?['type']?.toString();
-  late String product = widget.event?['product']?.toString() ?? 'PRBC';
-  late final units = TextEditingController(text: _n(widget.event?['units'] ?? 1));
-  late final note = TextEditingController(text: widget.event?['note']?.toString() ?? '');
-
-  @override
-  void dispose() {
-    units.dispose();
-    note.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _sheetFrame(context, widget.event == null ? 'Add event' : 'Edit event', [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final e in icuEventTypes.entries) Pill(label: e.value, selected: type == e.key, onTap: () => setState(() => type = e.key)),
-        ]),
-        const SizedBox(height: 16),
-        _TimeButton(t: t, onPick: (v) => setState(() => t = v)),
-        if (type == 'blood') ...[
-          const SizedBox(height: 16),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final p in bloodProducts) Pill(label: p, selected: product == p, onTap: () => setState(() => product = p)),
-          ]),
-          const SizedBox(height: 12),
-          _numField(units, 'Units'),
-        ],
-        const SizedBox(height: 16),
-        TextField(
-          controller: note,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: type == 'reintubated' ? 'Reason' : 'Note (optional)'),
-        ),
-      ], [
-        if (widget.event != null)
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: C.red),
-            onPressed: () => Navigator.pop(context, {'_delete': true}),
-            child: const Text('Delete'),
-          ),
-        const Spacer(),
-        FilledButton(
-          onPressed: type == null || t == null
-              ? null
-              : () => Navigator.pop(context, {
-                    't': fmtT(t!),
-                    'type': type,
-                    if (type == 'blood') 'product': product,
-                    if (type == 'blood') 'units': _num(units.text) ?? 1,
-                    if (note.text.trim().isNotEmpty) 'note': note.text.trim(),
-                    'ok': true,
-                  }),
-          child: Text(widget.event?['ok'] == false ? 'Save & confirm' : 'Save'),
-        ),
-      ]);
-}
-
-// ---------- labs / fluid shift ----------
-
-class _FormSheet extends StatefulWidget {
-  const _FormSheet({required this.title, required this.defs, required this.row, required this.timed});
-  final String title;
-  final List<(String, String)> defs;
-  final Map<String, Object?> row;
-  final bool timed;
-  @override
-  State<_FormSheet> createState() => _FormSheetState();
-}
-
-class _FormSheetState extends State<_FormSheet> {
-  late DateTime? t = parseT(widget.row['t']);
-  late String date = widget.row['date']?.toString() ?? isoDate(DateTime.now());
-  late String shift = widget.row['shift']?.toString() ?? icuShifts.first;
-  late final ctrls = {for (final d in widget.defs) d.$1: TextEditingController(text: _n(widget.row[d.$1]))};
-  bool get isNew => !widget.row.keys.any((k) => widget.defs.any((d) => d.$1 == k));
-
-  @override
-  void dispose() {
-    for (final c in ctrls.values) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _sheetFrame(context, widget.title, [
-        if (widget.timed)
-          _TimeButton(t: t, onPick: (v) => setState(() => t = v))
-        else ...[
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52), alignment: Alignment.centerLeft),
-            onPressed: () async {
-              final d = await showDatePicker(
-                  context: context,
-                  initialDate: DateTime.tryParse(date) ?? DateTime.now(),
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime.now().add(const Duration(days: 30)));
-              if (d != null) setState(() => date = isoDate(d));
-            },
-            icon: const Icon(Icons.calendar_today_outlined),
-            label: Text(fmtDate(date), style: const TextStyle(fontSize: 16)),
-          ),
-          const SizedBox(height: 12),
-          Segmented(options: icuShifts, value: shift, expand: true, clearable: false, onChanged: (v) => setState(() => shift = v ?? shift)),
-        ],
-        const SizedBox(height: 16),
-        Wrap(spacing: 12, runSpacing: 14, children: [
-          for (final d in widget.defs) _numField(ctrls[d.$1]!, d.$2, width: 150, key: d.$1, onChanged: (_) => setState(() {})),
-        ]),
-      ], [
-        if (!isNew)
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: C.red),
-            onPressed: () => Navigator.pop(context, {'_delete': true}),
-            child: const Text('Delete'),
-          ),
-        const Spacer(),
-        FilledButton(
-          onPressed: widget.timed && t == null
-              ? null
-              : () => Navigator.pop(context, {
-                    if (widget.timed) 't': fmtT(t!) else ...{'date': date, 'shift': shift},
-                    for (final e in ctrls.entries)
-                      if (_num(e.value.text) != null) e.key: _num(e.value.text),
-                    'ok': true,
-                  }),
-          child: Text(widget.row['ok'] == false ? 'Save & confirm' : 'Save'),
-        ),
-      ]);
 }
 
 /// Settings › ICU drugs: the unit's standard strengths. New ICU records copy these; old records keep theirs.

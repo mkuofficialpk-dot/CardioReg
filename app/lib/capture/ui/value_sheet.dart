@@ -12,7 +12,6 @@ import '../model/capture_section.dart';
 import '../reading/read_result.dart';
 import '../session/capture_controller.dart';
 import 'kit/capture_theme.dart';
-import 'kit/capture_tokens.dart';
 
 /// A value shown in a list ("12.8", "LIMA → LAD", "Yes").
 String showValue(FieldDef? f, Object? v) {
@@ -29,7 +28,7 @@ String showValue(FieldDef? f, Object? v) {
 
 /// The part of a page where a value was found, with the spot marked. Tapping does nothing; it is a reference.
 class SourceCrop extends StatefulWidget {
-  const SourceCrop({super.key, required this.controller, required this.pageId, this.box, this.height = 160});
+  const SourceCrop({super.key, required this.controller, required this.pageId, this.box, this.height = 120});
   final CaptureController controller;
   final String pageId;
 
@@ -86,7 +85,7 @@ class _SourceCropState extends State<SourceCrop> {
             final pw = cw / (x1 - x0), ph = pw / ratio;
             final h = b == null ? height : math.min(240.0, math.max(80.0, (y1 - y0) * ph));
             return ClipRRect(
-              borderRadius: BorderRadius.circular(CaptureTokens.rChip),
+              borderRadius: BorderRadius.circular(12),
               child: SizedBox(
                 width: cw,
                 height: h,
@@ -110,7 +109,7 @@ class _SourceCropState extends State<SourceCrop> {
                             child: Container(
                               decoration: BoxDecoration(
                                 border: Border.all(color: C.amber, width: 2.5),
-                                borderRadius: BorderRadius.circular(4),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                             ),
                           ),
@@ -135,15 +134,48 @@ Future<void> openValueSheet(
   int? row,
   bool newRow = false,
 }) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      builder: (_) => CaptureTheme(
-          child: _ValueSheet(controller: controller, section: section, k: key, row: row, newRow: newRow)),
+    kitSheet<void>(
+      context,
+      plain: false,
+      builder: (_) => _ValueSheet(controller: controller, section: section, k: key, row: row, newRow: newRow),
     );
+
+/// Where a value was read: the piece of the photo, and under it the words about it.
+class SourceNote extends StatelessWidget {
+  const SourceNote({super.key, required this.controller, this.pageId, this.box, required this.text, this.problem});
+  final CaptureController controller;
+  final String? pageId;
+  final List<double>? box;
+  final String text;
+
+  /// Why it needs a look, in red.
+  final String? problem;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [
+        if (pageId != null)
+          DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(border: Border.all(color: C.borderStrong), borderRadius: BorderRadius.circular(12)),
+            child: SourceCrop(controller: controller, pageId: pageId!, box: box),
+          ),
+        Text.rich(
+          TextSpan(children: [
+            TextSpan(text: text),
+            if (problem != null)
+              TextSpan(text: '${text.isEmpty ? '' : ' '}$problem', style: const TextStyle(color: C.red, fontWeight: FontWeight.w600)),
+          ]),
+          style: const TextStyle(fontSize: 14, color: C.ink3, height: 1.45),
+        ),
+      ]);
+}
+
+/// "the hours differ" → "The hours differ."
+String sentence(Iterable<String> parts) {
+  final t = parts.join('; ').trim();
+  if (t.isEmpty) return '';
+  return '${t[0].toUpperCase()}${t.substring(1)}${t.endsWith('.') ? '' : '.'}';
+}
 
 class _ValueSheet extends StatefulWidget {
   const _ValueSheet({required this.controller, required this.section, required this.k, this.row, this.newRow = false});
@@ -250,41 +282,28 @@ class _ValueSheetState extends State<_ValueSheet> {
     final label = f?.label ?? widget.k;
     final exists = c.valuesOf(widget.section).containsKey(widget.k);
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(_isList ? (widget.newRow ? 'Add to $label' : label) : label,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: C.ink)),
-          const SizedBox(height: 12),
-          if (pageId != null) ...[
-            SourceCrop(controller: c, pageId: pageId, box: source!.box),
-            const SizedBox(height: 8),
-            Text(
-              [
-                'Photo ${source.page}',
-                if (source.asWritten != null) 'found "${source.asWritten}"',
-              ].join(', '),
-              style: const TextStyle(fontSize: 13, color: C.ink3),
+    final red = ev.status == Evidence.red && ev.reasons.isNotEmpty && !confirmed;
+    return KitSheetBody(
+      footer: FilledButton(onPressed: _save, child: Text(confirmed ? 'Save' : 'Save and confirm')),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          KitSheetTitle(_isList && widget.newRow ? 'Add to $label' : label),
+          if (pageId != null || red)
+            SourceNote(
+              controller: c,
+              pageId: pageId,
+              box: source?.box,
+              text: pageId == null
+                  ? ''
+                  : 'Photo ${source!.page}${source.asWritten == null ? '' : ', found “${source.asWritten}”'}.',
+              problem: red ? sentence(ev.reasons) : null,
             ),
-          ],
-          if (ev.status == Evidence.red && ev.reasons.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: C.redSoft, borderRadius: BorderRadius.circular(CaptureTokens.rChip)),
-              child: Text(
-                'Look at this: ${ev.reasons.join('; ')}.',
-                style: const TextStyle(fontSize: 14, color: C.red, height: 1.4),
-              ),
-            ),
-          ],
           if (ev.alternatives.isNotEmpty && !_isList) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(spacing: 8, runSpacing: 8, children: [
               for (final (v, page) in ev.alternatives)
-                ActionChip(
-                  label: Text('Use ${showValue(f, v)}${page == null ? '' : ' (photo $page)'}'),
+                SoftButton(
+                  small: true,
+                  label: 'Use ${showValue(f, v)}${page == null ? '' : ' (photo $page)'}',
                   onPressed: () => setState(() {
                     _value = v;
                     _ctl('v', null).text = showValue(f, v);
@@ -294,13 +313,8 @@ class _ValueSheetState extends State<_ValueSheet> {
           ],
           const SizedBox(height: 16),
           _editor(),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
-            Text(_error!, style: const TextStyle(fontSize: 13, color: C.red)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(onPressed: _save, child: Text(confirmed ? 'Save' : 'Save and confirm')),
-          const SizedBox(height: 6),
+          if (_error != null) KitFieldError(_error!),
+          const SizedBox(height: 10),
           if (exists && !_isList && confirmed)
             TextButton(
               onPressed: () async {
@@ -329,8 +343,7 @@ class _ValueSheetState extends State<_ValueSheet> {
               },
               child: Text(_isList ? 'Remove this row' : 'Remove this value'),
             ),
-        ]),
-      ),
+      ]),
     );
   }
 
@@ -356,19 +369,15 @@ class _ValueSheetState extends State<_ValueSheet> {
   Widget _typed(String type, List<String>? opts, Object? value, ValueChanged<Object?> set, String id) {
     switch (type) {
       case 's':
-        return Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final o in opts ?? const <String>[])
-            ChoiceChip(
-              label: Text(o),
-              selected: value?.toString() == o,
-              onSelected: (_) => set(o),
-              selectedColor: C.blueSoft,
-              labelStyle: TextStyle(color: value?.toString() == o ? C.blue : C.ink, fontWeight: FontWeight.w600),
-            ),
-        ]);
+        return KitChoices<String>(
+          choices: {for (final o in opts ?? const <String>[]) o: o},
+          value: value?.toString(),
+          onChanged: set,
+        );
       case 'd':
         final d = DateTime.tryParse(value?.toString() ?? '');
         return OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft, padding: const EdgeInsets.symmetric(horizontal: 14)),
           onPressed: () async {
             final picked = await showDatePicker(
               context: context,
@@ -380,7 +389,7 @@ class _ValueSheetState extends State<_ValueSheet> {
               set('${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
             }
           },
-          icon: const Icon(Icons.event_outlined),
+          icon: const Icon(Icons.event_outlined, size: 21, color: C.ink4),
           label: Text(value?.toString() ?? 'Choose the date'),
         );
       default:
@@ -391,7 +400,10 @@ class _ValueSheetState extends State<_ValueSheet> {
           maxLines: type == 'ta' ? 8 : 1,
           style: const TextStyle(fontSize: 18),
           decoration: InputDecoration(
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(CaptureTokens.rCard)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.borderStrong)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: C.blue, width: 2)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           ),
         );
@@ -399,34 +411,3 @@ class _ValueSheetState extends State<_ValueSheet> {
   }
 }
 
-/// Small status label at the right of a value: Unsure, Pages differ, To check, Confirmed.
-class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.evidence, required this.confirmed});
-  final ValueEvidence evidence;
-  final bool confirmed;
-
-  static String redWord(ValueEvidence e) {
-    final r = e.reasons.join(' ').toLowerCase();
-    if (r.contains('differ') || r.contains('disagree')) return 'Pages differ';
-    if (r.contains('unsure') || r.contains('not sure')) return 'Unsure';
-    if (r.contains('range')) return 'Out of range';
-    return 'Check';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final (Color dot, String word) = confirmed
-        ? (C.green, 'Confirmed')
-        : switch (evidence.status) {
-            Evidence.red => (C.red, redWord(evidence)),
-            Evidence.green => (C.green, 'Reader agreed'),
-            Evidence.amber => (C.amber, 'To check'),
-          };
-    final ink = confirmed ? C.greenInk : (evidence.status == Evidence.red ? C.red : CaptureTokens.warnAction);
-    return Row(mainAxisSize: MainAxisSize.min, children: [
-      Container(width: 7, height: 7, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
-      const SizedBox(width: 5),
-      Text(word, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: ink)),
-    ]);
-  }
-}

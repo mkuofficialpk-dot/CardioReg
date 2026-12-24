@@ -1,0 +1,541 @@
+{
+ "_about": "Made-up ICU sheet as in the design (no patient data).",
+ "cardioreg": {
+  "_icu": {
+   "arrival": "2026-11-10 08:00",
+   "discharge": "2026-11-11 14:00",
+   "weight": 72,
+   "strengths": {
+    "norad": 8,
+    "adr": 3
+   },
+   "readings": [
+    {
+     "t": "2026-11-10 08:00",
+     "hr": 92,
+     "sbp": 118,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 162,
+     "urine": 80,
+     "drain": 120,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 4,
+      "adr": 2
+     }
+    },
+    {
+     "t": "2026-11-10 09:00",
+     "hr": 88,
+     "sbp": 176,
+     "dbp": 66,
+     "spo2": 97,
+     "rbs": 150,
+     "urine": 60,
+     "drain": 80,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 4,
+      "adr": 2
+     }
+    },
+    {
+     "t": "2026-11-10 10:00",
+     "hr": 86,
+     "sbp": 122,
+     "dbp": 60,
+     "spo2": 46,
+     "rbs": 141,
+     "urine": 50,
+     "drain": 60,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 3,
+      "adr": 2
+     }
+    },
+    {
+     "t": "2026-11-10 11:00",
+     "hr": 90,
+     "sbp": 126,
+     "dbp": 68,
+     "spo2": 98,
+     "rbs": 138,
+     "urine": 40,
+     "drain": 50,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 3,
+      "adr": 1
+     }
+    },
+    {
+     "t": "2026-11-10 12:00",
+     "hr": 94,
+     "sbp": 120,
+     "dbp": 62,
+     "spo2": 97,
+     "rbs": 132,
+     "urine": 4,
+     "drain": 40,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 2,
+      "adr": 1
+     }
+    },
+    {
+     "t": "2026-11-10 13:00",
+     "hr": 96,
+     "sbp": 118,
+     "dbp": 60,
+     "spo2": 98,
+     "rbs": 128,
+     "urine": 30,
+     "drain": 40,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 2,
+      "adr": 1
+     }
+    },
+    {
+     "t": "2026-11-10 14:00",
+     "hr": 92,
+     "sbp": 124,
+     "dbp": 64,
+     "spo2": 99,
+     "rbs": 124,
+     "urine": 45,
+     "drain": 30,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 2,
+      "adr": 0
+     }
+    },
+    {
+     "t": "2026-11-10 15:00",
+     "hr": 90,
+     "sbp": 128,
+     "dbp": 66,
+     "spo2": 99,
+     "rbs": 120,
+     "urine": 60,
+     "drain": 30,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 2,
+      "adr": 0
+     }
+    },
+    {
+     "t": "2026-11-10 16:00",
+     "hr": 88,
+     "sbp": 130,
+     "dbp": 70,
+     "spo2": 98,
+     "rbs": 118,
+     "urine": 70,
+     "drain": 20,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Ventilator",
+     "drugs": {
+      "norad": 1,
+      "adr": 0
+     }
+    },
+    {
+     "t": "2026-11-11 00:00",
+     "hr": 80,
+     "sbp": 120,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 110,
+     "urine": 60,
+     "drain": 10,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Oxygen"
+    },
+    {
+     "t": "2026-11-11 01:00",
+     "hr": 81,
+     "sbp": 121,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 110,
+     "urine": 60,
+     "drain": 10,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Oxygen"
+    },
+    {
+     "t": "2026-11-11 02:00",
+     "hr": 82,
+     "sbp": 122,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 110,
+     "urine": 60,
+     "drain": 10,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Oxygen"
+    },
+    {
+     "t": "2026-11-11 03:00",
+     "hr": 83,
+     "sbp": 123,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 110,
+     "urine": 60,
+     "drain": 10,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Oxygen"
+    },
+    {
+     "t": "2026-11-11 04:00",
+     "hr": 84,
+     "sbp": 124,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 110,
+     "urine": 60,
+     "drain": 10,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Oxygen"
+    },
+    {
+     "t": "2026-11-11 05:00",
+     "hr": 85,
+     "sbp": 125,
+     "dbp": 64,
+     "spo2": 98,
+     "rbs": 110,
+     "urine": 60,
+     "drain": 10,
+     "e": 3,
+     "v": "T",
+     "m": 6,
+     "support": "Oxygen"
+    }
+   ],
+   "events": [
+    {
+     "t": "2026-11-10 14:00",
+     "type": "blood",
+     "product": "PRBC",
+     "units": 1,
+     "note": "1 pint PRBC"
+    },
+    {
+     "t": "2026-11-10 14:00",
+     "type": "blood",
+     "product": "FFP",
+     "units": 2,
+     "note": "FFP x2"
+    },
+    {
+     "t": "2026-11-10 18:00",
+     "type": "extubated",
+     "note": "extubated 6 pm"
+    },
+    {
+     "t": "2026-11-11 03:00",
+     "type": "arrhythmia",
+     "note": "AF"
+    }
+   ],
+   "labs": [
+    {
+     "t": "2026-11-10 08:30",
+     "ph": 7.31,
+     "pco2": 42,
+     "po2": 138,
+     "hco3": 21,
+     "be": -4,
+     "lactate": 3.2,
+     "na": 138,
+     "k": 4.1,
+     "hb": 10.2
+    },
+    {
+     "t": "2026-11-10 12:00",
+     "ph": 7.35,
+     "pco2": 40,
+     "po2": 120,
+     "hco3": 22,
+     "be": -3,
+     "lactate": 4.8,
+     "na": 137,
+     "k": 3.9,
+     "hb": 9.8
+    },
+    {
+     "t": "2026-11-10 18:00",
+     "ph": 7.39,
+     "pco2": 38,
+     "po2": 110,
+     "hco3": 24,
+     "be": -1,
+     "lactate": 2.1,
+     "na": 139,
+     "k": 4.4,
+     "hb": 9.9
+    },
+    {
+     "t": "2026-11-11 06:00",
+     "ph": 7.41,
+     "pco2": 39,
+     "po2": 98,
+     "hco3": 25,
+     "be": 0,
+     "lactate": 1.4,
+     "na": 140,
+     "k": 4.2,
+     "hb": 10
+    }
+   ],
+   "fluids": [
+    {
+     "date": "2026-11-10",
+     "shift": "07–15",
+     "in_iv": 1200,
+     "in_oral": 0,
+     "in_blood": 300,
+     "out_urine": 520,
+     "out_drain": 340,
+     "out_other": 0
+    },
+    {
+     "date": "2026-11-10",
+     "shift": "15–22",
+     "in_iv": 900,
+     "in_oral": 100,
+     "in_blood": 0,
+     "out_urine": 450,
+     "out_drain": 180,
+     "out_other": 0
+    },
+    {
+     "date": "2026-11-10",
+     "shift": "22–07",
+     "in_iv": 800,
+     "in_oral": 200,
+     "in_blood": 0,
+     "out_urine": 380,
+     "out_drain": 120,
+     "out_other": 50
+    }
+   ]
+  }
+ },
+ "evidence": {
+  "values": {},
+  "unreadable": [],
+  "warnings": [],
+  "problems": [],
+  "icu_rows": [
+   {
+    "id": "readings|2026-11-10 09:00",
+    "list": "readings",
+    "page": 2,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "red",
+    "reasons": [
+     "reader unsure about: systolic"
+    ],
+    "flags": {
+     "sbp": [
+      "reader unsure, the hours around it say 118 and 122"
+     ]
+    },
+    "row": {
+     "t": "2026-11-10 09:00",
+     "sbp": 176
+    }
+   },
+   {
+    "id": "readings|2026-11-10 10:00",
+    "list": "readings",
+    "page": 2,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "red",
+    "reasons": [
+     "SpO2 46 is out of range"
+    ],
+    "flags": {
+     "spo2": [
+      "SpO2 46 is out of range"
+     ]
+    },
+    "row": {
+     "t": "2026-11-10 10:00",
+     "spo2": 46
+    }
+   },
+   {
+    "id": "readings|2026-11-10 12:00",
+    "list": "readings",
+    "page": 2,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "red",
+    "reasons": [
+     "urine is out of range: 0.1 mL/kg/h"
+    ],
+    "flags": {
+     "urine": [
+      "0.1 mL/kg/h, out of the usual range"
+     ]
+    },
+    "row": {
+     "t": "2026-11-10 12:00",
+     "urine": 4
+    }
+   },
+   {
+    "id": "events|2026-11-11 03:00",
+    "list": "events",
+    "page": 3,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "red",
+    "reasons": [
+     "unsure"
+    ],
+    "flags": {
+     "t": [
+      "reader unsure of the time (03:00 or 08:00)"
+     ]
+    },
+    "row": {
+     "t": "2026-11-11 03:00",
+     "type": "arrhythmia"
+    }
+   },
+   {
+    "id": "events|2026-11-10 18:00",
+    "list": "events",
+    "page": 3,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "amber",
+    "reasons": [],
+    "flags": {},
+    "row": {
+     "t": "2026-11-10 18:00",
+     "type": "extubated"
+    }
+   },
+   {
+    "id": "labs|2026-11-10 12:00",
+    "list": "labs",
+    "page": 3,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "red",
+    "reasons": [
+     "pages differ"
+    ],
+    "flags": {
+     "lactate": [
+      "pages differ: photo 3 says 4.8, photo 4 says 4.3"
+     ]
+    },
+    "row": {
+     "t": "2026-11-10 12:00",
+     "lactate": 4.8
+    }
+   },
+   {
+    "id": "fluids|2026-11-10 15–22",
+    "list": "fluids",
+    "page": 2,
+    "box": [
+     300,
+     200,
+     420,
+     520
+    ],
+    "status": "red",
+    "reasons": [
+     "total differs"
+    ],
+    "flags": {
+     "out_urine": [
+      "the sheet says 450, its hours add up to 400"
+     ]
+    },
+    "row": {
+     "date": "2026-11-10",
+     "shift": "15–22",
+     "out_urine": 450
+    }
+   }
+  ]
+ }
+}

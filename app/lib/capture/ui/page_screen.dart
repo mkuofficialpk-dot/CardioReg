@@ -12,8 +12,9 @@ import '../session/capture_controller.dart';
 import 'add_flow.dart';
 import 'copy.dart';
 import 'kit/capture_theme.dart';
+import 'kit/capture_tokens.dart';
 import 'sheets.dart';
-import 'widgets.dart';
+import 'viewer.dart';
 
 class PageScreen extends StatefulWidget {
   const PageScreen({super.key, required this.controller, required this.section, required this.initialId});
@@ -96,7 +97,6 @@ class _PageScreenState extends State<PageScreen> {
       context,
       title: 'Move page ${p.position + 1} to',
       from: widget.section,
-      counts: {for (final s in CaptureSection.values) s: c.pagesIn(s).length},
     );
     if (target == null || !mounted) return;
     final next = _neighbour(p);
@@ -124,85 +124,64 @@ class _PageScreenState extends State<PageScreen> {
           listenable: c,
           builder: (context, _) {
             final pages = c.pagesIn(widget.section);
-            if (pages.isEmpty) return const Scaffold(backgroundColor: C.nav);
+            if (pages.isEmpty) return const Scaffold(backgroundColor: CaptureTokens.viewer);
             final index = _indexOf(pages, _currentId);
             final page = pages[index];
             return Scaffold(
-              backgroundColor: C.nav,
-              appBar: AppBar(
-                backgroundColor: C.nav,
-                foregroundColor: Colors.white,
-                surfaceTintColor: Colors.transparent,
-                titleSpacing: 0,
-                title: Text('Page ${index + 1} of ${pages.length}',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: Colors.white)),
-                actions: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.check, size: 18),
-                      label: const Text('Done'),
-                    ),
-                  ),
-                ],
+              backgroundColor: CaptureTokens.viewer,
+              appBar: ViewerBar(
+                title: 'Page ${index + 1} of ${pages.length}',
+                action: FilledButton.icon(
+                  style: ViewerBar.actionStyle,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.check, size: 20),
+                  label: const Text('Done'),
+                ),
               ),
-              body: SafeArea(
-                child: Column(children: [
-                  Expanded(
-                    child: PageView.builder(
-                      controller: _pager,
-                      itemCount: pages.length,
-                      onPageChanged: (i) => setState(() => _currentId = pages[i].id),
-                      itemBuilder: (_, i) => InteractiveViewer(
-                        maxScale: 6,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          child: Center(
-                            child: PageThumb(controller: c, pageId: pages[i].id, width: 1600, fit: BoxFit.contain),
-                          ),
-                        ),
-                      ),
+              body: Column(children: [
+                Expanded(
+                  child: PagePager(
+                    controller: c,
+                    pager: _pager,
+                    pages: pages,
+                    onPage: (i) => setState(() => _currentId = pages[i].id),
+                  ),
+                ),
+                const ZoomHint('Pinch to zoom'),
+                if (c.canSetWriting(page))
+                  if (c.writingOf(page) case final writing?)
+                    _WritingRow(writing: writing, onChange: () => _setWriting(page, writing.other)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 500),
+                    child: KitSegments<Look>(
+                      label: 'How the page looks',
+                      dark: true,
+                      choices: {for (final l in Look.values) l: l == Look.blackWhite ? 'B&W' : l.title.split(' ').first},
+                      value: page.look,
+                      onChanged: (l) {
+                        if (l != page.look) _setLook(page, l);
+                      },
                     ),
                   ),
-                  if (c.canSetWriting(page))
-                    if (c.writingOf(page) case final writing?)
-                      _WritingRow(writing: writing, onChange: () => _setWriting(page, writing.other)),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: SegmentedButton<Look>(
-                        showSelectedIcon: false,
-                        style: SegmentedButton.styleFrom(
-                          backgroundColor: const Color(0x1FFFFFFF),
-                          foregroundColor: const Color(0xCCFFFFFF),
-                          selectedBackgroundColor: Colors.white,
-                          selectedForegroundColor: C.ink,
-                          side: BorderSide.none,
-                          minimumSize: const Size(0, 48),
-                        ),
-                        segments: [
-                          for (final l in Look.values)
-                            ButtonSegment(value: l, label: Text(l == Look.blackWhite ? 'B&W' : l.title.split(' ').first)),
-                        ],
-                        selected: {page.look},
-                        onSelectionChanged: (v) => _setLook(page, v.first),
-                      ),
+                ),
+                Material(
+                  color: CaptureTokens.viewerBar,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                      child: Row(children: [
+                        _Tool(Icons.replay, 'Retake', () => AddFlow(context, c, widget.section).retake(page.id)),
+                        _Tool(Icons.rotate_right, 'Rotate', () => c.rotatePage(page.id)),
+                        _Tool(Icons.drive_file_move_outline, 'Move to…', () => _move(page)),
+                        _Tool(Icons.delete_outline, 'Delete', () => _delete(page), color: const Color(0xFFFDA29B)),
+                      ]),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                    child: Row(children: [
-                      _Tool(Icons.replay, 'Retake', () => AddFlow(context, c, widget.section).retake(page.id)),
-                      _Tool(Icons.rotate_right, 'Rotate', () => c.rotatePage(page.id)),
-                      _Tool(Icons.drive_file_move_outline, 'Move to…', () => _move(page)),
-                      _Tool(Icons.delete_outline, 'Delete', () => _delete(page), color: const Color(0xFFFF8A80)),
-                    ]),
-                  ),
-                ]),
-              ),
+                ),
+              ]),
             );
           },
         ),
@@ -217,24 +196,21 @@ class _WritingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          // Wraps instead of cutting words off when the tablet's text size is large.
-          child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
-            Text(Copy.writing(writing), style: const TextStyle(fontSize: 14, color: Color(0xCCFFFFFF))),
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
-              onPressed: onChange,
-              child: Text('Change to ${Copy.writing(writing.other).toLowerCase()}'),
-            ),
-          ]),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        // Wraps instead of cutting words off when the tablet's text size is large.
+        child: Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 2, children: [
+          Text(Copy.writing(writing), style: const TextStyle(fontSize: 14, color: C.navInk)),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.white),
+            onPressed: onChange,
+            child: Text('Change to ${Copy.writing(writing.other).toLowerCase()}', style: const TextStyle(fontSize: 14)),
+          ),
+        ]),
       );
 }
 
 class _Tool extends StatelessWidget {
-  const _Tool(this.icon, this.label, this.onTap, {this.color = Colors.white});
+  const _Tool(this.icon, this.label, this.onTap, {this.color = const Color(0xFFE4E9F2)});
   final IconData icon;
   final String label;
   final VoidCallback onTap;
@@ -243,14 +219,14 @@ class _Tool extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, color: color),
-              const SizedBox(height: 4),
-              Text(label, style: TextStyle(fontSize: 12, color: color)),
+              Icon(icon, size: 26, color: color),
+              const SizedBox(height: 6),
+              Text(label, style: TextStyle(fontSize: 13, color: color)),
             ]),
           ),
         ),

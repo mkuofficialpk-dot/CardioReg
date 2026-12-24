@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// Design tokens from the approved CardioReg design.
 class C {
-  static const bg = Color(0xFFF4F6F8);
+  static const bg = Color(0xFFF7F8FA);
   static const surface = Color(0xFFFFFFFF);
   static const border = Color(0xFFE2E6EB);
   static const borderStrong = Color(0xFFD0D5DD);
@@ -94,6 +94,7 @@ ThemeData buildTheme() {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       width: 560,
     ),
+    bottomSheetTheme: const BottomSheetThemeData(dragHandleColor: C.borderStrong, dragHandleSize: Size(42, 5)),
     dialogTheme: DialogThemeData(
       backgroundColor: C.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

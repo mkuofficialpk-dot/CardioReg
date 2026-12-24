@@ -12,47 +12,36 @@ import '../../model/capture_section.dart';
 class CaptureTokens {
   const CaptureTokens._();
 
-  // Added by the module (design v4).
-  static const tonal = C.tonal;
-  static const tonalInk = C.tonalInk;
-
-  // Spacing scale (dp).
-  static const s4 = 4.0, s8 = 8.0, s12 = 12.0, s16 = 16.0, s20 = 20.0, s24 = 24.0;
-
-  // Corner radii: chips, cards and fields, sheets.
-  static const rChip = 8.0, rCard = 12.0, rSheet = 20.0;
-
-  /// Tap targets are never smaller than this (Material and WCAG guidance).
-  static const minTap = 48.0;
+  /// Corner radii: page pictures, boxes and look row.
+  static const rPage = 10.0, rBox = 14.0;
 
   /// Width below which the phone layout is used (same rule as the app's isPhone()).
   static const phoneMaxWidth = 700.0;
 
-  // Status colours, named by meaning.
-  static const toCheckFill = C.amberSoft, toCheckBorder = C.amber, toCheckInk = C.amberInk;
-  static const problemFill = C.redSoft, problemInk = C.red;
-  static const confirmedFill = C.greenSoft, confirmedInk = C.greenInk;
+  /// Status colours, named by meaning.
+  static const toCheck = Color(0xFFB54708), confirmed = Color(0xFF067647), problem = C.red;
 
-  /// Strong warm action on amber notices ("Retake page 3").
-  static const warnAction = Color(0xFFB54708);
+  /// Amber notice: something to decide.
+  static const noticeFill = Color(0xFFFFFAEB), noticeBorder = Color(0xFFFEDF89), noticeInk = Color(0xFF7A2E0E);
+
+  /// The outline of a page with a problem.
+  static const warnOutline = Color(0xFFF79009);
+
+  /// The full-screen page viewer: its ground and its tool bar.
+  static const viewer = Color(0xFF1B2232), viewerBar = Color(0xFF121826);
+
+  /// On the navy ICU row.
+  static const darkInk = Color(0xFFB9C6DD), darkBar = Color(0xFF93B4FF);
 }
 
-/// Colour and icon for each section (the coloured tag on thumbnails and section rows).
-class SectionStyle {
-  const SectionStyle(this.color, this.icon);
-  final Color color;
-  final IconData icon;
-
-  static const _styles = <CaptureSection, SectionStyle>{
-    CaptureSection.icu: SectionStyle(Color(0xFF0F1B2D), Icons.monitor_heart_outlined),
-    CaptureSection.operation: SectionStyle(Color(0xFF6941C6), Icons.medical_services_outlined),
-    CaptureSection.labs: SectionStyle(Color(0xFF0E7490), Icons.science_outlined),
-    CaptureSection.echoCath: SectionStyle(Color(0xFFC11574), Icons.favorite_border),
-    CaptureSection.discharge: SectionStyle(Color(0xFF475467), Icons.assignment_outlined),
-    CaptureSection.history: SectionStyle(Color(0xFF4E5BA6), Icons.history_edu_outlined),
-    CaptureSection.followUp: SectionStyle(Color(0xFF0BA5EC), Icons.event_repeat_outlined),
-    CaptureSection.notSure: SectionStyle(Color(0xFF98A2B3), Icons.help_outline),
-  };
-
-  static SectionStyle of(CaptureSection s) => _styles[s]!;
-}
+/// Colour of each section: the thin tab at the left of its row, like the divider tabs of the paper file.
+Color sectionColor(CaptureSection s) => switch (s) {
+      CaptureSection.icu => const Color(0xFF0F1B2D),
+      CaptureSection.operation => const Color(0xFF6941C6),
+      CaptureSection.labs => const Color(0xFF0E7490),
+      CaptureSection.echoCath => const Color(0xFFC11574),
+      CaptureSection.discharge => const Color(0xFF475467),
+      CaptureSection.history => const Color(0xFF4E5BA6),
+      CaptureSection.followUp => const Color(0xFF0BA5EC),
+      CaptureSection.notSure => const Color(0xFF98A2B3),
+    };

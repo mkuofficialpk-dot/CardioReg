@@ -574,7 +574,7 @@ class CaptureController extends ChangeNotifier {
   Map<String, Object?> valuesOf(CaptureSection s) {
     final out = {...?resultOf(s)?.values};
     for (final e in (_reads[s]?.edits ?? const <String, Object?>{}).entries) {
-      if (e.key == '_icu') continue;
+      if (e.key.startsWith('_')) continue;
       if (e.value == null) {
         out.remove(e.key);
       } else {
@@ -586,8 +586,8 @@ class CaptureController extends ChangeNotifier {
 
   /// The ICU stay as it stands: the doctor's checked rows, with any newer reading of unchecked rows.
   Map<String, Object?>? icuOf(CaptureSection s) {
-    final read = resultOf(s)?.icu;
     final edited = _reads[s]?.edits['_icu'];
+    final read = _withoutRemoved(resultOf(s)?.icu, _removedIcu(s));
     if (edited is! Map) return read;
     final mine = edited.cast<String, Object?>();
     return read == null ? mine : mergeIcu(mine, read, const {}).icu;
@@ -652,9 +652,37 @@ class CaptureController extends ChangeNotifier {
   Future<void> unconfirm(CaptureSection s, String key) =>
       _change(s, (r) => r.copyWith(confirmed: {...r.confirmed}..remove(key)), 'This could not be changed.');
 
+  static const _icuLists = ['readings', 'events', 'labs', 'fluids'];
+
+  static Iterable<String> _icuIds(Map<String, Object?>? icu) sync* {
+    for (final list in _icuLists) {
+      for (final r in (icu?[list] as List? ?? const [])) {
+        if (r is Map) yield IcuFlag.idOf(list, r.cast<String, Object?>());
+      }
+    }
+  }
+
+  /// Rows the doctor deleted or moved to another time; the reading must not bring them back.
+  Set<String> _removedIcu(CaptureSection s) => {for (final id in (_reads[s]?.edits['_icu_removed'] as List? ?? const [])) '$id'};
+
+  static Map<String, Object?>? _withoutRemoved(Map<String, Object?>? icu, Set<String> removed) => icu == null || removed.isEmpty
+      ? icu
+      : {
+          ...icu,
+          for (final list in _icuLists)
+            if (icu[list] is List)
+              list: [
+                for (final r in icu[list] as List)
+                  if (r is! Map || !removed.contains(IcuFlag.idOf(list, r.cast<String, Object?>()))) r,
+              ],
+        };
+
   /// The ICU stay after the doctor's changes in the grid (rows they checked carry ok: true).
-  Future<void> setIcu(CaptureSection s, Map<String, Object?>? icu) =>
-      _change(s, (r) => r.copyWith(edits: {...r.edits, '_icu': icu}), 'The ICU change could not be saved.');
+  Future<void> setIcu(CaptureSection s, Map<String, Object?>? icu) {
+    final now = _icuIds(icu).toSet();
+    final removed = {..._removedIcu(s), ..._icuIds(icuOf(s))}.difference(now);
+    return _change(s, (r) => r.copyWith(edits: {...r.edits, '_icu': icu, '_icu_removed': [...removed]}), 'The ICU change could not be saved.');
+  }
 
   // ------------------------------------------------------------------ hand-off (design v4 screens 40-41)
 

@@ -101,22 +101,16 @@ class _SuggestScreenState extends State<SuggestScreen> {
           },
           child: Scaffold(
             backgroundColor: C.bg,
-            appBar: AppBar(
-              backgroundColor: C.bg,
-              surfaceTintColor: Colors.transparent,
-              titleSpacing: 0,
-              leading: IconButton(
-                  tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop(_moved)),
-              title: TitleWithSub('Sort pages', _reading ? 'Reading headings' : 'Suggestions for ${Copy.pages(_total)}'),
+            appBar: CaptureBar(
+              leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).pop(_moved)),
+              title: 'Sort pages',
+              sub: _reading ? 'Reading headings' : 'Suggestions for ${Copy.pages(_total)}',
             ),
             body: SafeArea(bottom: false, child: _reading ? _progress() : _results()),
             bottomNavigationBar: _reading || _failed != null
                 ? null
-                : BottomActions(children: [
+                : BottomActions(hint: 'Nothing moves until you tap Move', children: [
                     FilledButton(onPressed: _groups.isEmpty ? null : _moveAll, child: const Text('Move all suggested')),
-                    const SizedBox(height: 8),
-                    const Text('Nothing moves until you tap Move',
-                        textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: C.ink3)),
                   ]),
           ),
         ),
@@ -130,9 +124,8 @@ class _SuggestScreenState extends State<SuggestScreen> {
           const SizedBox(height: 10),
           LinearProgressIndicator(
             value: _total == 0 ? null : _done / _total,
-            minHeight: 6,
-            borderRadius: BorderRadius.circular(3),
-            backgroundColor: C.track,
+            minHeight: 8,
+            borderRadius: BorderRadius.circular(4),
           ),
           const SizedBox(height: 10),
           const Text('On this tablet, free. Nothing is sent anywhere.', style: TextStyle(fontSize: 13, color: C.ink3)),
@@ -147,10 +140,10 @@ class _SuggestScreenState extends State<SuggestScreen> {
     final rows = <Widget>[
       for (final e in _groups.entries)
         _Row(
-          color: SectionStyle.of(e.key).color,
+          color: sectionColor(e.key),
           title: e.key.title,
           sub: _list(e.value),
-          action: TonalButton(label: 'Move', onPressed: () => _moveGroup(e.key)),
+          action: SoftButton(small: true, label: 'Move', onPressed: () => _moveGroup(e.key)),
         ),
       if (_none.isNotEmpty)
         _Row(
@@ -159,27 +152,24 @@ class _SuggestScreenState extends State<SuggestScreen> {
           sub: '${_list(_none)}${_handwritten > 0 ? ', handwritten' : ''}',
         ),
     ];
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), children: [
-      const Text(
-        'Suggested from the printed headings, on this tablet. Handwritten pages are left for you.',
-        style: TextStyle(fontSize: 14, color: C.ink2, height: 1.45),
-      ),
-      const SizedBox(height: 12),
-      if (_groups.isEmpty && _moved > 0)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Text('${Copy.pages(_moved)} moved.', style: const TextStyle(fontSize: 14, color: C.greenInk)),
+    return LayoutBuilder(builder: (context, box) {
+      final side = sideOf(box.maxWidth);
+      return ListView(padding: EdgeInsets.fromLTRB(side, 4, side, listEnd), children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(2, 0, 2, 16),
+          child: Text(
+            'Suggested from the printed headings, on this tablet. Handwritten pages are left for you.',
+            style: TextStyle(fontSize: 14.5, color: C.ink2, height: 1.45),
+          ),
         ),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(CaptureTokens.rCard),
-        child: Column(children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0) const Divider(height: 1, thickness: 1, color: C.divider),
-            rows[i],
-          ],
-        ]),
-      ),
-    ]);
+        if (_groups.isEmpty && _moved > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 12),
+            child: Text('${Copy.pages(_moved)} moved.', style: const TextStyle(fontSize: 14.5, color: CaptureTokens.confirmed)),
+          ),
+        if (rows.isNotEmpty) KitGroup(children: rows),
+      ]);
+    });
   }
 }
 
@@ -190,20 +180,22 @@ class _Row extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Container(
-        color: C.surface,
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-        child: Row(children: [
-          Container(width: 4, height: 40, decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.ink)),
-              const SizedBox(height: 2),
-              Text(sub, style: const TextStyle(fontSize: 13, color: C.ink3)),
-            ]),
-          ),
-          if (action != null) SizedBox(width: 96, child: action),
-        ]),
+  Widget build(BuildContext context) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 70),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+          child: Row(children: [
+            SectionTab(color),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.ink)),
+                const SizedBox(height: 2),
+                Text(sub, style: const TextStyle(fontSize: 13.5, color: C.ink4, height: 1.35)),
+              ]),
+            ),
+            if (action != null) ...[const SizedBox(width: 10), action!],
+          ]),
+        ),
       );
 }
