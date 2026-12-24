@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Design tokens from the approved CardioReg design.
 class C {
@@ -101,3 +102,36 @@ ThemeData buildTheme() {
     ),
   );
 }
+
+/// The logo's typeface, used where the logo is: the sign-in screen and the side menu.
+const brandFont = 'Archivo';
+
+/// The app's theme with every text and button in [brandFont].
+ThemeData brandTheme(ThemeData t) {
+  ButtonStyle? font(ButtonStyle? s) =>
+      s?.copyWith(textStyle: WidgetStatePropertyAll(s.textStyle?.resolve({})?.copyWith(fontFamily: brandFont)));
+  return t.copyWith(
+    textTheme: t.textTheme.apply(fontFamily: brandFont, letterSpacingFactor: 0),
+    filledButtonTheme: FilledButtonThemeData(style: font(t.filledButtonTheme.style)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: font(t.outlinedButtonTheme.style)),
+    textButtonTheme: TextButtonThemeData(style: font(t.textButtonTheme.style)),
+  );
+}
+
+/// Android's status and navigation bars on the white opening and sign-in screens.
+const whiteSystemBars = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: Colors.white,
+  systemNavigationBarIconBrightness: Brightness.dark,
+);
+
+/// The bars on every other screen: Flutter's own defaults, put back after sign-in.
+const defaultSystemBars = SystemUiOverlayStyle(
+  statusBarColor: Color(0x40000000),
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: Colors.black,
+  systemNavigationBarIconBrightness: Brightness.light,
+);

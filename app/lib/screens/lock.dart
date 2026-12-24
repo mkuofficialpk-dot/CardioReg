@@ -7,6 +7,8 @@ import '../data/prefs.dart';
 import '../app/services.dart';
 import '../app/session.dart';
 import '../theme.dart';
+import '../widgets/common.dart' show isPhone;
+import '../widgets/logo.dart';
 import 'backup.dart';
 
 class LockScreen extends StatefulWidget {
@@ -129,19 +131,33 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
   @override
   Widget build(BuildContext context) {
     final list = people;
-    return Scaffold(
-      body: Row(children: [
-        const _Brand(),
-        Expanded(
-          child: SafeArea(
-            child: list == null
-                ? const Center(child: CircularProgressIndicator())
-                : list.isEmpty
-                    ? _FirstRun(onDone: _load)
-                    : _unlock(list),
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final body = list == null
+        ? const Center(child: CircularProgressIndicator())
+        : list.isEmpty
+            ? _FirstRun(onDone: _load)
+            : _unlock(list);
+    // White like the splash screen, so the opening animation runs straight into it. The logo sits in the corner on a
+    // tablet and above the sign-in on a phone.
+    return Theme(
+      data: brandTheme(Theme.of(context)),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: whiteSystemBars,
+        child: Scaffold(
+          backgroundColor: C.surface,
+          body: SafeArea(
+            child: wide
+                ? Stack(children: [
+                    Positioned.fill(child: body),
+                    const Positioned(left: 40, top: 36, child: CardioRegWordmark(width: 176)),
+                  ])
+                : Column(children: [
+                    const Padding(padding: EdgeInsets.only(top: 28, bottom: 4), child: CardioRegWordmark(width: 152)),
+                    Expanded(child: body),
+                  ]),
           ),
         ),
-      ]),
+      ),
     );
   }
 
@@ -149,13 +165,14 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
     final p = list[who.clamp(0, list.length - 1)];
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.all(isPhone(context) ? 16 : 32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Who is using CardioReg?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+          const Text('Who is signing in?',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.4)),
           const SizedBox(height: 24),
-          Wrap(spacing: 14, runSpacing: 14, alignment: WrapAlignment.center, children: [
+          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
             for (var i = 0; i < list.length; i++)
-              _PersonTile(person: list[i], selected: i == who, onTap: () {
+              _PersonTile(person: list[i], selected: i == who, wide: list.length == 1, onTap: () {
                 setState(() {
                   who = i;
                   pin = '';
@@ -190,16 +207,7 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
                   style: const TextStyle(color: C.red, fontSize: 14, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
             ),
           ),
-          PinPad(onKey: _press),
-          if (bioOn) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
-              onPressed: _bio,
-              icon: const Icon(Icons.fingerprint),
-              label: const Text('Use fingerprint'),
-            ),
-          ],
+          PinPad(onKey: _press, onFingerprint: bioOn ? _bio : null),
         ]),
       ),
     );
@@ -207,52 +215,61 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
 }
 
 class PinPad extends StatelessWidget {
-  const PinPad({super.key, required this.onKey});
+  const PinPad({super.key, required this.onKey, this.onFingerprint});
   final ValueChanged<String> onKey;
+
+  /// Shows a fingerprint key beside the 0. Null when the person has not turned fingerprint on.
+  final VoidCallback? onFingerprint;
 
   @override
   Widget build(BuildContext context) {
-    Widget key(String label, String value, {String? semantics}) => Padding(
+    Widget key(VoidCallback onTap, Widget child, {String? semantics}) => Padding(
           padding: const EdgeInsets.all(6),
           child: Semantics(
-            label: semantics ?? label,
+            label: semantics,
             button: true,
+            onTap: onTap,
             excludeSemantics: true,
             child: Material(
-              color: C.surface,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border)),
+              color: C.muted,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => onKey(value),
+                onTap: onTap,
                 child: SizedBox(
                   width: 76,
                   height: 64,
-                  child: Center(
-                    child: value == 'del'
-                        ? const Icon(Icons.backspace_outlined, color: C.ink)
-                        : Text(label, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
-                  ),
+                  child: Center(child: child),
                 ),
               ),
             ),
           ),
         );
+    Widget digit(String d) =>
+        key(() => onKey(d), Text(d, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)), semantics: d);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final row in const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
-        Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) key(d, d)]),
+        Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) digit(d)]),
       Row(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(width: 88, height: 76),
-        key('0', '0'),
-        key('', 'del', semantics: 'Delete'),
+        if (onFingerprint != null)
+          key(onFingerprint!, const Icon(Icons.fingerprint, color: C.blue, size: 32), semantics: 'Use fingerprint')
+        else
+          const SizedBox(width: 88, height: 76),
+        digit('0'),
+        key(() => onKey('del'), const Icon(Icons.backspace_outlined, color: C.ink), semantics: 'Delete'),
       ]),
     ]);
   }
 }
 
+/// One person to choose. The chosen one has a blue circle and the logo's blue line under the name.
 class _PersonTile extends StatelessWidget {
-  const _PersonTile({required this.person, required this.selected, required this.onTap});
+  const _PersonTile({required this.person, required this.selected, required this.wide, required this.onTap});
   final Person person;
   final bool selected;
+
+  /// The only person on this device: room for the name and role on one line each.
+  final bool wide;
   final VoidCallback onTap;
 
   @override
@@ -260,75 +277,38 @@ class _PersonTile extends StatelessWidget {
         selected: selected,
         button: true,
         child: Material(
-          color: selected ? C.blueSoft : C.surface,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: selected ? C.blue : C.borderStrong, width: selected ? 2 : 1)),
+          color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Container(
-              width: 168,
-              padding: const EdgeInsets.all(16),
+              width: wide ? 260 : 148,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
               child: Column(children: [
                 CircleAvatar(
                   radius: 28,
                   backgroundColor: selected ? C.blue : C.muted,
                   child: Text(person.initials,
                       style: TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w700, color: selected ? Colors.white : C.ink2)),
+                          fontFamily: brandFont,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : C.ink2)),
                 ),
                 const SizedBox(height: 10),
                 Text(person.name,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? C.ink : C.ink3)),
                 const SizedBox(height: 2),
                 Text(person.role,
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: C.ink3)),
+                const SizedBox(height: 8),
+                Container(width: 24, height: 4, color: selected ? C.blue : Colors.transparent),
               ]),
             ),
           ),
         ),
       );
-}
-
-class _Brand extends StatelessWidget {
-  const _Brand();
-  @override
-  Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    if (w < 900) return const SizedBox.shrink();
-    Widget line(IconData i, String t) => Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Row(children: [
-            Icon(i, color: C.navInk, size: 20),
-            const SizedBox(width: 10),
-            Text(t, style: const TextStyle(color: C.navInk, fontSize: 15)),
-          ]),
-        );
-    return Container(
-      width: 420,
-      color: C.nav,
-      padding: const EdgeInsets.fromLTRB(48, 56, 48, 48),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(18)),
-          child: const Icon(Icons.monitor_heart_outlined, color: Colors.white, size: 34),
-        ),
-        const SizedBox(height: 20),
-        const Text('CardioReg',
-            style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-        const SizedBox(height: 10),
-        const Text('Cardiac surgery registry for patient records and research.',
-            style: TextStyle(color: C.navInk, fontSize: 17, height: 1.5)),
-        const Spacer(),
-        line(Icons.lock_outline, 'Encrypted on this tablet'),
-        line(Icons.timer_outlined, 'Locks itself after 2 minutes idle'),
-        line(Icons.wifi_off_outlined, 'Works without internet'),
-      ]),
-    );
-  }
 }
 
 /// First launch: create the consultant's account.
@@ -386,7 +366,7 @@ class _FirstRunState extends State<_FirstRun> with UsesServices {
         child: SizedBox(
           width: 460,
           child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            const Text('Set up CardioReg', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            const Text('Set up CardioReg', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.4)),
             const SizedBox(height: 8),
             const Text('You will be the consultant with full access. You can add your team later in Settings.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: C.ink3, height: 1.45)),

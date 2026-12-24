@@ -16,6 +16,7 @@ Most tests target the logic, because a wrong number in a medical app is worse th
 | Backup | `backup_test.dart` | Encrypt and decrypt, wrong password, damaged file |
 | Capture module | `capture/` (9 files) | Image checks, vault, queue, clean-up, screens |
 | Navigation | `floating_dock_test.dart` | Phone navigation bar |
+| Logo | `logo_test.dart` | Spoken name of the mark; the opening animation plays once, or not at all when animations are off |
 
 The suite has **253 tests**. Those in `stats_reference_test.dart` compare the app's results with values produced by
 SciPy, a widely used scientific library.

@@ -17,6 +17,7 @@ import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/floating_dock.dart';
+import 'widgets/launch.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -46,16 +47,21 @@ class _CardioRegAppState extends State<CardioRegApp> {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       navigatorKey: navKey,
-      builder: (context, child) => Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => Session.i.touch(),
-        child: child,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: defaultSystemBars,
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => Session.i.touch(),
+          child: child,
+        ),
       ),
       home: services == null
           ? StartProblemScreen(problem: started.problem!, onStarted: (s) => setState(() => started = s))
-          : ListenableBuilder(
-              listenable: Session.i,
-              builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
+          : LaunchGate(
+              child: ListenableBuilder(
+                listenable: Session.i,
+                builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
+              ),
             ),
     );
     return services == null ? app : AppScope(services: services, child: app);
