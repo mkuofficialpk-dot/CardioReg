@@ -104,7 +104,7 @@ void main() {
     });
   }
 
-  /// Removing an AI really writes files, which takes longer on a busy build machine than one settle.
+  /// Saving really writes files, which takes longer on a busy build machine than one settle.
   Future<void> waitFor(WidgetTester t, Finder f) async {
     for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
       await settle(t);
@@ -114,6 +114,9 @@ void main() {
 
   Future<void> tap(WidgetTester t, String text) async {
     var f = find.text(text);
+    for (var i = 0; i < 5 && f.evaluate().isEmpty; i++) {
+      await settle(t);
+    }
     if (f.evaluate().isEmpty) await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).last);
     f = f.last;
     await t.ensureVisible(f);
@@ -165,9 +168,10 @@ void main() {
       s.google.models.insert(0, 'gemini-helium');
       await t.tap(find.byTooltip('Get the latest models'));
       await settle(t);
-      expect(find.textContaining('1 new model: Gemini Helium.'), findsOneWidget);
+      await waitFor(t, find.textContaining('1 new model: Gemini Helium.'));
       await shot(t, '$name 8 refreshed');
       await tap(t, 'Paid');
+      await waitFor(t, find.textContaining('Now Gemini 4 Neon'));
       await t.scrollUntilVisible(find.byKey(const ValueKey('gemini-4-neon')), 80, scrollable: find.byType(Scrollable).last);
       expect(find.byKey(const ValueKey('gemini-helium')), findsNothing);
       expect(find.byKey(const ValueKey('gemini-3.5-flash')), findsNothing, reason: 'being switched off, and nobody says it is free or paid');
@@ -175,7 +179,7 @@ void main() {
       await shot(t, '$name 9 paid');
       await tap(t, 'Both');
       await tap(t, 'Gemini 4 Neon');
-      expect(find.text('Chosen'), findsOneWidget);
+      await waitFor(t, find.text('Chosen'));
 
       await tap(t, 'Remove Gemini');
       expect(find.text('Remove Gemini?'), findsOneWidget);
