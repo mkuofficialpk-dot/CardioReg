@@ -1,7 +1,7 @@
 # Builds the Android app on every change.
 # main: publishes the APK as a GitHub Release you can download on the tablet; a failed build is posted as an issue.
-# Other branches (work in progress): the same checks and build, but nothing is published. The APK is kept for
-# 7 days as a run artifact for testing.
+# Other branches (work in progress): the same checks and build. The APK is kept for 7 days as a run artifact, and
+# shared as a pre-release for testing.
 name: Build Android app
 on:
   push:
@@ -54,6 +54,17 @@ jobs:
           name: app-release-apk
           path: app/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
+      # One test version per branch, replaced by the next build. A pre-release is never shown as the latest version.
+      - name: Share APK for testing (branches)
+        if: github.ref != 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          tag="test-${BRANCH//\//-}"
+          gh release delete "$tag" --cleanup-tag --yes || true
+          gh release create "$tag" app/build/app/outputs/flutter-apk/app-release.apk --prerelease --latest=false \
+            --target "$GITHUB_SHA" --title "Test app: $BRANCH, build $GITHUB_RUN_NUMBER" --notes "For testing only. Make a backup in the app first."
       - name: Publish APK
         if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
