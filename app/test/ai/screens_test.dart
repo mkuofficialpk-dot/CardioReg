@@ -32,8 +32,9 @@ class _Setup {
 
 void main() {
   setUpAll(() async {
-    if (_shots.isEmpty) return;
+    // The real font, so that lines break like on a device. The test font is much wider.
     final fonts = '${File(Platform.resolvedExecutable).parent.parent.parent.parent.path}/artifacts/material_fonts';
+    if (!Directory(fonts).existsSync()) return;
     Future<ByteData> read(String f) async => ByteData.sublistView(await File('$fonts/$f').readAsBytes());
     final roboto = FontLoader('Roboto');
     for (final w in ['Regular', 'Medium', 'Bold']) {
@@ -159,7 +160,7 @@ void main() {
       expect(find.textContaining('1 new model: Gemini Helium.'), findsOneWidget);
       await shot(t, '$name 8 refreshed');
       await tap(t, 'Paid');
-      expect(find.byKey(const ValueKey('gemini-4-neon')), findsOneWidget);
+      await t.scrollUntilVisible(find.byKey(const ValueKey('gemini-4-neon')), 80, scrollable: find.byType(Scrollable).last);
       expect(find.byKey(const ValueKey('gemini-helium')), findsNothing);
       expect(find.byKey(const ValueKey('gemini-3.5-flash')), findsNothing, reason: 'being switched off, and nobody says it is free or paid');
       expect(find.textContaining('Now Gemini 4 Neon'), findsOneWidget);
