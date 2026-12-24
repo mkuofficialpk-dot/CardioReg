@@ -48,8 +48,7 @@ It has its own database, keys and entry point, and hands values over only throug
 ### Use Flutter's built-in state management
 
 - **Gained:** fewer dependencies and less to learn.
-- **Given up:** some screens hold a lot of logic. `explore.dart`, `icu_panel.dart` and `record.dart` each exceed
-  1,000 lines.
+- **Given up:** the screens not moved yet hold a lot of logic. `icu_panel.dart` and `record.dart` each exceed 1,000 lines.
 
 ## Known limitations
 

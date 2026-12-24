@@ -66,8 +66,11 @@ app/lib/
 ├── features/                    MOVED SCREENS, each with its view model
 │   ├── unlock/                  First set-up, person and PIN, fingerprint, the pause
 │   ├── patients/                The first tab: list, search with actions, filters
+│   ├── explore/                 Filters, saved groups, analysis, data quality
 │   ├── followups/               Who needs a review
 │   ├── exports/                 Files for logbooks and research
+│   ├── backup/                  Backup and restore
+│   ├── settings/                Team, security, display, help, audit log
 │   ├── new_patient/             MR number check, procedure, how to fill the record
 │   └── import_review/           Last check of values from a file
 │
@@ -77,15 +80,12 @@ app/lib/
 │   ├── syntax.dart              SYNTAX calculator
 │   ├── scan.dart                Printed-form scanning
 │   ├── share_inbox.dart         Text shared from another app
-│   ├── explore.dart             Filter and analyse
-│   ├── quality.dart             Data quality view
-│   ├── case_summary.dart        PDF for one patient
-│   ├── backup.dart              Backup and restore
-│   └── settings.dart            Team, security, help, audit log
+│   └── case_summary.dart        PDF for one patient
 │
 ├── widgets/                     SHARED COMPONENTS
 │   ├── common.dart              Navigation rail, panels, chips, sheets
 │   ├── kit.dart                 The shared look of the redesigned screens
+│   ├── patient_card.dart        One patient in a list, with the status
 │   ├── floating_dock.dart       Phone navigation bar
 │   ├── launch.dart              Opening animation
 │   ├── logo.dart                The CardioReg logo

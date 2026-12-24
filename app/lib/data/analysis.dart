@@ -11,8 +11,18 @@ class Analysis {
   final Table2 table;
   final List<String> findings; // plain-language highlights
   final List<String> notes; // warnings and method notes
-  const Analysis(this.table, {this.findings = const [], this.notes = const []});
+
+  /// The same numbers as in [table], for the charts.
+  final List<Rate> rates;
+  final List<RiskBand> bands;
+  const Analysis(this.table, {this.findings = const [], this.notes = const [], this.rates = const [], this.bands = const []});
 }
+
+/// How often something happened among [known] patients, with the 95% interval ([low] to [high], 0 to 1).
+typedef Rate = ({String label, int events, int known, double low, double high});
+
+/// Deaths before discharge in one EuroSCORE II band: [expected] by the score, and [seen].
+typedef RiskBand = ({String label, int patients, double expected, int seen});
 
 /// Default variables for Table 1 and comparisons.
 const defaultVariables = [
@@ -166,6 +176,7 @@ TestResult _twoByTwo(List<List<int>> t) {
 Analysis outcomes(Map<String, List<Map<String, Object?>>> groups, List<String> keys) {
   final names = groups.keys.toList();
   final rows = <List<Object?>>[];
+  final rates = <Rate>[];
   for (final k in keys) {
     final cells = <Object?>[];
     var any = false;
@@ -178,6 +189,7 @@ Analysis outcomes(Map<String, List<Map<String, Object?>>> groups, List<String> k
         cells.add('—');
       } else {
         final (lo, hi) = wilson(ev, known.length);
+        if (names.length == 1) rates.add((label: labelOf(k), events: ev, known: known.length, low: lo, high: hi));
         cells.add('$ev/${known.length} · ${(ev * 100 / known.length).toStringAsFixed(1)}% (${(lo * 100).toStringAsFixed(1)}–${(hi * 100).toStringAsFixed(1)})');
       }
     }
@@ -185,6 +197,7 @@ Analysis outcomes(Map<String, List<Map<String, Object?>>> groups, List<String> k
   }
   return Analysis(
     Table2('Outcome rates', ['Outcome', for (final n in names) '$n (n=${groups[n]!.length})'], rows),
+    rates: rates,
     notes: const ['Events / patients with the outcome recorded · % (95% confidence interval, Wilson method).'],
   );
 }
@@ -223,6 +236,7 @@ Analysis trends(List<Map<String, Object?>> g) {
 Analysis riskCheck(List<Map<String, Object?>> g) {
   final bands = Derived.options[Derived.esBand]!;
   final rows = <List<Object?>>[];
+  final chart = <RiskBand>[];
   var obsAll = 0, nAll = 0;
   var expAll = 0.0;
   String ci(int obs, double exp) {
@@ -234,6 +248,7 @@ Analysis riskCheck(List<Map<String, Object?>> g) {
     final list = g.where((d) => Derived.value(Derived.esBand, d) == b && Derived.value(Derived.hospDeath, d) != null).toList();
     if (list.isEmpty) {
       rows.add([b, 0, '—', '—', '—']);
+      chart.add((label: b, patients: 0, expected: 0, seen: 0));
       continue;
     }
     final obs = list.where((d) => Derived.value(Derived.hospDeath, d) == 'Yes').length;
@@ -241,6 +256,7 @@ Analysis riskCheck(List<Map<String, Object?>> g) {
     obsAll += obs;
     expAll += exp;
     nAll += list.length;
+    chart.add((label: b, patients: list.length, expected: exp, seen: obs));
     rows.add([
       b, list.length, '${(obs * 100 / list.length).toStringAsFixed(1)}%', '${(exp * 100 / list.length).toStringAsFixed(1)}%',
       exp == 0 ? '—' : ci(obs, exp),
@@ -262,6 +278,7 @@ Analysis riskCheck(List<Map<String, Object?>> g) {
   return Analysis(
       Table2('Observed vs expected in-hospital mortality', ['EuroSCORE II band', 'Patients', 'Observed', 'Expected', 'O/E (95% CI)'], rows),
       findings: findings,
+      bands: chart,
       notes: const [
         'Patients with a EuroSCORE II and a discharge status. Observed = deaths before discharge (what EuroSCORE II predicts). '
             'O/E below 1 means fewer deaths than predicted; the result is only clear when the whole 95% CI is below or above 1.',

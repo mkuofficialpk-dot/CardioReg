@@ -212,10 +212,17 @@ void main() {
 
         await tab('Explore');
         note(t, 'explore');
-        for (final x in ['Analyse', 'Quality']) {
+        await tap(t, find.textContaining(RegExp(r'^Analyse \d')));
+        for (final x in ['Describe', 'Compare', 'Outcomes', 'Trends', 'Risk check']) {
           await tap(t, find.text(x));
           note(t, 'explore $x');
         }
+        await tap(t, find.byTooltip('Back'));
+        await tap(t, find.textContaining('Data quality'));
+        note(t, 'explore quality');
+        await tap(t, find.byTooltip('Back'));
+        await tap(t, find.text('Test group'));
+        note(t, 'explore, a saved group');
         await tab('Settings');
         for (final x in ['Backup and restore', 'Recently deleted', 'Claude Reader setup', 'Team', 'Security and audit log', 'ICU drugs', 'Help', 'Storage and about']) {
           await tap(t, find.text(x));

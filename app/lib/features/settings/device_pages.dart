@@ -169,30 +169,7 @@ class _HelpPageState extends State<HelpPage> {
   Widget build(BuildContext context) {
     final found = findGuides(search.text);
     return KitPage(title: 'Help', children: [
-      Material(
-        color: C.surface,
-        shape: const StadiumBorder(),
-        elevation: .6,
-        shadowColor: const Color(0x33101828),
-        child: TextField(
-          controller: search,
-          onChanged: (_) => setState(() {}),
-          textInputAction: TextInputAction.search,
-          style: const TextStyle(fontSize: 16),
-          decoration: InputDecoration(
-            hintText: 'Search help',
-            prefixIcon: const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.search, color: C.ink3)),
-            suffixIcon: search.text.isEmpty
-                ? null
-                : IconButton(onPressed: () => setState(search.clear), icon: const Icon(Icons.close), tooltip: 'Clear search'),
-            filled: false,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(vertical: 16),
-          ),
-        ),
-      ),
+      KitSearch(controller: search, hint: 'Search help', onChanged: (_) => setState(() {})),
       const SizedBox(height: 14),
       if (found.isEmpty)
         Padding(

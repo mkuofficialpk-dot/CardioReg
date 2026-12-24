@@ -274,6 +274,51 @@ class KitPage extends StatelessWidget {
       );
 }
 
+/// The search box of a list: round and white, with a cross to clear it.
+class KitSearch extends StatelessWidget {
+  const KitSearch({super.key, required this.controller, required this.hint, required this.onChanged, this.autofocus = false});
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.surface,
+        shape: const StadiumBorder(),
+        elevation: .6,
+        shadowColor: const Color(0x33101828),
+        child: TextField(
+          controller: controller,
+          autofocus: autofocus,
+          onChanged: onChanged,
+          textInputAction: TextInputAction.search,
+          style: const TextStyle(fontSize: 16),
+          decoration: InputDecoration(
+            hintText: hint,
+            prefixIcon: const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.search, color: C.ink3)),
+            suffixIcon: ListenableBuilder(
+              listenable: controller,
+              builder: (_, __) => controller.text.isEmpty
+                  ? const SizedBox.shrink()
+                  : IconButton(
+                      onPressed: () {
+                        controller.clear();
+                        onChanged('');
+                      },
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Clear search'),
+            ),
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(vertical: 16),
+          ),
+        ),
+      );
+}
+
 /// A line that is turned on or off. [onChanged] null: this person or this device can't change it.
 class KitSwitchRow extends StatelessWidget {
   const KitSwitchRow({super.key, this.icon, required this.title, required this.detail, required this.on, required this.onChanged});

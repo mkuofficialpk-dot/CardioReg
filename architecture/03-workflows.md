@@ -288,9 +288,9 @@ Boxes with the same number are alternatives, or happen side by side.
 
 - **[Step 1]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 2]** [`filters.dart`](../app/lib/data/filters.dart)
-- **[Step 3]** [`quality.dart`](../app/lib/screens/quality.dart) · [`analysis.dart`](../app/lib/data/analysis.dart)
+- **[Step 3]** [`quality_view.dart`](../app/lib/features/explore/quality_view.dart) · [`analysis.dart`](../app/lib/data/analysis.dart)
 - **[Step 4]** [`analysis.dart`](../app/lib/data/analysis.dart) · [`stats.dart`](../app/lib/data/stats.dart)
-- **[Step 5]** [`exports_model.dart`](../app/lib/features/exports/exports_model.dart) · [`explore.dart`](../app/lib/screens/explore.dart)
+- **[Step 5]** [`exports_model.dart`](../app/lib/features/exports/exports_model.dart) · [`explore_model.dart`](../app/lib/features/explore/explore_model.dart)
 
 A saved group stores its **rules**, not a list of patients, so new patients join automatically. The app picks a suitable
 test for each variable:

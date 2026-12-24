@@ -7,12 +7,13 @@ import 'app/start_up.dart';
 import 'data/prefs.dart';
 import 'domain/domain.dart';
 import 'features/backup/backup_pages.dart';
+import 'features/explore/explore_model.dart';
+import 'features/explore/explore_screen.dart';
 import 'features/patients/patients_model.dart';
 import 'features/patients/patients_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/unlock/start_problem_screen.dart';
 import 'features/unlock/unlock_screen.dart';
-import 'screens/explore.dart';
 import 'screens/share_inbox.dart';
 import 'screens/syntax.dart';
 import 'theme.dart';
@@ -87,6 +88,9 @@ class _ShellState extends State<Shell> with UsesServices {
   /// The patients and how many need checking (the number on the first tab).
   late final patients = PatientsModel(app.patients, widget.person, lastBackup: Prefs.lastBackup);
 
+  /// The group found in Explore stays while switching tabs.
+  late final explore = ExploreModel(app.patients, app.groups, app.audit, widget.person);
+
   @override
   void initState() {
     super.initState();
@@ -100,6 +104,7 @@ class _ShellState extends State<Shell> with UsesServices {
   void dispose() {
     DockPrefs.keepOpen.removeListener(_keepOpenChanged);
     patients.dispose();
+    explore.dispose();
     super.dispose();
   }
 
@@ -123,7 +128,7 @@ class _ShellState extends State<Shell> with UsesServices {
   Widget build(BuildContext context) {
     final page = switch (index) {
       0 => PatientsScreen(person: widget.person, model: patients, compact: mini, onSettings: () => _select(3)),
-      1 => ExploreScreen(person: widget.person),
+      1 => ExploreScreen(person: widget.person, model: explore),
       2 => SyntaxScreen(person: widget.person),
       _ => SettingsScreen(person: widget.person),
     };
