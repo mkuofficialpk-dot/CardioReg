@@ -5,6 +5,7 @@ import '../data/biometric.dart';
 import '../data/store.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/logo.dart';
 import 'backup.dart';
 
 class LockScreen extends StatefulWidget {
@@ -312,7 +313,8 @@ class _Brand extends StatelessWidget {
           width: 64,
           height: 64,
           decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(18)),
-          child: const Icon(Icons.monitor_heart_outlined, color: Colors.white, size: 34),
+          alignment: Alignment.center,
+          child: const CardioRegMark.onDark(size: 42),
         ),
         const SizedBox(height: 20),
         const Text('CardioReg',

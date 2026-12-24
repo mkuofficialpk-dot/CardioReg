@@ -37,6 +37,8 @@ jobs:
             # Same signing key on every build, so a new APK installs over the old one and keeps the data.
             mkdir -p ~/.android && cp signing/cardioreg.keystore ~/.android/debug.keystore
             python3 android_overrides/patch_manifest.py android/app/src/main/AndroidManifest.xml
+            # App icon and splash screen.
+            cp -r android_overrides/res/. android/app/src/main/res/
             # Screenshot protection.
             cp android_overrides/MainActivity.kt "$(find android/app/src/main -name MainActivity.kt | head -1)"
             cp android_overrides/proguard-rules.pro android/app/proguard-rules.pro

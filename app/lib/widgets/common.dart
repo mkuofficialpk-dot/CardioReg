@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/store.dart';
 import '../theme.dart';
+import 'logo.dart';
 
 /// Phones and narrow windows get the stacked layout.
 bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 700;
@@ -31,7 +32,8 @@ class NavRail extends StatelessWidget {
           height: 44,
           margin: const EdgeInsets.only(bottom: 18),
           decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.monitor_heart_outlined, color: Colors.white, semanticLabel: 'CardioReg'),
+          alignment: Alignment.center,
+          child: const CardioRegMark.onDark(size: 30),
         ),
         for (var i = 0; i < items.length; i++) ...[
           if (i == items.length - 1) const Spacer(),
