@@ -235,7 +235,7 @@ flowchart TB
 
 **Sources**
 
-- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`unlock_model.dart` _open()](../app/lib/features/unlock/unlock_model.dart)
 - **[Layer 2]** [`person.dart` canSee()](../app/lib/domain/person.dart#L11)
 - **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
 - **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L48)
@@ -272,7 +272,7 @@ Boxes with the same number are alternatives, or happen side by side.
 
 **Sources**
 
-- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
+- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`unlock_model.dart` _open()](../app/lib/features/unlock/unlock_model.dart)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L156)
 - **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
@@ -292,7 +292,7 @@ sequenceDiagram
     participant Main as main.dart
     participant Store
     participant Keys as Android Keystore storage
-    participant Lock as LockScreen
+    participant Lock as UnlockScreen
     participant Session
 
     Main->>Main: Load fields.json
@@ -318,8 +318,8 @@ sequenceDiagram
 - **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L21)
 - **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L48)
 - **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256)
-- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
-- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart)
+- **[Steps 9 and 10]** [`unlock_model.dart` _open()](../app/lib/features/unlock/unlock_model.dart)
+- **[Step 11]** [`unlock_model.dart` wrong PIN](../app/lib/features/unlock/unlock_model.dart)
 
 More detail: [Start-up and unlock](03-workflows.md#2-start-up-and-unlock)
 

@@ -15,7 +15,7 @@ flowchart TB
 
 **Sources**
 
-- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`unlock_model.dart` _open()](../app/lib/features/unlock/unlock_model.dart)
 - **[Layer 2]** [`person.dart` canSee()](../app/lib/domain/person.dart#L11)
 - **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
 - **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L48)

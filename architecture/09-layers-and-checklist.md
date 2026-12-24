@@ -58,7 +58,7 @@ as each role on phone and tablet, and can save every word shown, to compare befo
 | Screen | Must keep | Moved |
 | --- | --- | --- |
 | Follow-ups | Overdue, this week, later; soonest first; call button; opens the record at Follow-up; schedule note | ✓ |
-| Unlock and first run | PIN per person, last person first, pause after 5 wrong PINs that survives closing, fingerprint, restore on a new device | |
+| Unlock and first run | PIN per person, last person first, pause after 5 wrong PINs that survives closing, fingerprint, restore on a new device | ✓ |
 | Patients | Search by anything, action words, filters, backup reminder, follow-up and check badges, undo after deleting | |
 | New patient | MR number finds old patients, "registered by another surgeon", new operation copies patient details, procedure choice, add pages | ✓ |
 | Record | Sections by procedure, autosave, undo (40 steps), confirm one or all, warnings, scores, summary, SYNTAX, ICU, pages, scan, import, delete | |

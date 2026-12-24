@@ -64,13 +64,13 @@ app/lib/
 │   └── secure_window.dart       Screenshot protection
 │
 ├── features/                    MOVED SCREENS, each with its view model
+│   ├── unlock/                  First set-up, person and PIN, fingerprint, the pause
 │   ├── followups/               Who needs a review
 │   ├── exports/                 Files for logbooks and research
 │   ├── new_patient/             MR number check, procedure, how to fill the record
 │   └── import_review/           Last check of values from a file
 │
 ├── screens/                     USER INTERFACE, not moved yet
-│   ├── lock.dart                First run, PIN entry
 │   ├── home.dart                Patient list, search, shortcuts
 │   ├── record.dart              The patient record form
 │   ├── icu_panel.dart           ICU grid and chart

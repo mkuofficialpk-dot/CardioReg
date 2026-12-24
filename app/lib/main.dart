@@ -7,9 +7,10 @@ import 'app/services.dart';
 import 'app/session.dart';
 import 'app/start_up.dart';
 import 'domain/domain.dart';
+import 'features/unlock/unlock_screen.dart';
+import 'screens/backup.dart';
 import 'screens/explore.dart';
 import 'screens/home.dart';
-import 'screens/lock.dart';
 import 'screens/settings.dart';
 import 'screens/share_inbox.dart';
 import 'screens/start_problem.dart';
@@ -60,7 +61,9 @@ class _CardioRegAppState extends State<CardioRegApp> {
           : LaunchGate(
               child: ListenableBuilder(
                 listenable: Session.i,
-                builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
+                builder: (context, _) => Session.i.person == null
+                    ? UnlockScreen(restore: (context) => Backup.restore(context, null))
+                    : Shell(person: Session.i.person!),
               ),
             ),
     );
