@@ -104,6 +104,14 @@ void main() {
     });
   }
 
+  /// Removing an AI really writes files, which takes longer on a busy build machine than one settle.
+  Future<void> waitFor(WidgetTester t, Finder f) async {
+    for (var i = 0; i < 40 && f.evaluate().isEmpty; i++) {
+      await settle(t);
+    }
+    expect(f, findsOneWidget);
+  }
+
   Future<void> tap(WidgetTester t, String text) async {
     var f = find.text(text);
     if (f.evaluate().isEmpty) await t.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).last);
@@ -175,7 +183,7 @@ void main() {
       expect(s.ai.ais, hasLength(1));
       await tap(t, 'Remove Gemini');
       await tap(t, 'Remove Gemini');
-      expect(find.text('No AI added yet'), findsOneWidget);
+      await waitFor(t, find.text('No AI added yet'));
       expect(s.secrets.values, isEmpty);
       expect(s.log.last, 'AI removed: Gemini');
     });
