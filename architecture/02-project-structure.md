@@ -11,12 +11,13 @@ CardioReg/
 ├── .github/workflows/
 │   └── build-app.yml            Tests, builds and publishes the APK
 ├── app/                         The Flutter application
-│   ├── lib/                     Source code (85 Dart files)
+│   ├── lib/                     Source code (88 Dart files)
 │   ├── test/                    Automated tests
 │   ├── assets/
 │   │   ├── fields.json          Definition of all 233 registry fields
-│   │   └── fonts/               Fonts used in PDF reports
-│   ├── android_overrides/       Android code and settings applied at build time
+│   │   └── fonts/               Fonts for PDF reports, and the logo's font
+│   ├── android_overrides/       Android code, app icon and splash screen applied at build time
+│   ├── branding/                Logo files (SVG)
 │   ├── signing/                 App signing key (keep the repository private)
 │   └── pubspec.yaml             Version and packages
 ├── archive/supabase/            Earlier cloud design, kept for reference
@@ -75,7 +76,10 @@ app/lib/
 │
 ├── widgets/                     SHARED COMPONENTS
 │   ├── common.dart              Navigation rail, panels, chips, sheets
-│   └── floating_dock.dart       Phone navigation bar
+│   ├── floating_dock.dart       Phone navigation bar
+│   ├── launch.dart              Opening animation
+│   ├── logo.dart                The CardioReg logo
+│   └── logo_word.dart           The name as shapes (generated)
 │
 └── capture/                     PATIENT FILE MODULE (below)
 ```

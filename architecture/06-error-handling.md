@@ -30,7 +30,7 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 - **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
 - **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101)
 - **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
-- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 
 ## Error catalogue
 

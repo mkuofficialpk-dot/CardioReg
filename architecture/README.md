@@ -234,7 +234,7 @@ flowchart TB
 
 **Sources**
 
-- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
 - **[Layer 2]** [`store.dart` canSee()](../app/lib/data/store.dart#L46-L47)
 - **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
 - **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
@@ -271,7 +271,7 @@ Boxes with the same number are alternatives, or happen side by side.
 
 **Sources**
 
-- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L217-L222)
 - **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
@@ -314,11 +314,11 @@ sequenceDiagram
 
 **Sources**
 
-- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 - **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
 - **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319)
-- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
-- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L107-L123)
+- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
+- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L109-L125)
 
 More detail: [Start-up and unlock](03-workflows.md#2-start-up-and-unlock)
 
@@ -500,7 +500,7 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 - **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
 - **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101)
 - **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
-- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 
 More detail: [Error handling plan](06-error-handling.md)
 

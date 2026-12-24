@@ -37,7 +37,7 @@ Boxes with the same number are alternatives, or happen side by side.
 
 **Sources**
 
-- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
+- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L217-L222)
 - **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
@@ -78,11 +78,11 @@ sequenceDiagram
 
 **Sources**
 
-- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 - **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
 - **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319)
-- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
-- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L107-L123)
+- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
+- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L109-L125)
 
 The session locks after two minutes without a touch, or when the app returns after more than two minutes in the
 background.
