@@ -7,7 +7,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:image_picker/image_picker.dart';
 
 import '../data/scan_parser.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'import.dart';

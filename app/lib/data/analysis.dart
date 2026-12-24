@@ -3,7 +3,7 @@
 import '../calc/scores.dart' show toNum;
 import '../fields.dart';
 import 'filters.dart';
-import 'store.dart';
+import '../domain/domain.dart';
 import 'reports.dart';
 import 'stats.dart';
 

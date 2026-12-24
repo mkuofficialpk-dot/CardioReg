@@ -10,7 +10,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '../fields.dart';
 import 'analysis.dart';
 import 'reports.dart';
-import 'store.dart';
+import '../domain/domain.dart';
 
 Uint8List excelFile(List<Table2> sheets) {
   final book = xl.Excel.createExcel();

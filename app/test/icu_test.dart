@@ -7,7 +7,7 @@ import 'package:cardioreg/data/icu.dart';
 import 'package:cardioreg/data/import_parser.dart';
 import 'package:cardioreg/data/icu_export.dart';
 import 'package:cardioreg/data/filters.dart';
-import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/fields.dart';
 
 Map<String, Object?> rec({Map<String, Object?>? icu, Map<String, Object?> extra = const {}}) => {

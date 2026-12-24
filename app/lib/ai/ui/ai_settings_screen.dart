@@ -8,7 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../data/store.dart' show Person, Store;
+import '../../domain/domain.dart';
+import '../../app/services.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart' show isPhone;
 import '../ai_controller.dart';
@@ -31,7 +32,7 @@ class AiSettingsPage extends StatefulWidget {
   State<AiSettingsPage> createState() => _AiSettingsPageState();
 }
 
-class _AiSettingsPageState extends State<AiSettingsPage> {
+class _AiSettingsPageState extends State<AiSettingsPage> with UsesServices {
   late Future<AiController> _open = AiController.open();
 
   @override
@@ -41,7 +42,7 @@ class _AiSettingsPageState extends State<AiSettingsPage> {
           AsyncSnapshot(:final data?) => AiSettingsScreen(
               ai: data,
               canChange: widget.person.canManageTeam,
-              onAudit: (action, name) => Store.i.log(widget.person, action, null, name),
+              onAudit: (action, name) => app.audit.add(widget.person, action, detail: name),
             ),
           AsyncSnapshot(hasError: true) => Scaffold(
               appBar: AppBar(title: const Text(AiCopy.title)),

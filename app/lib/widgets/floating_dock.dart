@@ -5,7 +5,7 @@
 
 import 'package:flutter/material.dart';
 
-import '../data/store.dart';
+import '../data/prefs.dart';
 import '../theme.dart';
 
 /// "Keep the bottom bar open" (Settings › Display). Kept per device.

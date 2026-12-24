@@ -10,7 +10,8 @@ import '../capture/ui/capture_entry.dart';
 import '../capture/ui/pending_note.dart';
 import '../data/checks.dart';
 import '../data/icu.dart' show icuFilledKeys, icuHasUnchecked;
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -38,7 +39,7 @@ class RecordScreen extends StatefulWidget {
 
 enum _Save { idle, pending, saving, saved, failed }
 
-class _RecordScreenState extends State<RecordScreen> {
+class _RecordScreenState extends State<RecordScreen> with UsesServices {
   late CaseRecord rec = widget.record.copy();
   late String sectionId = widget.startSection ?? Fields.sections.first.id;
   final ctrls = <String, TextEditingController>{};
@@ -49,6 +50,13 @@ class _RecordScreenState extends State<RecordScreen> {
   final _changed = <String>{};
   Timer? _timer;
   _Save save = _Save.idle;
+  ScaffoldMessengerState? _messenger;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+  }
 
   List<SectionDef> get visible => Fields.sections.where(rec.applies).toList();
 
@@ -59,15 +67,25 @@ class _RecordScreenState extends State<RecordScreen> {
 
   @override
   void dispose() {
-    if (_timer?.isActive ?? false) {
-      _timer!.cancel();
-      Store.i.save(rec, widget.person, changed: _changed);
-    }
+    final waiting = _timer?.isActive ?? false;
+    _timer?.cancel();
+    if (waiting || save == _Save.failed) _saveOnClose();
     for (final c in ctrls.values) {
       c.dispose();
     }
     scroll.dispose();
     super.dispose();
+  }
+
+  /// The screen is gone by the time this ends, so a failure is said on whatever screen is open then.
+  Future<void> _saveOnClose() async {
+    try {
+      await app.patients.save(rec, widget.person, changed: _changed);
+    } catch (_) {
+      _messenger?.showSnackBar(SnackBar(
+          duration: const Duration(seconds: 12),
+          content: Text('The last change to ${rec.name.isEmpty ? 'this record' : rec.name} could not be saved. Open the record and enter it again.')));
+    }
   }
 
   TextEditingController _ctrl(String k) =>
@@ -106,13 +124,18 @@ class _RecordScreenState extends State<RecordScreen> {
   Future<void> _flush() async {
     if (!mounted) return;
     setState(() => save = _Save.saving);
+    final changed = {..._changed};
+    _changed.clear();
     try {
-      final changed = {..._changed};
-      _changed.clear();
-      await Store.i.save(rec, widget.person, changed: changed);
+      await app.patients.save(rec, widget.person, changed: changed);
       if (mounted) setState(() => save = _Save.saved);
     } catch (_) {
-      if (mounted) setState(() => save = _Save.failed);
+      _changed.addAll(changed);
+      if (mounted) {
+        setState(() => save = _Save.failed);
+      } else {
+        await _saveOnClose();
+      }
     }
   }
 
@@ -165,7 +188,8 @@ class _RecordScreenState extends State<RecordScreen> {
         danger: true);
     if (!ok || !mounted) return;
     _timer?.cancel();
-    await Store.i.delete(rec, widget.person);
+    await app.patients.delete(rec, widget.person);
+    save = _Save.saved; // nothing left to save on closing: that would bring the record back
     if (mounted) Navigator.of(context).pop(rec);
   }
 

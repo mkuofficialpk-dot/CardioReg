@@ -3,6 +3,7 @@
 import 'dart:io';
 
 import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

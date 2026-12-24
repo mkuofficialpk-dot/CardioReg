@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../data/auto_backup.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup.dart';
@@ -17,7 +19,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with UsesServices {
   List<CaseRecord>? all;
   DateTime? lastBackup;
   bool backupChecked = false;
@@ -32,8 +34,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _load() async {
-    final c = (await Store.i.cases()).where(widget.person.canSee).toList();
-    final lb = await Prefs.lastBackup();
+    final c = await app.patients.all(widget.person);
+    final lb = await Prefs.lastBackup().catchError((_) => null); // the list matters more than the reminder
     if (mounted) {
       setState(() {
         all = c;
@@ -49,7 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
     await _load();
     if (deleted != null && mounted) {
       toast(context, 'Record deleted', action: 'Undo', onAction: () async {
-        await Store.i.restore(deleted, widget.person);
+        await app.patients.restore(deleted, widget.person);
         _load();
       });
     }
@@ -224,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
               final a = AutoBackup.i;
               final stale = lastBackup == null || DateTime.now().difference(lastBackup!).inHours >= 24;
               if (a.on && a.error == null) return const SizedBox.shrink();
-              if (!a.on && !stale) return const SizedBox.shrink();
+              if (!a.on && !stale && a.error == null) return const SizedBox.shrink();
               return Padding(
                 padding: const EdgeInsets.only(top: 14),
                 child: _BackupBanner(

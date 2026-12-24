@@ -2,7 +2,7 @@
 import '../calc/scores.dart' show toNum;
 import 'icu.dart';
 import 'reports.dart';
-import 'store.dart';
+import '../domain/domain.dart';
 
 double? _r(double? v, [int dp = 1]) {
   if (v == null) return null;

@@ -3,97 +3,45 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'data/auto_backup.dart';
-import 'data/secure_window.dart';
-import 'data/store.dart';
-import 'fields.dart';
+import 'app/services.dart';
+import 'app/session.dart';
+import 'app/start_up.dart';
+import 'domain/domain.dart';
 import 'screens/explore.dart';
 import 'screens/home.dart';
 import 'screens/lock.dart';
 import 'screens/settings.dart';
 import 'screens/share_inbox.dart';
+import 'screens/start_problem.dart';
 import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/floating_dock.dart';
 
-final navKey = GlobalKey<NavigatorState>();
-
-/// Who is using the app, and the auto-lock timer.
-class Session extends ChangeNotifier with WidgetsBindingObserver {
-  static final i = Session();
-  static const idleLimit = Duration(minutes: 2);
-
-  Person? person;
-  DateTime _last = DateTime.now();
-  DateTime? _pausedAt;
-  Timer? _timer;
-
-  void start() {
-    WidgetsBinding.instance.addObserver(this);
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (person != null && DateTime.now().difference(_last) > idleLimit) lock();
-    });
-  }
-
-  void touch() => _last = DateTime.now();
-
-  void unlock(Person p) {
-    person = p;
-    touch();
-    notifyListeners();
-  }
-
-  void lock() {
-    if (person == null) return;
-    navKey.currentState?.popUntil((r) => r.isFirst);
-    person = null;
-    notifyListeners();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.paused) {
-      _pausedAt = DateTime.now();
-      AutoBackup.i.run(); // leaving the app: save any unsaved changes to the backup now
-    }
-    if (s == AppLifecycleState.resumed && _pausedAt != null && DateTime.now().difference(_pausedAt!) > idleLimit) lock();
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-}
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await SystemChrome.setPreferredOrientations(
       [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight, DeviceOrientation.portraitUp]);
-  Object? error;
-  try {
-    await Fields.load();
-    await Store.open();
-    await AutoBackup.i.init();
-    await SecureWindow.apply(allowScreenshots: await Prefs.allowScreenshots());
-    await DockPrefs.load();
-  } catch (e) {
-    error = e;
-  }
+  final started = await startUp();
   Session.i.start();
   ShareInbox.init();
-  runApp(CardioRegApp(startupError: error));
+  runApp(CardioRegApp(started: started));
 }
 
-class CardioRegApp extends StatelessWidget {
-  const CardioRegApp({super.key, this.startupError});
-  final Object? startupError;
+class CardioRegApp extends StatefulWidget {
+  const CardioRegApp({super.key, required this.started});
+  final Started started;
+  @override
+  State<CardioRegApp> createState() => _CardioRegAppState();
+}
+
+class _CardioRegAppState extends State<CardioRegApp> {
+  late Started started = widget.started;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    final services = started.services;
+    final app = MaterialApp(
       title: 'CardioReg',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
@@ -103,13 +51,14 @@ class CardioRegApp extends StatelessWidget {
         onPointerDown: (_) => Session.i.touch(),
         child: child,
       ),
-      home: startupError != null
-          ? _StartupError(startupError!)
+      home: services == null
+          ? StartProblemScreen(problem: started.problem!, onStarted: (s) => setState(() => started = s))
           : ListenableBuilder(
               listenable: Session.i,
               builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
             ),
     );
+    return services == null ? app : AppScope(services: services, child: app);
   }
 }
 
@@ -120,7 +69,7 @@ class Shell extends StatefulWidget {
   State<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends State<Shell> with UsesServices {
   int index = 0;
 
   /// Phone: the bottom bar is shrunk to the current tab (while scrolling down).
@@ -137,7 +86,7 @@ class _ShellState extends State<Shell> {
     super.initState();
     // Something may have been shared to CardioReg while it was locked.
     WidgetsBinding.instance.addPostFrameCallback((_) => ShareInbox.check());
-    Store.revision.addListener(_scheduleCount);
+    app.patients.changes.addListener(_scheduleCount);
     DockPrefs.keepOpen.addListener(_keepOpenChanged);
     _count();
   }
@@ -145,7 +94,7 @@ class _ShellState extends State<Shell> {
   @override
   void dispose() {
     _recount?.cancel();
-    Store.revision.removeListener(_scheduleCount);
+    app.patients.changes.removeListener(_scheduleCount);
     DockPrefs.keepOpen.removeListener(_keepOpenChanged);
     super.dispose();
   }
@@ -158,7 +107,7 @@ class _ShellState extends State<Shell> {
 
   Future<void> _count() async {
     try {
-      final n = (await Store.i.cases()).where((r) => widget.person.canSee(r) && r.status == CaseStatus.check).length;
+      final n = (await app.patients.all(widget.person)).where((r) => r.status == CaseStatus.check).length;
       if (mounted && n != checks) setState(() => checks = n);
     } catch (_) {
       // The badge is a hint; a failed count leaves the last one.
@@ -215,29 +164,4 @@ class _ShellState extends State<Shell> {
       ]),
     );
   }
-}
-
-class _StartupError extends StatelessWidget {
-  const _StartupError(this.error);
-  final Object error;
-  @override
-  Widget build(BuildContext context) => Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 560,
-            child: Panel(
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('CardioReg could not open its data',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 10),
-                const Text(
-                    'Your records have not been changed. Close the app and open it again. If this keeps happening, send this message to the developer:',
-                    style: TextStyle(fontSize: 15, height: 1.45, color: C.ink2)),
-                const SizedBox(height: 12),
-                SelectableText('$error', style: const TextStyle(fontSize: 13, color: C.ink3)),
-              ]),
-            ),
-          ),
-        ),
-      );
 }

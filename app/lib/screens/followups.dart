@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../data/reports.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../app/services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'record.dart';
@@ -21,7 +22,7 @@ class FollowupsScreen extends StatefulWidget {
   State<FollowupsScreen> createState() => _FollowupsScreenState();
 }
 
-class _FollowupsScreenState extends State<FollowupsScreen> {
+class _FollowupsScreenState extends State<FollowupsScreen> with UsesServices {
   List<_Item>? items;
   String tab = 'over';
 
@@ -32,7 +33,7 @@ class _FollowupsScreenState extends State<FollowupsScreen> {
   }
 
   Future<void> _load() async {
-    final recs = (await Store.i.cases()).where(widget.person.canSee);
+    final recs = await app.patients.all(widget.person);
     final list = <_Item>[
       for (final r in recs)
         if (nextFollowup(r.data) case final d?) _Item(r, d),
@@ -182,14 +183,4 @@ class _FollowupsScreenState extends State<FollowupsScreen> {
       ),
     );
   }
-}
-
-/// How many follow-ups are overdue or due within a week (for the home screen).
-int followupsDueSoon(List<CaseRecord> recs) {
-  final n = DateTime.now();
-  final limit = DateTime(n.year, n.month, n.day).add(const Duration(days: 7));
-  return recs.where((r) {
-    final d = nextFollowup(r.data);
-    return d != null && !d.due.isAfter(limit);
-  }).length;
 }

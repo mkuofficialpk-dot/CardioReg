@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:cardioreg/data/backup_codec.dart';
 import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -43,7 +44,7 @@ void main() {
     test('every change is in the audit log', () async {
       final c = await store.create(cabg(), boss);
       await store.save(c, clerk, changed: ['age', 'sex']);
-      await store.save(c, clerk, changed: []);
+      await store.save(c, clerk);
       await store.delete(c, boss);
       await store.restore(c, boss);
       await store.delete(c, boss);

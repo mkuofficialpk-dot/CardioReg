@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cardioreg/data/checks.dart';
-import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/fields.dart';
 
 void main() {

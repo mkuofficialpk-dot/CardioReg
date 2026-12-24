@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../calc/scores.dart' as calc;
 import '../calc/syntax.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 

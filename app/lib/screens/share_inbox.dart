@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../data/store.dart';
-import '../main.dart';
+import '../domain/domain.dart';
+import '../app/session.dart';
 import 'import.dart';
 import 'record.dart';
 

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 
 import '../data/export_files.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -15,7 +17,7 @@ class CaseSummaryScreen extends StatefulWidget {
   State<CaseSummaryScreen> createState() => _CaseSummaryScreenState();
 }
 
-class _CaseSummaryScreenState extends State<CaseSummaryScreen> {
+class _CaseSummaryScreenState extends State<CaseSummaryScreen> with UsesServices {
   bool hide = false;
   bool onlyConfirmed = false;
   String unit = '';
@@ -84,7 +86,7 @@ class _CaseSummaryScreenState extends State<CaseSummaryScreen> {
   }
 
   Future<void> _log(String how) async {
-    await Store.i.log(widget.person, 'case summary $how', widget.record.id, hide ? 'names hidden' : widget.record.mrn);
+    await app.audit.add(widget.person, 'case summary $how', caseId: widget.record.id, detail: hide ? 'names hidden' : widget.record.mrn);
     if (mounted) toast(context, 'Case summary $how.');
   }
 }

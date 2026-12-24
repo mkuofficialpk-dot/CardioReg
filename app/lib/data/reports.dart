@@ -1,6 +1,8 @@
 // Report logic shared by exports, the case summary and follow-ups. No Flutter UI here, so it is unit-tested.
 import '../fields.dart';
-import 'store.dart';
+import '../domain/domain.dart';
+
+export '../domain/follow_up.dart';
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -10,8 +12,6 @@ String niceDate(Object? iso) {
   if (d == null) return iso?.toString() ?? '';
   return '${d.day.toString().padLeft(2, '0')} ${_months[d.month - 1]} ${d.year}';
 }
-
-DateTime? _date(Object? v) => DateTime.tryParse(v?.toString() ?? '');
 
 /// A field's value as text for reports (dates readable, lists joined).
 String showValue(FieldDef f, Object? v) {
@@ -106,33 +106,4 @@ String toCsv(Table2 t) {
     b.writeln(r.map(cell).join(','));
   }
   return b.toString();
-}
-
-// ---------- Follow-up schedule ----------
-
-class FollowupDue {
-  final DateTime due;
-  final String label;
-  const FollowupDue(this.due, this.label);
-}
-
-/// Next review for a patient discharged alive: 30 days, 6 months, 1 year, then yearly (up to 10 years).
-/// A visit up to 15 days before a review date counts for it. Returns null when no follow-up applies.
-FollowupDue? nextFollowup(Map<String, Object?> d) {
-  if (d['discharge_status'] != 'Alive') return null;
-  if (d['late_death'] == 'Yes' || d['mortality_30d'] == 'Yes') return null;
-  final surgery = _date(d['surgery_date']);
-  if (surgery == null) return null;
-  final last = _date(d['last_followup']);
-  final steps = <(int, String)>[
-    (30, '30-day review'),
-    (182, '6-month review'),
-    (365, '1-year review'),
-    for (var y = 2; y <= 10; y++) (365 * y, 'Year $y review'),
-  ];
-  for (final (days, label) in steps) {
-    final due = surgery.add(Duration(days: days));
-    if (last == null || last.isBefore(due.subtract(const Duration(days: 15)))) return FollowupDue(due, label);
-  }
-  return null;
 }

@@ -6,7 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../data/icu.dart';
 import '../data/import_parser.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -45,7 +46,7 @@ class ImportScreen extends StatefulWidget {
 
 enum _Kind { diff, fresh, same }
 
-class _ImportScreenState extends State<ImportScreen> {
+class _ImportScreenState extends State<ImportScreen> with UsesServices {
   final paste = TextEditingController();
   ImportResult? result;
   String? error;
@@ -140,7 +141,7 @@ class _ImportScreenState extends State<ImportScreen> {
     if (b != null) {
       if (mr.isNotEmpty && b.mrn.trim().toUpperCase() != mr && b.mrn.trim().isNotEmpty) ok = false;
     } else if (mr.isNotEmpty) {
-      found = (await Store.i.byMrn(mr)).where(widget.person.canSee).toList();
+      found = (await app.patients.byMrn(mr, widget.person)).records;
       if (found.isNotEmpty) b = found.first;
     }
     if (!mounted) return;
@@ -208,7 +209,7 @@ class _ImportScreenState extends State<ImportScreen> {
         rec.data['_icu'] = mergeIcu(icuOf(rec.data), r.icu!, await unitStrengths()).icu;
         if (icuHasUnchecked(rec.data)) rec.unverified.add('_icu');
       }
-      await Store.i.save(rec, widget.person, audit: false);
+      await app.patients.save(rec, widget.person);
     } else {
       final data = <String, Object?>{
         'surgeon': widget.person.name,
@@ -223,13 +224,12 @@ class _ImportScreenState extends State<ImportScreen> {
         data[k] = r.values[k];
       }
       if (r.icu != null) data['_icu'] = mergeIcu(null, r.icu!, await unitStrengths()).icu;
-      rec = await Store.i.create(data, widget.person);
+      rec = await app.patients.create(data, widget.person);
       rec.unverified.addAll(take.where((k) => !_confirmed(k)));
       if (icuHasUnchecked(rec.data)) rec.unverified.add('_icu');
-      await Store.i.save(rec, widget.person, audit: false);
+      await app.patients.save(rec, widget.person);
     }
-    await Store.i.log(widget.person, 'import', rec.id,
-        '${widget.sourceLabel}: ${take.length} values${r.icu == null ? '' : ' + ICU flow sheet (${describeIcu(r.icu!)})'}');
+    await app.audit.add(widget.person, 'import', caseId: rec.id, detail: '${widget.sourceLabel}: ${take.length} values${r.icu == null ? '' : ' + ICU flow sheet (${describeIcu(r.icu!)})'}');
     if (mounted) Navigator.of(context).pop(rec);
   }
 

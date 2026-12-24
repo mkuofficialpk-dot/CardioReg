@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:cardioreg/data/reports.dart';
-import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/fields.dart';
 
 CaseRecord rec(String id, Map<String, Object?> d, {String created = '2026-11-01T00:00:00Z'}) =>

@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' show toNum;
 import '../data/icu.dart';
-import '../data/store.dart';
+import '../data/prefs.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 

@@ -1,121 +1,27 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../calc/scores.dart';
-import '../fields.dart';
-import 'reports.dart';
+import '../domain/domain.dart';
+import 'prefs.dart';
 
 const _uuid = Uuid();
 
-const secureStorage = FlutterSecureStorage(aOptions: AndroidOptions(encryptedSharedPreferences: true));
-
-/// Small settings kept in the Android Keystore-backed storage.
-class Prefs {
-  static Future<String?> get(String k) => secureStorage.read(key: k);
-  static Future<void> set(String k, String? v) =>
-      v == null ? secureStorage.delete(key: k) : secureStorage.write(key: k, value: v);
-
-  static Future<DateTime?> lastBackup() async => DateTime.tryParse(await get('last_backup') ?? '');
-  static Future<String?> backupPassword() => get('backup_password');
-  /// Allowed by default during the testing period; the consultant can block them in Settings › Security.
-  static Future<bool> allowScreenshots() async => await get('allow_screenshots') != '0';
-}
-
 String nowIso() => DateTime.now().toUtc().toIso8601String();
 
-/// Keys copied when the same patient has another operation.
-const patientKeys = [
-  'mrn', 'name', 'guardian', 'age', 'sex', 'phone', 'city', 'residence', 'education', 'occupation', 'payment',
-  'height_cm', 'weight_kg', 'rheumatic_history', 'hep_b', 'hep_c',
-];
-
-class Person {
-  final String id, name, role;
-  const Person(this.id, this.name, this.role);
-  bool get canDelete => role == Roles.consultant || role == Roles.registrar;
-  bool get canManageTeam => role == Roles.consultant;
-
-  /// Registrars see only cases they entered, operated or assisted. Everyone else sees all.
-  bool canSee(CaseRecord c) =>
-      role != Roles.registrar || c.createdBy == name || c.data['surgeon'] == name || c.data['assistant'] == name;
-  String get initials {
-    final parts = name.replaceAll('Dr.', '').trim().split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    return (parts.first[0] + (parts.length > 1 ? parts.last[0] : '')).toUpperCase();
-  }
+/// The records are on the device, but the key that opens them is not in the Keystore any more.
+class DatabaseKeyMissing implements Exception {
+  const DatabaseKeyMissing();
+  @override
+  String toString() => 'The key of the saved records is missing on this device.';
 }
-
-class Roles {
-  static const consultant = 'Consultant · full access';
-  static const registrar = 'Registrar · own cases';
-  static const entry = 'Data entry only';
-  static const all = [consultant, registrar, entry];
-}
-
-class CaseRecord {
-  final String id;
-  Map<String, Object?> data;
-  Set<String> unverified;
-  String createdAt, updatedAt;
-  String? createdBy, updatedBy;
-
-  CaseRecord(this.id, this.data, this.unverified, this.createdAt, this.updatedAt, this.createdBy, this.updatedBy);
-
-  String get mrn => (data['mrn'] ?? '').toString();
-  String get name => (data['name'] ?? '').toString();
-  String get procedure => (data['procedure_category'] ?? '').toString();
-  String get surgeryDate => (data['surgery_date'] ?? '').toString();
-
-  bool applies(SectionDef s) => Fields.sectionApplies(s.id, data['procedure_category'], data['pump']);
-
-  /// Filled / applicable input fields.
-  ({int filled, int total}) progress([SectionDef? only]) {
-    var f = 0, t = 0;
-    for (final s in only == null ? Fields.sections : [only]) {
-      if (!applies(s)) continue;
-      for (final d in s.fields) {
-        if (!d.isInput) continue;
-        t++;
-        if (filled(data[d.k])) f++;
-      }
-    }
-    return (filled: f, total: t);
-  }
-
-  int get completeness {
-    final p = progress();
-    return p.total == 0 ? 0 : (p.filled * 100 / p.total).round();
-  }
-
-  CaseStatus get status {
-    if (unverified.isNotEmpty) return CaseStatus.check;
-    if (!filled(data['surgery_date'])) return CaseStatus.draft;
-    final fu = nextFollowup(data);
-    if (fu != null && !fu.due.isAfter(DateTime.now())) return CaseStatus.followup;
-    if (filled(data['discharge_status'])) return CaseStatus.complete;
-    return CaseStatus.inProgress;
-  }
-
-  String get statusLabel => switch (status) {
-        CaseStatus.check => '${unverified.length} ${unverified.length == 1 ? 'value' : 'values'} to check',
-        CaseStatus.draft => 'Draft',
-        CaseStatus.followup => 'Follow-up due',
-        CaseStatus.complete => 'Complete',
-        CaseStatus.inProgress => '$completeness% filled',
-      };
-
-  CaseRecord copy() => CaseRecord(id, jsonDecode(jsonEncode(data)) as Map<String, Object?>, {...unverified}, createdAt,
-      updatedAt, createdBy, updatedBy);
-}
-
-enum CaseStatus { check, draft, followup, complete, inProgress }
 
 /// Encrypted on-device storage (SQLCipher). The database key is random and kept in the Android Keystore.
 class Store {
@@ -136,24 +42,42 @@ class Store {
 
   /// Goes up after every change, for screens that show counts (the phone's Patients badge).
   static final revision = ValueNotifier<int>(0);
-  static Store get i => _instance!;
-
-  @visibleForTesting
-  static set i(Store s) => _instance = s;
 
   static const _secure = secureStorage;
 
   static Future<Store> open() async {
     if (_instance != null) return _instance!;
-    var key = await _secure.read(key: 'db_key');
-    if (key == null) {
-      final r = Random.secure();
-      key = base64Url.encode(List<int>.generate(32, (_) => r.nextInt(256)));
-      await _secure.write(key: 'db_key', value: key);
-    }
-    final path = p.join(await getDatabasesPath(), 'cardioreg.db');
+    final path = await _path();
+    final key = await keyFor(path);
     final db = await openDatabase(path, password: key, version: schemaVersion, onUpgrade: upgrade, onCreate: createTables);
     return _instance = Store._(db);
+  }
+
+  static Future<String> _path() async => p.join(await getDatabasesPath(), 'cardioreg.db');
+
+  /// The saved key, or a new one on a device without records. Records whose key is gone are never given a new
+  /// key: that would hide the real problem.
+  @visibleForTesting
+  static Future<String> keyFor(String path) async {
+    final saved = await _secure.read(key: 'db_key');
+    if (saved != null) return saved;
+    if (await File(path).exists()) throw const DatabaseKeyMissing();
+    final r = Random.secure();
+    final key = base64Url.encode(List<int>.generate(32, (_) => r.nextInt(256)));
+    await _secure.write(key: 'db_key', value: key);
+    return key;
+  }
+
+  /// Renames a database that can't be opened, so the app can start empty and take a backup. Nothing is deleted.
+  static Future<void> setAside() async => setFileAside(await _path());
+
+  @visibleForTesting
+  static Future<void> setFileAside(String path) async {
+    final at = DateTime.now().millisecondsSinceEpoch;
+    for (final end in ['', '-wal', '-shm', '-journal']) {
+      final f = File('$path$end');
+      if (await f.exists()) await f.rename('$path.$at.old$end');
+    }
   }
 
   static const schemaVersion = 2;
@@ -232,40 +156,49 @@ class Store {
   Future<CaseRecord> create(Map<String, Object?> data, Person by) async {
     final t = nowIso();
     final c = CaseRecord(_uuid.v4(), {...data}, {}, t, t, by.name, by.name);
-    await save(c, by, audit: false);
-    await log(by, 'create', c.id, c.mrn);
+    await _write(c, by, action: 'create', detail: c.mrn);
     return c;
   }
 
-  Future<void> save(CaseRecord c, Person by, {bool audit = true, Iterable<String> changed = const []}) async {
+  Future<void> save(CaseRecord c, Person by, {Iterable<String> changed = const []}) =>
+      _write(c, by, action: changed.isEmpty ? null : 'edit', detail: changed.join(', '));
+
+  /// The record and its line in the audit log: both are saved, or neither.
+  Future<void> _write(CaseRecord c, Person by, {String? action, String? detail}) async {
     recalc(c.data);
     c.updatedAt = nowIso();
     c.updatedBy = by.name;
-    await _db.insert(
-        'cases',
-        {
+    final row = {
           'id': c.id, 'mrn': c.mrn.trim(), 'name': c.name.trim(), 'surgery_date': c.surgeryDate, 'procedure': c.procedure,
           'data': jsonEncode(c.data), 'unverified': jsonEncode(c.unverified.toList()), 'completeness': c.completeness,
           'created_at': c.createdAt, 'updated_at': c.updatedAt, 'created_by': c.createdBy, 'updated_by': c.updatedBy,
           'deleted': 0,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace);
-    if (audit && changed.isNotEmpty) await log(by, 'edit', c.id, changed.join(', '));
+        };
+    await _db.transaction((tx) async {
+      await tx.insert('cases', row, conflictAlgorithm: ConflictAlgorithm.replace);
+      if (action != null) await log(by, action, c.id, detail, on: tx);
+    });
     _changed();
   }
 
   /// Soft delete: the record leaves every list but stays recoverable in the database.
   Future<void> delete(CaseRecord c, Person by) async {
-    await _db.update('cases', {'deleted': 1, 'updated_at': nowIso(), 'updated_by': by.name},
-        where: 'id = ?', whereArgs: [c.id]);
-    await log(by, 'delete', c.id, c.mrn);
+    await _mark(c, by, deleted: 1, action: 'delete');
     _changed();
   }
 
+  Future<void> _mark(CaseRecord c, Person by, {required int deleted, required String action}) => _db.transaction((tx) async {
+        await tx.update('cases', {'deleted': deleted, 'updated_at': nowIso(), 'updated_by': by.name},
+            where: 'id = ?', whereArgs: [c.id]);
+        await log(by, action, c.id, c.mrn, on: tx);
+      });
+
   /// Removes a record from the tablet for good (only from Recently deleted).
   Future<void> deleteForever(CaseRecord c, Person by) async {
-    await _db.delete('cases', where: 'id = ? AND deleted = 1', whereArgs: [c.id]);
-    await log(by, 'deleted forever', c.id, c.mrn);
+    await _db.transaction((tx) async {
+      await tx.delete('cases', where: 'id = ? AND deleted = 1', whereArgs: [c.id]);
+      await log(by, 'deleted forever', c.id, c.mrn, on: tx);
+    });
     _changed();
   }
 
@@ -281,9 +214,7 @@ class Store {
   }
 
   Future<void> restore(CaseRecord c, Person by) async {
-    await _db.update('cases', {'deleted': 0, 'updated_at': nowIso(), 'updated_by': by.name},
-        where: 'id = ?', whereArgs: [c.id]);
-    await log(by, 'restore', c.id, c.mrn);
+    await _mark(c, by, deleted: 0, action: 'restore');
     _changed();
   }
 
@@ -388,8 +319,8 @@ class Store {
 
   // ---------- Audit ----------
 
-  Future<void> log(Person by, String action, String? caseId, String? detail) =>
-      _db.insert('audit', {'at': nowIso(), 'person': by.name, 'action': action, 'case_id': caseId, 'detail': detail});
+  Future<void> log(Person by, String action, String? caseId, String? detail, {DatabaseExecutor? on}) =>
+      (on ?? _db).insert('audit', {'at': nowIso(), 'person': by.name, 'action': action, 'case_id': caseId, 'detail': detail});
 
   Future<List<Map<String, Object?>>> auditLog({int limit = 200}) =>
       _db.query('audit', orderBy: 'id DESC', limit: limit);

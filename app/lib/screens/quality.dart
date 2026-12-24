@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/checks.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';

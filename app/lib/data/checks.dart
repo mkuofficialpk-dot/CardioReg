@@ -1,7 +1,7 @@
 // Data checks used by the record screen (live warnings) and the Data quality view. Pure Dart, unit-tested.
 import '../calc/scores.dart' show toNum;
 import '../fields.dart';
-import 'store.dart';
+import '../domain/domain.dart';
 
 /// Values outside these ranges get a gentle "check this" note (never blocked).
 const valueRanges = <String, (double, double)>{

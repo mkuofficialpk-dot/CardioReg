@@ -12,7 +12,9 @@ import '../data/icu.dart' show icuOf;
 import '../data/icu_export.dart';
 import '../data/filters.dart';
 import '../data/reports.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -41,7 +43,7 @@ class ExportsScreen extends StatefulWidget {
   State<ExportsScreen> createState() => _ExportsScreenState();
 }
 
-class _ExportsScreenState extends State<ExportsScreen> {
+class _ExportsScreenState extends State<ExportsScreen> with UsesServices {
   List<CaseRecord>? all;
   String type = 'log';
   String format = 'Excel';
@@ -59,8 +61,8 @@ class _ExportsScreenState extends State<ExportsScreen> {
       all = widget.records;
       return;
     }
-    Store.i.cases().then((c) {
-      if (mounted) setState(() => all = c.where(widget.person.canSee).toList());
+    app.patients.all(widget.person).then((c) {
+      if (mounted) setState(() => all = c);
     });
   }
 
@@ -132,8 +134,7 @@ class _ExportsScreenState extends State<ExportsScreen> {
         done = await saveBytes(bytes, name);
       }
       if (done) {
-        await Store.i.log(widget.person, 'export', null,
-            '${type == 'log' ? 'Case log' : type == 'cols' ? 'Chosen columns' : type == 'icu' ? 'ICU research data' : 'Full dataset'} · $format · ${chosen.length} records · $period${hide ? ' · names hidden' : ''}');
+        await app.audit.add(widget.person, 'export', detail: '${type == 'log' ? 'Case log' : type == 'cols' ? 'Chosen columns' : type == 'icu' ? 'ICU research data' : 'Full dataset'} · $format · ${chosen.length} records · $period${hide ? ' · names hidden' : ''}');
         if (mounted && !share) toast(context, 'Saved $name');
       }
     } catch (e) {

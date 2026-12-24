@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../data/biometric.dart';
-import '../data/store.dart';
-import '../main.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
+import '../app/session.dart';
 import '../theme.dart';
 import 'backup.dart';
 
@@ -13,7 +15,7 @@ class LockScreen extends StatefulWidget {
   State<LockScreen> createState() => _LockScreenState();
 }
 
-class _LockScreenState extends State<LockScreen> {
+class _LockScreenState extends State<LockScreen> with UsesServices {
   List<Person>? people;
   int who = 0;
   String pin = '';
@@ -31,7 +33,7 @@ class _LockScreenState extends State<LockScreen> {
   }
 
   Future<void> _load() async {
-    final p = await Store.i.people();
+    final p = await app.team.people();
     fails = int.tryParse(await Prefs.get('pin_fails') ?? '') ?? 0;
     waitUntil = DateTime.tryParse(await Prefs.get('pin_wait') ?? '');
     if (waitUntil != null && waitUntil!.isAfter(DateTime.now())) {
@@ -72,7 +74,7 @@ class _LockScreenState extends State<LockScreen> {
     await Prefs.set('pin_fails', null);
     await Prefs.set('pin_wait', null);
     await Prefs.set('last_person', p.id);
-    await Store.i.log(p, 'unlock', null, how);
+    await app.audit.add(p, 'unlock', detail: how);
     Session.i.unlock(p);
   }
 
@@ -97,7 +99,7 @@ class _LockScreenState extends State<LockScreen> {
     if (pin.length < 6) return;
     setState(() => checking = true);
     final p = people![who];
-    final ok = await Store.i.checkPin(p, pin);
+    final ok = await app.team.checkPin(p, pin);
     if (!mounted) return;
     if (ok) {
       await _unlocked(p, 'PIN');
@@ -111,7 +113,7 @@ class _LockScreenState extends State<LockScreen> {
       final secs = (30 * (1 << (fails - 5).clamp(0, 7))).clamp(30, 3600);
       waitUntil = DateTime.now().add(Duration(seconds: secs));
       await Prefs.set('pin_wait', waitUntil!.toIso8601String());
-      await Store.i.log(p, 'wrong PIN', null, '$fails in a row');
+      await app.audit.add(p, 'wrong PIN', detail: '$fails in a row');
       msg = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.';
     } else {
       msg = 'Wrong PIN · ${5 - fails} ${5 - fails == 1 ? 'try' : 'tries'} left before a pause';
@@ -337,7 +339,7 @@ class _FirstRun extends StatefulWidget {
   State<_FirstRun> createState() => _FirstRunState();
 }
 
-class _FirstRunState extends State<_FirstRun> {
+class _FirstRunState extends State<_FirstRun> with UsesServices {
   final name = TextEditingController();
   String pin = '', first = '';
   String? error;
@@ -372,7 +374,7 @@ class _FirstRunState extends State<_FirstRun> {
       return;
     }
     setState(() => saving = true);
-    await Store.i.addPerson(name.text, Roles.consultant, pin, null);
+    await app.team.add(name.text, Roles.consultant, pin, null);
     widget.onDone();
   }
 

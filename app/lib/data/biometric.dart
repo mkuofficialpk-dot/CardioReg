@@ -1,6 +1,7 @@
 import 'package:local_auth/local_auth.dart';
 
-import 'store.dart';
+import '../domain/domain.dart';
+import 'prefs.dart';
 
 /// Fingerprint / face unlock per person, on top of (never instead of) their PIN.
 class Biometric {

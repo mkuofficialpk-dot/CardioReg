@@ -6,8 +6,10 @@ import '../ai/ui/ai_settings_screen.dart';
 import '../data/biometric.dart';
 import '../data/import_parser.dart';
 import '../data/secure_window.dart';
-import '../data/store.dart';
-import '../main.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
+import '../app/session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/floating_dock.dart';
@@ -21,7 +23,7 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen> with UsesServices {
   String sec = 'backup';
   bool shots = false;
   String unit = '';
@@ -38,14 +40,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    final t = await Store.i.people();
-    final a = await Store.i.auditLog(limit: 150);
-    final c = await Store.i.caseCount();
+    final t = await app.team.people();
+    final a = await app.audit.recent(limit: 150);
+    final c = await app.patients.count();
     final sh = await Prefs.allowScreenshots();
     final un = await Prefs.get('unit_name') ?? '';
     final ba = await Biometric.available();
     final bo = await Biometric.enabledFor(widget.person);
-    final tr = (await Store.i.deletedCases()).where(widget.person.canSee).toList();
+    final tr = await app.patients.deleted(widget.person);
     if (mounted) {
       setState(() {
         shots = sh;
@@ -73,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         'They will no longer be able to unlock CardioReg. Records they entered stay, with their name.', 'Remove',
         danger: true);
     if (!ok) return;
-    await Store.i.removePerson(p, widget.person);
+    await app.team.remove(p, widget.person);
     _load();
   }
 
@@ -230,7 +232,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           danger: true,
                         );
                         if (!yes) return;
-                        await Store.i.deleteForever(c, widget.person);
+                        await app.patients.deleteForever(c, widget.person);
                         await _load();
                         if (mounted) toast(context, 'Deleted forever.');
                       },
@@ -240,7 +242,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                   FilledButton(
                     onPressed: () async {
-                      await Store.i.restore(c, widget.person);
+                      await app.patients.restore(c, widget.person);
                       await _load();
                       if (mounted) toast(context, '${c.name.isEmpty ? 'Record' : c.name} is back in the patient list.');
                     },
@@ -402,7 +404,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (!ok) return;
                     }
                     await Biometric.setEnabled(widget.person, v);
-                    await Store.i.log(widget.person, v ? 'fingerprint on' : 'fingerprint off', null, null);
+                    await app.audit.add(widget.person, v ? 'fingerprint on' : 'fingerprint off');
                     setState(() => bioOn = v);
                   },
             secondary: const Icon(Icons.fingerprint, color: C.blue),
@@ -423,7 +425,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ? (v) async {
                     await Prefs.set('allow_screenshots', v ? '1' : '0');
                     await SecureWindow.apply(allowScreenshots: v);
-                    await Store.i.log(widget.person, v ? 'screenshots allowed' : 'screenshots blocked', null, null);
+                    await app.audit.add(widget.person, v ? 'screenshots allowed' : 'screenshots blocked');
                     setState(() => shots = v);
                   }
                 : null,
@@ -666,7 +668,7 @@ class _AddPerson extends StatefulWidget {
   State<_AddPerson> createState() => _AddPersonState();
 }
 
-class _AddPersonState extends State<_AddPerson> {
+class _AddPersonState extends State<_AddPerson> with UsesServices {
   final name = TextEditingController();
   final pin = TextEditingController();
   final pin2 = TextEditingController();
@@ -687,7 +689,7 @@ class _AddPersonState extends State<_AddPerson> {
       return;
     }
     setState(() => busy = true);
-    await Store.i.addPerson(name.text, role, pin.text, widget.by);
+    await app.team.add(name.text, role, pin.text, widget.by);
     if (mounted) Navigator.pop(context, true);
   }
 

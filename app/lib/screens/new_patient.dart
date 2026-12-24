@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../capture/ui/capture_entry.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -17,24 +18,32 @@ class NewPatientScreen extends StatefulWidget {
   State<NewPatientScreen> createState() => _NewPatientScreenState();
 }
 
-class _NewPatientScreenState extends State<NewPatientScreen> {
+class _NewPatientScreenState extends State<NewPatientScreen> with UsesServices {
   final mr = TextEditingController();
   final name = TextEditingController();
-  List<CaseRecord> matches = [];
+  List<CaseRecord> seen = [];
+
+  /// Registered by another surgeon: said so, without showing whose.
+  bool hidden = false;
   String? proc;
   bool busy = false;
   int _lookup = 0;
 
   Future<void> _check(String v) async {
     final n = ++_lookup;
-    final m = await Store.i.byMrn(v);
-    if (mounted && n == _lookup) setState(() => matches = m);
+    final m = await app.patients.byMrn(v, widget.person);
+    if (mounted && n == _lookup) {
+      setState(() {
+        seen = m.records;
+        hidden = m.hidden && m.records.isEmpty;
+      });
+    }
   }
 
   /// Creates the record, then opens the capture module for it; the record opens when the module closes.
   Future<void> _createAndCapture() async {
     setState(() => busy = true);
-    final c = await Store.i.create(_newData(), widget.person);
+    final c = await app.patients.create(_newData(), widget.person);
     if (!mounted) return;
     final label = name.text.trim().isNotEmpty ? name.text.trim() : 'MR ${mr.text.trim().toUpperCase()}';
     var record = c;
@@ -84,16 +93,14 @@ class _NewPatientScreenState extends State<NewPatientScreen> {
         if (filled(from.data[k])) data[k] = from.data[k];
       }
     }
-    final c = await Store.i.create(data, widget.person);
+    final c = await app.patients.create(data, widget.person);
     if (mounted) Navigator.of(context).pop(c);
   }
 
   @override
   Widget build(BuildContext context) {
     final hasMr = mr.text.trim().length >= 2;
-    final seen = matches.where(widget.person.canSee).toList();
     final old = seen.isEmpty ? null : seen.first;
-    final hidden = matches.isNotEmpty && seen.isEmpty;
     return Scaffold(
       body: SafeArea(
         child: Column(children: [

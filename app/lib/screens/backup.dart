@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../data/auto_backup.dart';
 import '../data/backup_codec.dart';
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 
@@ -40,6 +42,7 @@ class Backup {
 
   /// Returns true when a backup file was saved.
   static Future<bool> backupNow(BuildContext context, Person by) async {
+    final app = context.services;
     var pw = await Prefs.backupPassword();
     if (pw == null) {
       if (!context.mounted) return false;
@@ -49,7 +52,7 @@ class Backup {
     if (!context.mounted) return false;
     final password = pw;
     final bytes = await _busy(context, 'Encrypting backup…', () async {
-      return BackupCodec.encode(await Store.i.snapshot(), password);
+      return BackupCodec.encode(await app.backups.snapshot(), password);
     });
     if (!context.mounted) return false;
     String? path;
@@ -69,7 +72,7 @@ class Backup {
       return false;
     }
     await Prefs.set('last_backup', DateTime.now().toIso8601String());
-    await Store.i.log(by, 'backup', null, '${(bytes.length / 1024).toStringAsFixed(0)} KB');
+    await app.audit.add(by, 'backup', detail: '${(bytes.length / 1024).toStringAsFixed(0)} KB');
     if (context.mounted) toast(context, 'Backup saved. Keep the backup password safe — the file opens only with it.');
     return true;
   }
@@ -106,9 +109,10 @@ class Backup {
   }
 
   static Future<bool> _enable(BuildContext context, Person by, String uri) async {
+    final app = context.services;
     final ok = await _busy(context, 'Saving backup…', () => AutoBackup.i.enable(uri));
     if (context.mounted) toast(context, ok ? 'Automatic backup is on.' : (AutoBackup.i.error ?? 'Backup failed.'));
-    if (ok) await Store.i.log(by, 'automatic backup on', null, AutoBackup.i.name);
+    if (ok) await app.audit.add(by, 'automatic backup on', detail: AutoBackup.i.name);
     return ok;
   }
 
@@ -136,13 +140,14 @@ class Backup {
 
   /// Picks an existing backup file, brings back anything missing from it, then keeps writing to that same file.
   static Future<bool> _linkExisting(BuildContext context, Person by) async {
+    final app = context.services;
     final uri = await AutoBackup.i.choose(existing: true);
     if (uri == null || !context.mounted) return false;
     final bytes = await _busy(context, 'Reading file…', () => AutoBackup.i.read(uri));
     if (bytes == null || !context.mounted) return false;
     final snap = await _open(context, bytes);
     if (snap == null || !context.mounted) return false;
-    final missing = await Store.i.wouldRestore(snap);
+    final missing = await app.backups.wouldRestore(snap);
     if (missing > 0) {
       if (!context.mounted) return false;
       final ok = await confirm(
@@ -153,7 +158,7 @@ class Backup {
         'Bring back and continue',
       );
       if (!ok || !context.mounted) return false;
-      await _busy(context, 'Restoring…', () => Store.i.merge(snap, by));
+      await _busy(context, 'Restoring…', () => app.backups.merge(snap, by));
     }
     if (!context.mounted) return false;
     return _enable(context, by, uri);
@@ -162,13 +167,14 @@ class Backup {
   /// Picks a backup file and adds what is missing. [by] is null on a new tablet (no one set up yet).
   /// Afterwards offers to keep backing up to that same file.
   static Future<bool> restore(BuildContext context, Person? by) async {
+    final app = context.services;
     final uri = await AutoBackup.i.choose(existing: true);
     if (uri == null || !context.mounted) return false;
     final bytes = await _busy(context, 'Reading file…', () => AutoBackup.i.read(uri));
     if (bytes == null || !context.mounted) return false;
     final snap = await _open(context, bytes);
     if (snap == null || !context.mounted) return false;
-    final n = await Store.i.wouldRestore(snap);
+    final n = await app.backups.wouldRestore(snap);
     final total = (snap['cases'] as List?)?.length ?? 0;
     final when = fmtDate(snap['created_at']?.toString().substring(0, 10));
     if (!context.mounted) return false;
@@ -183,7 +189,7 @@ class Backup {
         'Bring back',
       );
       if (!ok || !context.mounted) return false;
-      final (cases, people) = await _busy(context, 'Restoring…', () => Store.i.merge(snap, by));
+      final (cases, people) = await _busy(context, 'Restoring…', () => app.backups.merge(snap, by));
       if (context.mounted) toast(context, 'Brought back $cases records${people > 0 ? ' and $people team members' : ''}.');
     }
     // Keep using this same file for automatic backup (no second file).
@@ -219,7 +225,7 @@ class BackupSection extends StatefulWidget {
   State<BackupSection> createState() => _BackupSectionState();
 }
 
-class _BackupSectionState extends State<BackupSection> {
+class _BackupSectionState extends State<BackupSection> with UsesServices {
   bool hasPw = false;
 
   @override
@@ -307,7 +313,7 @@ class _BackupSectionState extends State<BackupSection> {
                     danger: true);
                 if (yes) {
                   await a.disable();
-                  await Store.i.log(widget.person, 'automatic backup off', null, null);
+                  await app.audit.add(widget.person, 'automatic backup off');
                 }
               },
               child: const Text('Turn off'),

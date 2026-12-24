@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../data/store.dart';
+import '../domain/domain.dart';
 import '../theme.dart';
 
 /// Phones and narrow windows get the stacked layout.

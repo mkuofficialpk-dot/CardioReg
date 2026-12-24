@@ -8,7 +8,9 @@ import '../data/export_files.dart';
 import '../data/filters.dart';
 import '../data/reports.dart';
 import '../data/stats.dart' show fmt;
-import '../data/store.dart';
+import '../domain/domain.dart';
+import '../data/prefs.dart';
+import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -44,7 +46,7 @@ class ExploreScreen extends StatefulWidget {
   State<ExploreScreen> createState() => _ExploreScreenState();
 }
 
-class _ExploreScreenState extends State<ExploreScreen> {
+class _ExploreScreenState extends State<ExploreScreen> with UsesServices {
   final st = ExploreState.i;
   String tab = 'filter';
   List<Map<String, Object?>> saved = [];
@@ -57,8 +59,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   Future<void> _load() async {
-    final recs = (await Store.i.cases()).where(widget.person.canSee).toList();
-    final cs = await Store.i.cohorts();
+    final recs = await app.patients.all(widget.person);
+    final cs = await app.groups.all();
     final tipSeen = await Prefs.get('explore_tip_seen') == '1';
     st.all = recs;
     st.loaded = true;
@@ -294,9 +296,10 @@ class _FilterTab extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                 onPressed: () => st.set(Query.fromJson(s['rules'] as String)),
                 onDeleted: () async {
+                  final app = context.services;
                   final ok = await confirm(context, 'Delete “${s['name']}”?', 'Only the saved filter is deleted. No patient data changes.', 'Delete');
                   if (ok) {
-                    await Store.i.deleteCohort(s['id'] as String, person);
+                    await app.groups.delete(s['id'] as String, person);
                     onSavedChanged();
                   }
                 },
@@ -328,6 +331,7 @@ class _FilterTab extends StatelessWidget {
   }
 
   Future<void> _save(BuildContext context) async {
+    final app = context.services;
     final c = TextEditingController();
     final name = await showDialog<String>(
       context: context,
@@ -357,7 +361,7 @@ class _FilterTab extends StatelessWidget {
       ),
     );
     if (name == null || name.trim().isEmpty) return;
-    await Store.i.saveCohort(name, ExploreState.i.query.toJson(), person);
+    await app.groups.save(name, ExploreState.i.query.toJson(), person);
     onSavedChanged();
     if (context.mounted) toast(context, 'Saved “${name.trim()}”.');
   }
@@ -853,7 +857,7 @@ class _AnalyseTab extends StatefulWidget {
   State<_AnalyseTab> createState() => _AnalyseTabState();
 }
 
-class _AnalyseTabState extends State<_AnalyseTab> {
+class _AnalyseTabState extends State<_AnalyseTab> with UsesServices {
   final st = ExploreState.i;
 
   static const modes = [
@@ -1070,7 +1074,7 @@ class _AnalyseTabState extends State<_AnalyseTab> {
                     unit: await Prefs.get('unit_name') ?? '',
                     by: widget.person.name);
                 await shareBytes(bytes, 'CardioReg-${st.mode}-${isoDate(DateTime.now())}.pdf', a.table.title);
-                await Store.i.log(widget.person, 'analysis exported', null, '${a.table.title} · PDF');
+                await app.audit.add(widget.person, 'analysis exported', detail: '${a.table.title} · PDF');
               },
               icon: const Icon(Icons.picture_as_pdf_outlined),
               label: const Text('PDF report'),
@@ -1078,7 +1082,7 @@ class _AnalyseTabState extends State<_AnalyseTab> {
             OutlinedButton.icon(
               onPressed: () async {
                 await shareBytes(csvFile(a.table), 'CardioReg-${st.mode}-${isoDate(DateTime.now())}.csv', a.table.title);
-                await Store.i.log(widget.person, 'analysis exported', null, '${a.table.title} · CSV');
+                await app.audit.add(widget.person, 'analysis exported', detail: '${a.table.title} · CSV');
               },
               icon: const Icon(Icons.table_view_outlined),
               label: const Text('CSV'),
@@ -1131,7 +1135,7 @@ class _AnalyseTabState extends State<_AnalyseTab> {
       ..writeln()
       ..write(csv);
     await Clipboard.setData(ClipboardData(text: prompt.toString()));
-    await Store.i.log(widget.person, 'sent to Claude', null, '${questions[pick].$1} · ${recs.length} patients · anonymous');
+    await app.audit.add(widget.person, 'sent to Claude', detail: '${questions[pick].$1} · ${recs.length} patients · anonymous');
     if (!mounted) return;
     toast(context, 'Copied. In Claude, paste it into a new chat and send.');
     await launchUrl(Uri.parse('https://claude.ai/new'), mode: LaunchMode.externalApplication);

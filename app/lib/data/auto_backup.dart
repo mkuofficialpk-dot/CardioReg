@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'backup_codec.dart';
-import 'store.dart';
+import '../domain/repositories.dart';
+import 'prefs.dart';
 
 Future<Uint8List> _encodeJob((Map<String, Object?>, String) a) => BackupCodec.encode(a.$1, a.$2);
 
@@ -22,21 +23,24 @@ class AutoBackup extends ChangeNotifier {
 
   bool get on => uri != null;
 
-  Future<void> init() async {
+  late BackupRepository _data;
+
+  Future<void> init(BackupRepository data) async {
+    _data = data;
     uri = await Prefs.get('auto_backup_uri');
     name = await Prefs.get('auto_backup_name');
     error = await Prefs.get('auto_backup_error');
     last = await Prefs.lastBackup();
     dirty = await Prefs.get('backup_dirty') == '1';
-    Store.onChange = markDirty;
   }
+
+  /// The settings could not be read: say so instead of silently not backing up.
+  void startFailed() => error = 'Automatic backup could not start. Close CardioReg and open it again.';
 
   /// Called after every saved change. Waits for a quiet moment, then backs up.
   void markDirty() {
-    if (!dirty) {
-      dirty = true;
-      Prefs.set('backup_dirty', '1');
-    }
+    if (!dirty || running) Prefs.set('backup_dirty', '1');
+    dirty = true;
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 20), run);
   }
@@ -77,16 +81,16 @@ class AutoBackup extends ChangeNotifier {
     final pw = await Prefs.backupPassword();
     if (pw == null) return false;
     running = true;
+    dirty = false; // a change made while this runs sets it again, and is backed up next
     notifyListeners();
     try {
-      final snap = (jsonDecode(jsonEncode(await Store.i.snapshot())) as Map).cast<String, Object?>();
+      final snap = (jsonDecode(jsonEncode(await _data.snapshot())) as Map).cast<String, Object?>();
       final bytes = await compute(_encodeJob, (snap, pw));
       await _ch.invokeMethod('write', {'uri': uri, 'bytes': bytes});
       last = DateTime.now();
-      dirty = false;
       error = null;
       await Prefs.set('last_backup', last!.toIso8601String());
-      await Prefs.set('backup_dirty', null);
+      if (!dirty) await Prefs.set('backup_dirty', null);
       await Prefs.set('auto_backup_error', null);
     } on PlatformException catch (e) {
       error = 'Could not save to $name (${e.message ?? e.code}). Choose the location again.';
@@ -96,8 +100,20 @@ class AutoBackup extends ChangeNotifier {
       await Prefs.set('auto_backup_error', error);
     } finally {
       running = false;
+      if (error != null) {
+        dirty = true;
+      } else if (dirty) {
+        _timer?.cancel();
+        _timer = Timer(const Duration(seconds: 20), run);
+      }
       notifyListeners();
     }
     return error == null;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 }

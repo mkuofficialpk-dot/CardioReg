@@ -5,7 +5,10 @@
 import 'dart:io';
 
 
+import 'package:cardioreg/app/services.dart';
+import 'package:cardioreg/app/session.dart';
 import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:cardioreg/main.dart';
 import 'package:cardioreg/theme.dart';
@@ -64,20 +67,20 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'last_backup': DateTime.now().toIso8601String(), 'unit_name': 'Test Unit'});
     final store = (await t.runAsync(() async {
       final s = Store.on(await openPlain(sameIsolate: true));
-      Store.i = s;
       String ago(int days) => isoDate(DateTime.now().subtract(Duration(days: days)));
       await s.create(cabg(mrn: 'T-1', name: 'Test Overdue', surgery: ago(60)), boss);
       await s.create(cabg(mrn: 'T-2', name: 'Test Soon', surgery: ago(27), surgeon: registrar.name), boss);
       await s.create(cabg(mrn: 'T-3', name: 'Test Later', surgery: ago(10)), registrar);
       final check = await s.create({...cabg(mrn: 'T-4', name: 'Test Unchecked', surgery: ago(3))..remove('discharge_status')}, boss);
       check.unverified.add('age');
-      await s.save(check, boss, audit: false);
+      await s.save(check, boss);
       final bin = await s.create(cabg(mrn: 'T-5', name: 'Test Deleted'), boss);
       await s.delete(bin, boss);
       await s.saveCohort('Test group', '{"all":true,"rules":[]}', boss);
       return s;
     }))!;
-    await t.pumpWidget(MaterialApp(theme: _theme(), navigatorKey: navKey, home: Shell(person: person)));
+    await t.pumpWidget(AppScope(
+        services: AppServices.local(store), child: MaterialApp(theme: _theme(), navigatorKey: navKey, home: Shell(person: person))));
     await settle(t);
     words.writeln('######## $name');
     return store;
