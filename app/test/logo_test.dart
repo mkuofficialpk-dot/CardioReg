@@ -1,3 +1,4 @@
+import 'package:cardioreg/screens/lock.dart';
 import 'package:cardioreg/widgets/common.dart';
 import 'package:cardioreg/widgets/launch.dart';
 import 'package:cardioreg/widgets/logo.dart';
@@ -34,5 +35,19 @@ void main() {
   testWidgets('with animations turned off the app opens at once', (t) async {
     await t.pumpWidget(_launch(reduceMotion: true));
     expect(find.text('app'), findsOneWidget);
+  });
+
+  testWidgets('the PIN pad shows the fingerprint key only when it is turned on', (t) async {
+    final keys = <String>[];
+    var finger = 0;
+    Widget pad(VoidCallback? f) => MaterialApp(home: Scaffold(body: PinPad(onKey: keys.add, onFingerprint: f)));
+    await t.pumpWidget(pad(null));
+    expect(find.byIcon(Icons.fingerprint), findsNothing);
+    await t.pumpWidget(pad(() => finger++));
+    await t.tap(find.byIcon(Icons.fingerprint));
+    await t.tap(find.text('0'));
+    await t.tap(find.byIcon(Icons.backspace_outlined));
+    expect(finger, 1);
+    expect(keys, ['0', 'del']);
   });
 }

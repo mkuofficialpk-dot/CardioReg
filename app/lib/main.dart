@@ -99,10 +99,13 @@ class CardioRegApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       navigatorKey: navKey,
-      builder: (context, child) => Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => Session.i.touch(),
-        child: child,
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: defaultSystemBars,
+        child: Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => Session.i.touch(),
+          child: child,
+        ),
       ),
       home: startupError != null
           ? _StartupError(startupError!)

@@ -139,18 +139,21 @@ class _LockScreenState extends State<LockScreen> {
     // tablet and above the sign-in on a phone.
     return Theme(
       data: brandTheme(Theme.of(context)),
-      child: Scaffold(
-        backgroundColor: C.surface,
-        body: SafeArea(
-          child: wide
-              ? Stack(children: [
-                  Positioned.fill(child: body),
-                  const Positioned(left: 40, top: 36, child: CardioRegWordmark(width: 176)),
-                ])
-              : Column(children: [
-                  const Padding(padding: EdgeInsets.only(top: 28, bottom: 4), child: CardioRegWordmark(width: 152)),
-                  Expanded(child: body),
-                ]),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: whiteSystemBars,
+        child: Scaffold(
+          backgroundColor: C.surface,
+          body: SafeArea(
+            child: wide
+                ? Stack(children: [
+                    Positioned.fill(child: body),
+                    const Positioned(left: 40, top: 36, child: CardioRegWordmark(width: 176)),
+                  ])
+                : Column(children: [
+                    const Padding(padding: EdgeInsets.only(top: 28, bottom: 4), child: CardioRegWordmark(width: 152)),
+                    Expanded(child: body),
+                  ]),
+          ),
         ),
       ),
     );
@@ -167,7 +170,7 @@ class _LockScreenState extends State<LockScreen> {
           const SizedBox(height: 24),
           Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
             for (var i = 0; i < list.length; i++)
-              _PersonTile(person: list[i], selected: i == who, onTap: () {
+              _PersonTile(person: list[i], selected: i == who, wide: list.length == 1, onTap: () {
                 setState(() {
                   who = i;
                   pin = '';
@@ -202,16 +205,7 @@ class _LockScreenState extends State<LockScreen> {
                   style: const TextStyle(color: C.red, fontSize: 14, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
             ),
           ),
-          PinPad(onKey: _press),
-          if (bioOn) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(shape: const StadiumBorder()),
-              onPressed: _bio,
-              icon: const Icon(Icons.fingerprint),
-              label: const Text('Use fingerprint'),
-            ),
-          ],
+          PinPad(onKey: _press, onFingerprint: bioOn ? _bio : null),
         ]),
       ),
     );
@@ -219,43 +213,48 @@ class _LockScreenState extends State<LockScreen> {
 }
 
 class PinPad extends StatelessWidget {
-  const PinPad({super.key, required this.onKey});
+  const PinPad({super.key, required this.onKey, this.onFingerprint});
   final ValueChanged<String> onKey;
+
+  /// Shows a fingerprint key beside the 0. Null when the person has not turned fingerprint on.
+  final VoidCallback? onFingerprint;
 
   @override
   Widget build(BuildContext context) {
-    Widget key(String label, String value, {String? semantics}) => Padding(
+    Widget key(VoidCallback onTap, Widget child, {String? semantics}) => Padding(
           padding: const EdgeInsets.all(6),
           child: Semantics(
-            label: semantics ?? label,
+            label: semantics,
             button: true,
+            onTap: onTap,
             excludeSemantics: true,
             child: Material(
               color: C.muted,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
-                onTap: () => onKey(value),
+                onTap: onTap,
                 child: SizedBox(
                   width: 76,
                   height: 64,
-                  child: Center(
-                    child: value == 'del'
-                        ? const Icon(Icons.backspace_outlined, color: C.ink)
-                        : Text(label, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)),
-                  ),
+                  child: Center(child: child),
                 ),
               ),
             ),
           ),
         );
+    Widget digit(String d) =>
+        key(() => onKey(d), Text(d, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)), semantics: d);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       for (final row in const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
-        Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) key(d, d)]),
+        Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) digit(d)]),
       Row(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(width: 88, height: 76),
-        key('0', '0'),
-        key('', 'del', semantics: 'Delete'),
+        if (onFingerprint != null)
+          key(onFingerprint!, const Icon(Icons.fingerprint, color: C.blue, size: 32), semantics: 'Use fingerprint')
+        else
+          const SizedBox(width: 88, height: 76),
+        digit('0'),
+        key(() => onKey('del'), const Icon(Icons.backspace_outlined, color: C.ink), semantics: 'Delete'),
       ]),
     ]);
   }
@@ -263,9 +262,12 @@ class PinPad extends StatelessWidget {
 
 /// One person to choose. The chosen one has a blue circle and the logo's blue line under the name.
 class _PersonTile extends StatelessWidget {
-  const _PersonTile({required this.person, required this.selected, required this.onTap});
+  const _PersonTile({required this.person, required this.selected, required this.wide, required this.onTap});
   final Person person;
   final bool selected;
+
+  /// The only person on this device: room for the name and role on one line each.
+  final bool wide;
   final VoidCallback onTap;
 
   @override
@@ -278,7 +280,7 @@ class _PersonTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Container(
-              width: 148,
+              width: wide ? 260 : 148,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
               child: Column(children: [
                 CircleAvatar(

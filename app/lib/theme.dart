@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Design tokens from the approved CardioReg design.
 class C {
@@ -113,3 +114,21 @@ ThemeData brandTheme(ThemeData t) {
     textButtonTheme: TextButtonThemeData(style: font(t.textButtonTheme.style)),
   );
 }
+
+/// Android's status and navigation bars on the white opening and sign-in screens.
+const whiteSystemBars = SystemUiOverlayStyle(
+  statusBarColor: Colors.transparent,
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: Colors.white,
+  systemNavigationBarIconBrightness: Brightness.dark,
+);
+
+/// The bars on every other screen: Flutter's own defaults, put back after sign-in.
+const defaultSystemBars = SystemUiOverlayStyle(
+  statusBarColor: Color(0x40000000),
+  statusBarIconBrightness: Brightness.dark,
+  statusBarBrightness: Brightness.light,
+  systemNavigationBarColor: Colors.black,
+  systemNavigationBarIconBrightness: Brightness.light,
+);
