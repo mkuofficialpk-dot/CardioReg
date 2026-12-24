@@ -68,9 +68,9 @@ as each role on phone and tablet, and can save every word shown, to compare befo
 | AI for reading | Keys, models, tests; consultant only | ✓ |
 | Explore | Filters, saved groups, tables, comparisons, outcomes, quality, anonymous question to Claude, PDF and CSV | ✓ |
 | Exports | Case log, dataset, columns, ICU; Excel, CSV, PDF; names hidden or shown | ✓ |
-| SYNTAX calculator | By lesion, saves into a record | |
+| SYNTAX calculator | By lesion, saves into a record | ✓ |
 | Settings | Backup, recently deleted, Claude Reader setup, team, security and audit log, ICU drugs, display, help, about | ✓ |
-| Case summary | PDF, print, share, names hidden | |
+| Case summary | PDF, print, share, names hidden | ✓ |
 
 ## Moving a screen
 

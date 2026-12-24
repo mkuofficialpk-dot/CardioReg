@@ -3,7 +3,6 @@ import 'package:cardioreg/data/filters.dart';
 import 'package:cardioreg/domain/domain.dart';
 import 'package:cardioreg/features/explore/explore_model.dart';
 import 'package:cardioreg/features/explore/explore_screen.dart';
-import 'package:cardioreg/fields.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';

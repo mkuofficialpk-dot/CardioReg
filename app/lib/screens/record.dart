@@ -16,11 +16,13 @@ import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart' show menuItem;
-import 'case_summary.dart';
 import 'icu_panel.dart';
+import '../features/case_summary/case_summary_model.dart';
+import '../features/case_summary/case_summary_screen.dart';
 import '../features/import_review/import_screen.dart';
+import '../features/syntax/syntax_model.dart';
+import '../features/syntax/syntax_screen.dart';
 import 'scan.dart';
-import 'syntax.dart';
 
 /// "62" → 62, "1.4" → 1.4, anything else stays as typed.
 Object numOrText(String v) {
@@ -201,7 +203,7 @@ class _RecordScreenState extends State<RecordScreen> with UsesServices {
     }
     if (!mounted) return;
     await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => CaseSummaryScreen(record: rec.copy(), person: widget.person)));
+        .push(MaterialPageRoute(builder: (_) => CaseSummaryScreen(model: CaseSummaryModel(rec.copy(), widget.person, app.audit))));
   }
 
   Future<void> _import({bool scan = false}) async {
@@ -268,15 +270,15 @@ class _RecordScreenState extends State<RecordScreen> with UsesServices {
   }
 
   Future<void> _openSyntax() async {
+    final model = SyntaxModel(record: rec);
     await Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => SyntaxScreen(
-        person: widget.person,
-        record: rec,
-        onSave: (score, json, leftDom, diffuse) {
-          _set('syntax', json);
-          _set('syntax_diffuse', diffuse == 0 ? null : diffuse);
-          _set('dominance', leftDom ? 'Left' : 'Right');
-          final Object v = score == score.roundToDouble() ? score.toInt() : score;
+        model: model,
+        onSave: (r) {
+          _set('syntax', r.lesions);
+          _set('syntax_diffuse', r.diffuse == 0 ? null : r.diffuse);
+          _set('dominance', r.leftDominant ? 'Left' : 'Right');
+          final Object v = r.score == r.score.roundToDouble() ? r.score.toInt() : r.score;
           _set('syntax_score', v);
           _ctrl('syntax_score').text = '$v';
         },

@@ -66,21 +66,21 @@ app/lib/
 ├── features/                    MOVED SCREENS, each with its view model
 │   ├── unlock/                  First set-up, person and PIN, fingerprint, the pause
 │   ├── patients/                The first tab: list, search with actions, filters
+│   ├── case_summary/            PDF for one patient
 │   ├── explore/                 Filters, saved groups, analysis, data quality
 │   ├── followups/               Who needs a review
 │   ├── exports/                 Files for logbooks and research
 │   ├── backup/                  Backup and restore
 │   ├── settings/                Team, security, display, help, audit log
 │   ├── new_patient/             MR number check, procedure, how to fill the record
+│   ├── syntax/                  SYNTAX score by lesion
 │   └── import_review/           Last check of values from a file
 │
 ├── screens/                     USER INTERFACE, not moved yet
 │   ├── record.dart              The patient record form
 │   ├── icu_panel.dart           ICU grid and chart
-│   ├── syntax.dart              SYNTAX calculator
 │   ├── scan.dart                Printed-form scanning
-│   ├── share_inbox.dart         Text shared from another app
-│   └── case_summary.dart        PDF for one patient
+│   └── share_inbox.dart         Text shared from another app
 │
 ├── widgets/                     SHARED COMPONENTS
 │   ├── common.dart              Navigation rail, panels, chips, sheets

@@ -12,10 +12,11 @@ import 'features/explore/explore_screen.dart';
 import 'features/patients/patients_model.dart';
 import 'features/patients/patients_screen.dart';
 import 'features/settings/settings_screen.dart';
+import 'features/syntax/syntax_model.dart';
+import 'features/syntax/syntax_screen.dart';
 import 'features/unlock/start_problem_screen.dart';
 import 'features/unlock/unlock_screen.dart';
 import 'screens/share_inbox.dart';
-import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart' show isPhone;
 import 'widgets/floating_dock.dart';
@@ -90,6 +91,7 @@ class _ShellState extends State<Shell> with UsesServices {
 
   /// The group found in Explore stays while switching tabs.
   late final explore = ExploreModel(app.patients, app.groups, app.audit, widget.person);
+  late final syntax = SyntaxModel();
 
   @override
   void initState() {
@@ -105,6 +107,7 @@ class _ShellState extends State<Shell> with UsesServices {
     DockPrefs.keepOpen.removeListener(_keepOpenChanged);
     patients.dispose();
     explore.dispose();
+    syntax.dispose();
     super.dispose();
   }
 
@@ -129,7 +132,7 @@ class _ShellState extends State<Shell> with UsesServices {
     final page = switch (index) {
       0 => PatientsScreen(person: widget.person, model: patients, compact: mini, onSettings: () => _select(3)),
       1 => ExploreScreen(person: widget.person, model: explore),
-      2 => SyntaxScreen(person: widget.person),
+      2 => SyntaxScreen(model: syntax),
       _ => SettingsScreen(person: widget.person),
     };
     if (isPhone(context)) {

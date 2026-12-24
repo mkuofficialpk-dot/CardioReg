@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/analysis.dart';
 import '../../data/reports.dart' show Table2;
-import '../../data/stats.dart' show fmt;
 import '../../theme.dart';
 
 /// What was seen, beside [C.blue] for what was expected.
@@ -87,7 +86,7 @@ class RatesChart extends StatelessWidget {
       ]),
       ExcludeSemantics(
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          for (var i = 0; i <= 4; i++) Text('${(top * i / 4).round()}%', style: const TextStyle(fontSize: 12, color: C.ink4)),
+          for (var i = 0; i <= 4; i++) Text('${(top * i / 4).toStringAsFixed(top == 10 && i.isOdd ? 1 : 0)}%', style: const TextStyle(fontSize: 12, color: C.ink4)),
         ]),
       ),
     ]);

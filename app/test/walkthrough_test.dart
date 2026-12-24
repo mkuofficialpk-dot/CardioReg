@@ -223,6 +223,8 @@ void main() {
         await tap(t, find.byTooltip('Back'));
         await tap(t, find.text('Test group'));
         note(t, 'explore, a saved group');
+        await tab('Scores');
+        note(t, 'syntax calculator');
         await tab('Settings');
         for (final x in ['Backup and restore', 'Recently deleted', 'Claude Reader setup', 'Team', 'Security and audit log', 'ICU drugs', 'Help', 'Storage and about']) {
           await tap(t, find.text(x));
