@@ -51,7 +51,7 @@ const guides = <Guide>[
   (
     title: 'Find a group of patients',
     steps: [
-      'Explore › Filter. Tap a quick filter, or Add filter for any field.',
+      'Open Explore. Tap a quick filter, or Add filter for any field.',
       'The count changes at once. Combine filters, or use Match any for “either”.',
       'Save group keeps the rule. New matching patients join by themselves.',
     ]
@@ -61,13 +61,21 @@ const guides = <Guide>[
     steps: [
       'Explore › Analyse. Describe gives a Table 1. Compare splits by any field and picks the right test.',
       'Outcomes shows rates with 95% confidence intervals. Trends and Risk check show charts.',
-      'Share the result as a PDF report or CSV, or copy it. Ask Claude sends the data without names.',
+      'Share the result as a PDF report or CSV, or copy it. Ask Claude about this group copies the data without names.',
+    ]
+  ),
+  (
+    title: 'Work out a SYNTAX score',
+    steps: [
+      'Scores is a quick calculator. For a patient, open the record › ⋮ › SYNTAX calculator.',
+      'New lesion: tap every segment the lesion crosses, then add what else it has.',
+      'Save to record writes the score, the dominance and every lesion.',
     ]
   ),
   (
     title: 'Give evidence or data to someone',
     steps: [
-      'Patients › Export, or Explore › Export for a filtered group.',
+      'Patients › Export, or Explore › Analyse › Share for a filtered group.',
       'Choose a case log for evidence, the full dataset for research, or your own columns.',
       'Turn on Hide names before you share outside the team.',
     ]
