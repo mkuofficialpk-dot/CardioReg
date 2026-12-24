@@ -74,7 +74,7 @@ The steps use one example: **a creatinine result of 1.4 mg/dL** for a made-up pa
 The app loads the definitions of all 233 fields, opens the database, prepares automatic backup and applies the screenshot
 setting. If any of this fails, it shows an error page and does not open the records.
 
-**Source [1]:** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+**Source [1]:** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 
 ### Step 2. The encrypted database opens
 
@@ -216,7 +216,7 @@ as Google Drive or the tablet's own storage. After that, steps 12 to 14 run with
 After a change, the app waits 20 seconds. Each new change restarts the wait, so the app does not back up after every
 keystroke. It also starts a backup when the user leaves the app.
 
-**Source [12]:** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L35-L41) · [`main.dart` leaving the app](../app/lib/main.dart#L56-L58)
+**Source [12]:** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L35-L41) · [`main.dart` leaving the app](../app/lib/main.dart#L57-L59)
 
 ### Step 13. The database is copied and encrypted
 

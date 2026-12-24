@@ -1,27 +1,52 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'logo_word.dart';
+
+/// Colours of the logo on one kind of background.
+class LogoColors {
+  const LogoColors._(this.needle, this.line);
+  final Color needle, line;
+
+  /// Navy and blue, for white and light backgrounds.
+  static const light = LogoColors._(C.nav, C.blue);
+
+  /// White and a brighter blue (4.4 : 1 on navy), for the navy side menu and sign-in panel.
+  static const dark = LogoColors._(Colors.white, Color(0xFF4B7BFF));
+}
 
 /// The CardioReg mark: a C drawn as a curved surgical needle, then one line of the register.
 /// The same shape as branding/mark.svg and the Android app icon; change all of them together.
 class CardioRegMark extends StatelessWidget {
-  /// Navy and blue: put it on a white or light background.
-  const CardioRegMark({super.key, required this.size});
+  const CardioRegMark({super.key, required this.size, this.colors = LogoColors.light});
 
   final double size;
+  final LogoColors colors;
 
   @override
   Widget build(BuildContext context) => Semantics(
         label: 'CardioReg',
         image: true,
-        child: CustomPaint(size: Size.square(size), painter: const _MarkPainter()),
+        child: CustomPaint(size: Size.square(size), painter: _MarkPainter(colors)),
       );
 }
 
 class _MarkPainter extends CustomPainter {
-  const _MarkPainter();
+  const _MarkPainter(this.colors);
+  final LogoColors colors;
 
-  // Drawn on a 100 x 100 grid.
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 100, size.height / 100);
+    CardioRegLogo.paintMark(canvas, colors);
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) => old.colors != colors;
+}
+
+/// Shapes of the full logo, mark then word, on one grid: the mark is 100 x 100 and the word follows it.
+abstract final class CardioRegLogo {
   static final _needle = Path()
     ..moveTo(78.52, 25.37)
     ..cubicTo(70.21, 14.74, 56.24, 8.81, 42.82, 10.22)
@@ -34,15 +59,24 @@ class _MarkPainter extends CustomPainter {
     ..cubicTo(23.28, 27.17, 32.18, 18.71, 43.45, 16.19)
     ..cubicTo(54.72, 13.66, 68.00, 17.32, 76.94, 26.60)
     ..close();
-  static const _line = Rect.fromLTRB(53, 72, 92, 90);
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 100, size.height / 100);
-    canvas.drawPath(_needle, Paint()..color = C.nav);
-    canvas.drawRect(_line, Paint()..color = C.blue);
+  /// Edges of the drawn shapes: the needle's left side, the end of the line, and the end of the word.
+  static const left = 7.0, lineEnd = 92.0;
+  static final double right = cardioRegWord.getBounds().right;
+
+  /// Draws the mark. [lineTo] stretches the blue line, for the sign-in panel.
+  static void paintMark(Canvas canvas, LogoColors colors, {double lineTo = lineEnd}) {
+    canvas.drawPath(_needle, Paint()..color = colors.needle);
+    canvas.drawRect(Rect.fromLTRB(53, 72, lineTo, 90), Paint()..color = colors.line);
   }
 
-  @override
-  bool shouldRepaint(_MarkPainter old) => false;
+  /// Draws the word. With [shown] below 1 it is still sliding out from behind the blue line.
+  static void paintWord(Canvas canvas, LogoColors colors, {double shown = 1}) {
+    if (shown <= 0) return;
+    canvas.save();
+    canvas.clipRect(Rect.fromLTRB(lineEnd + 4, -20, right + 10, 120));
+    canvas.translate((shown - 1) * (right - lineEnd), 0);
+    canvas.drawPath(cardioRegWord, Paint()..color = colors.needle);
+    canvas.restore();
+  }
 }

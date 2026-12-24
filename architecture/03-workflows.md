@@ -78,7 +78,7 @@ sequenceDiagram
 
 **Sources**
 
-- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 - **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
 - **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319)
 - **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L72-L77)

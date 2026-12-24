@@ -290,45 +290,60 @@ class _PersonTile extends StatelessWidget {
       );
 }
 
+/// Tablet: the navy panel beside the sign-in. The logo's blue line runs on to the edge, towards the PIN.
 class _Brand extends StatelessWidget {
   const _Brand();
+  static const _width = 420.0, _inset = 48.0;
+
   @override
   Widget build(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
-    if (w < 900) return const SizedBox.shrink();
-    Widget line(IconData i, String t) => Padding(
-          padding: const EdgeInsets.only(top: 14),
-          child: Row(children: [
-            Icon(i, color: C.navInk, size: 20),
-            const SizedBox(width: 10),
-            Text(t, style: const TextStyle(color: C.navInk, fontSize: 15)),
-          ]),
-        );
+    final screen = MediaQuery.sizeOf(context);
+    if (screen.width < 900) return const SizedBox.shrink();
+    // The mark takes about a third of the height, so the text below always fits.
+    final mark = (screen.height * .42).clamp(180.0, 330.0);
     return Container(
-      width: 420,
+      width: _width,
       color: C.nav,
-      padding: const EdgeInsets.fromLTRB(48, 56, 48, 48),
+      padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 64,
-          height: 64,
-          decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(18)),
-          alignment: Alignment.center,
-          child: const CardioRegMark(size: 46),
+        Semantics(
+          label: 'CardioReg',
+          image: true,
+          child: CustomPaint(size: Size(_width, mark), painter: const _BrandPainter(_inset)),
         ),
-        const SizedBox(height: 20),
-        const Text('CardioReg',
-            style: TextStyle(color: Colors.white, fontSize: 36, fontWeight: FontWeight.w700, letterSpacing: -0.5)),
-        const SizedBox(height: 10),
-        const Text('Cardiac surgery registry for patient records and research.',
-            style: TextStyle(color: C.navInk, fontSize: 17, height: 1.5)),
         const Spacer(),
-        line(Icons.lock_outline, 'Encrypted on this tablet'),
-        line(Icons.timer_outlined, 'Locks itself after 2 minutes idle'),
-        line(Icons.wifi_off_outlined, 'Works without internet'),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: _inset),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('CardioReg',
+                style: TextStyle(color: Colors.white, fontSize: 40, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1)),
+            SizedBox(height: 12),
+            Text('Cardiac surgery registry for patient records and research.',
+                style: TextStyle(color: Colors.white, fontSize: 17, height: 1.5)),
+            SizedBox(height: 24),
+            Text('Encrypted on this tablet. Locks itself after 2 minutes idle. Works without internet.',
+                style: TextStyle(color: C.navInk, fontSize: 14, height: 1.5)),
+          ]),
+        ),
       ]),
     );
   }
+}
+
+class _BrandPainter extends CustomPainter {
+  const _BrandPainter(this.inset);
+  final double inset;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.height / 100;
+    canvas.translate(inset - CardioRegLogo.left * scale, 0);
+    canvas.scale(scale);
+    CardioRegLogo.paintMark(canvas, LogoColors.dark, lineTo: CardioRegLogo.left + (size.width - inset) / scale);
+  }
+
+  @override
+  bool shouldRepaint(_BrandPainter old) => old.inset != inset;
 }
 
 /// First launch: create the consultant's account.

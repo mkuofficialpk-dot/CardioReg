@@ -16,6 +16,7 @@ import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/floating_dock.dart';
+import 'widgets/launch.dart';
 
 final navKey = GlobalKey<NavigatorState>();
 
@@ -105,9 +106,11 @@ class CardioRegApp extends StatelessWidget {
       ),
       home: startupError != null
           ? _StartupError(startupError!)
-          : ListenableBuilder(
-              listenable: Session.i,
-              builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
+          : LaunchGate(
+              child: ListenableBuilder(
+                listenable: Session.i,
+                builder: (context, _) => Session.i.person == null ? const LockScreen() : Shell(person: Session.i.person!),
+              ),
             ),
     );
   }
