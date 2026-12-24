@@ -1,4 +1,5 @@
-import 'package:cardioreg/widgets/common.dart';
+import 'package:cardioreg/domain/domain.dart';
+import 'package:cardioreg/widgets/floating_dock.dart';
 import 'package:cardioreg/widgets/launch.dart';
 import 'package:cardioreg/widgets/logo.dart';
 import 'package:flutter/material.dart';
@@ -12,9 +13,9 @@ Widget _launch({bool reduceMotion = false}) => MaterialApp(
     );
 
 void main() {
-  testWidgets('the navigation rail shows the CardioReg mark with a spoken name', (t) async {
+  testWidgets('the tablet’s tabs show the CardioReg mark with a spoken name', (t) async {
     final semantics = t.ensureSemantics();
-    await t.pumpWidget(MaterialApp(home: Scaffold(body: NavRail(index: 0, onSelect: (_) {}))));
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: SideDock(index: 0, onSelect: (_) {}, person: const Person('p', 'Dr. Test One', Roles.consultant), onLock: () {}))));
     expect(find.byType(CardioRegMark), findsOneWidget);
     expect(find.bySemanticsLabel('CardioReg'), findsOneWidget);
     semantics.dispose();

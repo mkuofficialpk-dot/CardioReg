@@ -143,11 +143,14 @@ class KitSheetTitle extends StatelessWidget {
 
 /// The secondary button: same shape, soft blue. [small] sits in a row, [slim] stands beside others at the bottom.
 class SoftButton extends StatelessWidget {
-  const SoftButton({super.key, required this.label, required this.onPressed, this.icon, this.small = false, this.slim = false, this.ink = C.tonalInk});
+  const SoftButton({super.key, required this.label, required this.onPressed, this.icon, this.small = false, this.slim = false, this.side, this.ink = C.tonalInk});
   final String label;
   final IconData? icon;
   final VoidCallback? onPressed;
   final bool small, slim;
+
+  /// Room left and right of the words, when not the usual.
+  final double? side;
 
   /// Red for deleting.
   final Color ink;
@@ -160,7 +163,7 @@ class SoftButton extends StatelessWidget {
       // Small ones look small but still take a 48 dp tap.
       minimumSize: Size(64, small ? 40 : (slim ? 48 : 54)),
       tapTargetSize: MaterialTapTargetSize.padded,
-      padding: EdgeInsets.symmetric(horizontal: small ? 18 : (slim ? 8 : 22)),
+      padding: EdgeInsets.symmetric(horizontal: side ?? (small ? 18 : (slim ? 8 : 22))),
       iconSize: 20,
       textStyle: small || slim ? Theme.of(context).filledButtonTheme.style?.textStyle?.resolve({})?.copyWith(fontSize: 15) : null,
     );
@@ -387,11 +390,14 @@ class KitNote extends StatelessWidget {
 
 /// Amber box: something to decide or to be careful about. Red when going on could harm ([danger]).
 class KitCaution extends StatelessWidget {
-  const KitCaution({super.key, this.title, required this.text, this.action, this.danger = false});
+  const KitCaution({super.key, this.title, required this.text, this.action, this.danger = false, this.beside = false});
   final String? title;
   final String text;
   final Widget? action;
   final bool danger;
+
+  /// The action stands to the right of the words, on a wide screen.
+  final bool beside;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -403,10 +409,15 @@ class KitCaution extends StatelessWidget {
             borderRadius: BorderRadius.circular(14)),
         child: DefaultTextStyle.merge(
           style: TextStyle(fontSize: 14.5, height: 1.5, color: danger ? const Color(0xFF7A271A) : const Color(0xFF7A2E0E)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (title != null) Text(title!, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text(text),
-            if (action != null) Padding(padding: const EdgeInsets.only(top: 12), child: action),
+          child: Row(spacing: 14, children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (title != null) Text(title!, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(text),
+                if (action != null && !beside) Padding(padding: const EdgeInsets.only(top: 12), child: action),
+              ]),
+            ),
+            if (action != null && beside) action!,
           ]),
         ),
       );
@@ -431,8 +442,11 @@ class KitFieldError extends StatelessWidget {
 
 /// A long list as one white surface, built only as far as it is scrolled.
 class KitSliverGroup extends StatelessWidget {
-  const KitSliverGroup({super.key, required this.count, required this.row});
+  const KitSliverGroup({super.key, required this.count, required this.row, this.joined = false});
   final int count;
+
+  /// Continues a white heading above it, so the first row has no round corners.
+  final bool joined;
   final IndexedWidgetBuilder row;
 
   @override
@@ -442,9 +456,9 @@ class KitSliverGroup extends StatelessWidget {
           const r = Radius.circular(18);
           return Material(
             color: C.surface,
-            borderRadius: BorderRadius.vertical(top: i == 0 ? r : Radius.zero, bottom: i == count - 1 ? r : Radius.zero),
+            borderRadius: BorderRadius.vertical(top: i == 0 && !joined ? r : Radius.zero, bottom: i == count - 1 ? r : Radius.zero),
             clipBehavior: Clip.antiAlias,
-            child: Column(children: [if (i > 0) const Divider(height: 1, thickness: 1, color: C.divider), row(context, i)]),
+            child: Column(children: [if (i > 0 || joined) const Divider(height: 1, thickness: 1, color: C.divider), row(context, i)]),
           );
         },
       );

@@ -65,13 +65,13 @@ app/lib/
 │
 ├── features/                    MOVED SCREENS, each with its view model
 │   ├── unlock/                  First set-up, person and PIN, fingerprint, the pause
+│   ├── patients/                The first tab: list, search with actions, filters
 │   ├── followups/               Who needs a review
 │   ├── exports/                 Files for logbooks and research
 │   ├── new_patient/             MR number check, procedure, how to fill the record
 │   └── import_review/           Last check of values from a file
 │
 ├── screens/                     USER INTERFACE, not moved yet
-│   ├── home.dart                Patient list, search, shortcuts
 │   ├── record.dart              The patient record form
 │   ├── icu_panel.dart           ICU grid and chart
 │   ├── syntax.dart              SYNTAX calculator

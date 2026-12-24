@@ -131,7 +131,7 @@ void main() {
         await settle(t);
 
         // Follow-ups.
-        await tap(t, find.text('Follow-ups'));
+        await tap(t, phone ? find.byTooltip(RegExp('^Follow-ups')) : find.text('Follow-ups'));
         note(t, 'follow-ups');
         if (person != registrar) expect(find.text('Test Overdue'), findsOneWidget);
         await tap(t, find.textContaining('This week'));
@@ -146,7 +146,7 @@ void main() {
         await back(t);
 
         // Exports.
-        await tap(t, find.text('Export'));
+        await tap(t, phone ? find.byTooltip('Export') : find.text('Export'));
         note(t, 'exports');
         await back(t);
 

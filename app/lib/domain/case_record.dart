@@ -55,7 +55,7 @@ class CaseRecord {
   }
 
   String get statusLabel => switch (status) {
-        CaseStatus.check => '${unverified.length} ${unverified.length == 1 ? 'value' : 'values'} to check',
+        CaseStatus.check => '${unverified.length} to check',
         CaseStatus.draft => 'Draft',
         CaseStatus.followup => 'Follow-up due',
         CaseStatus.complete => 'Complete',

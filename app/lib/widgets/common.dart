@@ -2,95 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../domain/domain.dart';
 import '../theme.dart';
-import 'logo.dart';
 
 /// Phones and narrow windows get the stacked layout.
 bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 700;
-
-/// Left navigation rail shared by the main screens.
-class NavRail extends StatelessWidget {
-  const NavRail({super.key, required this.index, required this.onSelect});
-  final int index;
-  final ValueChanged<int> onSelect;
-
-  static const items = [
-    (Icons.people_alt_outlined, 'Patients'),
-    (Icons.manage_search, 'Explore'),
-    (Icons.calculate_outlined, 'Scores'),
-    (Icons.settings_outlined, 'Settings'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 96,
-      color: C.nav,
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Column(children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 4, bottom: 28),
-          child: CardioRegMark(size: 48, colors: LogoColors.dark),
-        ),
-        for (var i = 0; i < items.length; i++) ...[
-          if (i == items.length - 1) const Spacer(),
-          _NavItem(icon: items[i].$1, label: items[i].$2, active: i == index, onTap: () => onSelect(i)),
-          const SizedBox(height: 6),
-        ],
-      ]),
-    );
-  }
-}
-
-/// One section in the side menu. The open one is white with the logo's blue line under it.
-class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.active, required this.onTap});
-  final IconData icon;
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = active ? Colors.white : C.navInk;
-    final move = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220);
-    return Semantics(
-      selected: active,
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: onTap,
-          child: SizedBox(
-            width: 80,
-            height: 72,
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, color: color, size: 24),
-              const SizedBox(height: 6),
-              Text(label,
-                  style: TextStyle(
-                      fontFamily: brandFont,
-                      color: color,
-                      fontSize: 13,
-                      height: 1.2,
-                      fontWeight: active ? FontWeight.w600 : FontWeight.w500)),
-              const SizedBox(height: 6),
-              AnimatedContainer(
-                duration: move,
-                curve: Curves.easeOutCubic,
-                width: active ? 24 : 0,
-                height: 4,
-                color: LogoColors.dark.line,
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 /// iOS-style segmented control with 48 dp segments. Tapping the selected value again clears it when [clearable].
 class Segmented extends StatelessWidget {
