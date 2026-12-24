@@ -15,7 +15,7 @@ CardioReg/
 │   ├── test/                    Automated tests
 │   ├── assets/
 │   │   ├── fields.json          Definition of all 233 registry fields
-│   │   └── fonts/               Fonts used in PDF reports
+│   │   └── fonts/               Fonts for PDF reports, and the logo's font
 │   ├── android_overrides/       Android code, app icon and splash screen applied at build time
 │   ├── branding/                Logo files (SVG)
 │   ├── signing/                 App signing key (keep the repository private)

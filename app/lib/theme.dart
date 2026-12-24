@@ -98,3 +98,18 @@ ThemeData buildTheme() {
     ),
   );
 }
+
+/// The logo's typeface, used where the logo is: the sign-in screen and the side menu.
+const brandFont = 'Archivo';
+
+/// The app's theme with every text and button in [brandFont].
+ThemeData brandTheme(ThemeData t) {
+  ButtonStyle? font(ButtonStyle? s) =>
+      s?.copyWith(textStyle: WidgetStatePropertyAll(s.textStyle?.resolve({})?.copyWith(fontFamily: brandFont)));
+  return t.copyWith(
+    textTheme: t.textTheme.apply(fontFamily: brandFont, letterSpacingFactor: 0),
+    filledButtonTheme: FilledButtonThemeData(style: font(t.filledButtonTheme.style)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: font(t.outlinedButtonTheme.style)),
+    textButtonTheme: TextButtonThemeData(style: font(t.textButtonTheme.style)),
+  );
+}

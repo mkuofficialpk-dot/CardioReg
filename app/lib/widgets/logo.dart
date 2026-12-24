@@ -11,7 +11,7 @@ class LogoColors {
   /// Navy and blue, for white and light backgrounds.
   static const light = LogoColors._(C.nav, C.blue);
 
-  /// White and a brighter blue (4.4 : 1 on navy), for the navy side menu and sign-in panel.
+  /// White and a brighter blue (4.4 : 1 on navy), for the navy side menu.
   static const dark = LogoColors._(Colors.white, Color(0xFF4B7BFF));
 }
 
@@ -45,6 +45,37 @@ class _MarkPainter extends CustomPainter {
   bool shouldRepaint(_MarkPainter old) => old.colors != colors;
 }
 
+/// The full logo, mark then name, [width] wide.
+class CardioRegWordmark extends StatelessWidget {
+  const CardioRegWordmark({super.key, required this.width});
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'CardioReg',
+        image: true,
+        child: CustomPaint(
+          size: Size(width, width * CardioRegLogo.height / (CardioRegLogo.right - CardioRegLogo.left)),
+          painter: const _WordmarkPainter(),
+        ),
+      );
+}
+
+class _WordmarkPainter extends CustomPainter {
+  const _WordmarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.height / CardioRegLogo.height);
+    canvas.translate(-CardioRegLogo.left, -CardioRegLogo.top);
+    CardioRegLogo.paintMark(canvas, LogoColors.light);
+    CardioRegLogo.paintWord(canvas, LogoColors.light);
+  }
+
+  @override
+  bool shouldRepaint(_WordmarkPainter old) => false;
+}
+
 /// Shapes of the full logo, mark then word, on one grid: the mark is 100 x 100 and the word follows it.
 abstract final class CardioRegLogo {
   static final _needle = Path()
@@ -60,14 +91,13 @@ abstract final class CardioRegLogo {
     ..cubicTo(54.72, 13.66, 68.00, 17.32, 76.94, 26.60)
     ..close();
 
-  /// Edges of the drawn shapes: the needle's left side, the end of the line, and the end of the word.
-  static const left = 7.0, lineEnd = 92.0;
+  /// Edges of the drawn shapes: the needle's left side and top, the mark's height, the end of the line and of the word.
+  static const left = 7.0, top = 10.0, height = 80.0, lineEnd = 92.0;
   static final double right = cardioRegWord.getBounds().right;
 
-  /// Draws the mark. [lineTo] stretches the blue line, for the sign-in panel.
-  static void paintMark(Canvas canvas, LogoColors colors, {double lineTo = lineEnd}) {
+  static void paintMark(Canvas canvas, LogoColors colors) {
     canvas.drawPath(_needle, Paint()..color = colors.needle);
-    canvas.drawRect(Rect.fromLTRB(53, 72, lineTo, 90), Paint()..color = colors.line);
+    canvas.drawRect(const Rect.fromLTRB(53, 72, lineEnd, 90), Paint()..color = colors.line);
   }
 
   /// Draws the word. With [shown] below 1 it is still sliding out from behind the blue line.

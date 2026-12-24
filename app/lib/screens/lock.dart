@@ -5,6 +5,7 @@ import '../data/biometric.dart';
 import '../data/store.dart';
 import '../main.dart';
 import '../theme.dart';
+import '../widgets/common.dart' show isPhone;
 import '../widgets/logo.dart';
 import 'backup.dart';
 
@@ -128,19 +129,30 @@ class _LockScreenState extends State<LockScreen> {
   @override
   Widget build(BuildContext context) {
     final list = people;
-    return Scaffold(
-      body: Row(children: [
-        const _Brand(),
-        Expanded(
-          child: SafeArea(
-            child: list == null
-                ? const Center(child: CircularProgressIndicator())
-                : list.isEmpty
-                    ? _FirstRun(onDone: _load)
-                    : _unlock(list),
-          ),
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    final body = list == null
+        ? const Center(child: CircularProgressIndicator())
+        : list.isEmpty
+            ? _FirstRun(onDone: _load)
+            : _unlock(list);
+    // White like the splash screen, so the opening animation runs straight into it. The logo sits in the corner on a
+    // tablet and above the sign-in on a phone.
+    return Theme(
+      data: brandTheme(Theme.of(context)),
+      child: Scaffold(
+        backgroundColor: C.surface,
+        body: SafeArea(
+          child: wide
+              ? Stack(children: [
+                  Positioned.fill(child: body),
+                  const Positioned(left: 40, top: 36, child: CardioRegWordmark(width: 176)),
+                ])
+              : Column(children: [
+                  const Padding(padding: EdgeInsets.only(top: 28, bottom: 4), child: CardioRegWordmark(width: 152)),
+                  Expanded(child: body),
+                ]),
         ),
-      ]),
+      ),
     );
   }
 
@@ -148,11 +160,12 @@ class _LockScreenState extends State<LockScreen> {
     final p = list[who.clamp(0, list.length - 1)];
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
+        padding: EdgeInsets.all(isPhone(context) ? 16 : 32),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Who is using CardioReg?', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+          const Text('Who is signing in?',
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.4)),
           const SizedBox(height: 24),
-          Wrap(spacing: 14, runSpacing: 14, alignment: WrapAlignment.center, children: [
+          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
             for (var i = 0; i < list.length; i++)
               _PersonTile(person: list[i], selected: i == who, onTap: () {
                 setState(() {
@@ -218,8 +231,8 @@ class PinPad extends StatelessWidget {
             button: true,
             excludeSemantics: true,
             child: Material(
-              color: C.surface,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: const BorderSide(color: C.border)),
+              color: C.muted,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => onKey(value),
@@ -248,6 +261,7 @@ class PinPad extends StatelessWidget {
   }
 }
 
+/// One person to choose. The chosen one has a blue circle and the logo's blue line under the name.
 class _PersonTile extends StatelessWidget {
   const _PersonTile({required this.person, required this.selected, required this.onTap});
   final Person person;
@@ -259,91 +273,38 @@ class _PersonTile extends StatelessWidget {
         selected: selected,
         button: true,
         child: Material(
-          color: selected ? C.blueSoft : C.surface,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: selected ? C.blue : C.borderStrong, width: selected ? 2 : 1)),
+          color: Colors.transparent,
           child: InkWell(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Container(
-              width: 168,
-              padding: const EdgeInsets.all(16),
+              width: 148,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
               child: Column(children: [
                 CircleAvatar(
                   radius: 28,
                   backgroundColor: selected ? C.blue : C.muted,
                   child: Text(person.initials,
                       style: TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.w700, color: selected ? Colors.white : C.ink2)),
+                          fontFamily: brandFont,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: selected ? Colors.white : C.ink2)),
                 ),
                 const SizedBox(height: 10),
                 Text(person.name,
-                    textAlign: TextAlign.center, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? C.ink : C.ink3)),
                 const SizedBox(height: 2),
                 Text(person.role,
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: C.ink3)),
+                const SizedBox(height: 8),
+                Container(width: 24, height: 4, color: selected ? C.blue : Colors.transparent),
               ]),
             ),
           ),
         ),
       );
-}
-
-/// Tablet: the navy panel beside the sign-in. The logo's blue line runs on to the edge, towards the PIN.
-class _Brand extends StatelessWidget {
-  const _Brand();
-  static const _width = 420.0, _inset = 48.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final screen = MediaQuery.sizeOf(context);
-    if (screen.width < 900) return const SizedBox.shrink();
-    // The mark takes about a third of the height, so the text below always fits.
-    final mark = (screen.height * .42).clamp(180.0, 330.0);
-    return Container(
-      width: _width,
-      color: C.nav,
-      padding: const EdgeInsets.symmetric(vertical: 48),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Semantics(
-          label: 'CardioReg',
-          image: true,
-          child: CustomPaint(size: Size(_width, mark), painter: const _BrandPainter(_inset)),
-        ),
-        const Spacer(),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: _inset),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('CardioReg',
-                style: TextStyle(color: Colors.white, fontSize: 40, height: 1.1, fontWeight: FontWeight.w700, letterSpacing: -1)),
-            SizedBox(height: 12),
-            Text('Cardiac surgery registry for patient records and research.',
-                style: TextStyle(color: Colors.white, fontSize: 17, height: 1.5)),
-            SizedBox(height: 24),
-            Text('Encrypted on this tablet. Locks itself after 2 minutes idle. Works without internet.',
-                style: TextStyle(color: C.navInk, fontSize: 14, height: 1.5)),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-class _BrandPainter extends CustomPainter {
-  const _BrandPainter(this.inset);
-  final double inset;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.height / 100;
-    canvas.translate(inset - CardioRegLogo.left * scale, 0);
-    canvas.scale(scale);
-    CardioRegLogo.paintMark(canvas, LogoColors.dark, lineTo: CardioRegLogo.left + (size.width - inset) / scale);
-  }
-
-  @override
-  bool shouldRepaint(_BrandPainter old) => old.inset != inset;
 }
 
 /// First launch: create the consultant's account.
@@ -401,7 +362,7 @@ class _FirstRunState extends State<_FirstRun> {
         child: SizedBox(
           width: 460,
           child: Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
-            const Text('Set up CardioReg', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700)),
+            const Text('Set up CardioReg', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.4)),
             const SizedBox(height: 8),
             const Text('You will be the consultant with full access. You can add your team later in Settings.',
                 textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: C.ink3, height: 1.45)),

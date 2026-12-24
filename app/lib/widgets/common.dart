@@ -28,8 +28,8 @@ class NavRail extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 20),
       child: Column(children: [
         const Padding(
-          padding: EdgeInsets.only(top: 2, bottom: 20),
-          child: CardioRegMark(size: 52, colors: LogoColors.dark),
+          padding: EdgeInsets.only(top: 4, bottom: 28),
+          child: CardioRegMark(size: 48, colors: LogoColors.dark),
         ),
         for (var i = 0; i < items.length; i++) ...[
           if (i == items.length - 1) const Spacer(),
@@ -41,6 +41,7 @@ class NavRail extends StatelessWidget {
   }
 }
 
+/// One section in the side menu. The open one is white with the logo's blue line under it.
 class _NavItem extends StatelessWidget {
   const _NavItem({required this.icon, required this.label, required this.active, required this.onTap});
   final IconData icon;
@@ -51,25 +52,38 @@ class _NavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = active ? Colors.white : C.navInk;
+    final move = MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220);
     return Semantics(
       selected: active,
       button: true,
       label: label,
       excludeSemantics: true,
       child: Material(
-        color: active ? C.navActive : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
           onTap: onTap,
           child: SizedBox(
-            width: 76,
-            height: 64,
+            width: 80,
+            height: 72,
             child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, color: color, size: 22),
-              const SizedBox(height: 4),
+              Icon(icon, color: color, size: 24),
+              const SizedBox(height: 6),
               Text(label,
-                  style: TextStyle(color: color, fontSize: 12, fontWeight: active ? FontWeight.w600 : FontWeight.w500)),
+                  style: TextStyle(
+                      fontFamily: brandFont,
+                      color: color,
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: active ? FontWeight.w600 : FontWeight.w500)),
+              const SizedBox(height: 6),
+              AnimatedContainer(
+                duration: move,
+                curve: Curves.easeOutCubic,
+                width: active ? 24 : 0,
+                height: 4,
+                color: LogoColors.dark.line,
+              ),
             ]),
           ),
         ),

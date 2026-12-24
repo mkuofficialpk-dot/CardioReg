@@ -40,3 +40,11 @@ flutter:
     - assets/fields.json
     - assets/fonts/DejaVuSans.ttf
     - assets/fonts/DejaVuSans-Bold.ttf
+  fonts:
+    # The logo's typeface (SIL Open Font License), for the sign-in screen and the side menu.
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Archivo-SemiBold.ttf
+          weight: 600

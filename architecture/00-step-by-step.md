@@ -97,7 +97,7 @@ The user chooses their name and enters a 6-digit PIN. The app never stores the P
 compares the result with the scrambled version in the database. If they match, the unlock is written to the audit log and
 the patient list opens. A fingerprint can be used instead.
 
-**Source [3]:** [`lock.dart` PIN entry](../app/lib/screens/lock.dart#L101-L102) · [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` unlock and log](../app/lib/screens/lock.dart#L72-L77)
+**Source [3]:** [`lock.dart` PIN entry](../app/lib/screens/lock.dart#L102-L103) · [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` unlock and log](../app/lib/screens/lock.dart#L73-L78)
 
 ## B. Enter the data
 

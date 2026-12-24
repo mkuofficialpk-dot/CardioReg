@@ -234,7 +234,7 @@ flowchart TB
 
 **Sources**
 
-- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L72-L77)
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
 - **[Layer 2]** [`store.dart` canSee()](../app/lib/data/store.dart#L46-L47)
 - **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
 - **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
@@ -271,7 +271,7 @@ Boxes with the same number are alternatives, or happen side by side.
 
 **Sources**
 
-- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L72-L77)
+- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L217-L222)
 - **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
@@ -317,8 +317,8 @@ sequenceDiagram
 - **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L72-L88)
 - **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
 - **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319)
-- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L72-L77)
-- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L108-L124)
+- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73-L78)
+- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L109-L125)
 
 More detail: [Start-up and unlock](03-workflows.md#2-start-up-and-unlock)
 
