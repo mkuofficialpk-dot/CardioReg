@@ -25,7 +25,7 @@ flowchart LR
 **Sources**
 
 - **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164) · [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Step 2]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116) · [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 5]** [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`analysis.dart`](../app/lib/data/analysis.dart) · [`exports.dart`](../app/lib/screens/exports.dart)
@@ -198,7 +198,7 @@ flowchart TB
 - **[Step 8]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500) · [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
 - **[Step 9 (no AI reader connected yet)]** [`section_reader.dart`](../app/lib/capture/reading/section_reader.dart)
 - **[Step 10]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Step 11]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 
 More detail: [Capture module](02-project-structure.md#the-capture-module)
 
@@ -217,8 +217,8 @@ flowchart LR
 **Sources**
 
 - **[Step 1]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
-- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
-- **[Step 3]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188) · [`store.dart` save()](../app/lib/data/store.dart#L163)
+- **[Step 2]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Step 3]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161) · [`store.dart` save()](../app/lib/data/store.dart#L163)
 
 More detail: [Tables and fields](04-data-model.md)
 
@@ -275,8 +275,8 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L156)
-- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
-- **[Step 6]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Step 6]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports.dart`](../app/lib/screens/exports.dart)
@@ -385,8 +385,8 @@ Boxes with the same number are alternatives, or happen side by side. A pasted re
 
 - **[Steps 1 and 2]** [`scan.dart`](../app/lib/screens/scan.dart)
 - **[Step 3]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Steps 4 and 5]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
-- **[Steps 6 and 7]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Steps 4 and 5]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Steps 6 and 7]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 8]** [`record.dart` _confirm()](../app/lib/screens/record.dart#L172)
 
 More detail: [Importing values](03-workflows.md#5-importing-values)

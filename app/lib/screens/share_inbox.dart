@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../domain/domain.dart';
 import '../app/session.dart';
-import 'import.dart';
+import '../features/import_review/import_screen.dart';
 import 'record.dart';
 
 /// Text shared to CardioReg (Share → CardioReg from Claude) opens the import review once someone is unlocked.

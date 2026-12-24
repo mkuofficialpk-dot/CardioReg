@@ -10,7 +10,7 @@ import '../data/scan_parser.dart';
 import '../domain/domain.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'import.dart';
+import '../features/import_review/import_screen.dart';
 
 /// Scan printed pages with Google's on-device scanner, read the text on the tablet (no internet),
 /// then review the values. Photos are deleted when the review closes. Returns the record written, or null.

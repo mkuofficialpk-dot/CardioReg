@@ -64,9 +64,9 @@ Values are not blocked because unusual results do happen in very ill patients.
 | --- | --- | --- |
 | Reply has no data or is cut short | Explains how to copy it again | `import_parser.dart` |
 | Unknown field or answer not allowed | Leaves it out and lists it | `import_parser.dart` |
-| MR number belongs to a different patient | Asks the user to confirm first | `import.dart` |
+| MR number belongs to a different patient | Asks the user to confirm first | `features/import_review/` |
 | Google's scanner is not ready | Offers the camera or gallery | `scan.dart` |
-| Scan finds very few values | Suggests the route for handwritten files | `import.dart` |
+| Scan finds very few values | Suggests the route for handwritten files | `features/import_review/` |
 
 ### Capture module
 

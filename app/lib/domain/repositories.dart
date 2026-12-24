@@ -28,7 +28,8 @@ abstract interface class PatientRepository {
   /// Records on this device, whoever may see them.
   Future<int> count();
 
-  Future<CaseRecord> create(Map<String, Object?> data, Person by);
+  /// [unverified] names the values still to check, saved together with them so that none is ever stored as checked.
+  Future<CaseRecord> create(Map<String, Object?> data, Person by, {Set<String> unverified = const {}});
 
   /// Saves the whole record; [changed] names the edited fields in the audit log.
   /// Never refused: what someone has typed must not be lost, even after they changed whose case it is.

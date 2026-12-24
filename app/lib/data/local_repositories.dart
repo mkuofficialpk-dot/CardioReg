@@ -29,7 +29,8 @@ class LocalPatients implements PatientRepository {
   Future<int> count() => _store.caseCount();
 
   @override
-  Future<CaseRecord> create(Map<String, Object?> data, Person by) => _store.create(data, by);
+  Future<CaseRecord> create(Map<String, Object?> data, Person by, {Set<String> unverified = const {}}) =>
+      _store.create(data, by, unverified: unverified);
 
   @override
   Future<void> save(CaseRecord record, Person by, {Iterable<String> changed = const []}) =>

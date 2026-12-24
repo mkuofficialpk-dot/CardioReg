@@ -40,8 +40,8 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L156)
-- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
-- **[Step 6]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Step 6]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports.dart`](../app/lib/screens/exports.dart)
@@ -179,8 +179,8 @@ Boxes with the same number are alternatives, or happen side by side. A pasted re
 
 - **[Steps 1 and 2]** [`scan.dart`](../app/lib/screens/scan.dart)
 - **[Step 3]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Steps 4 and 5]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
-- **[Steps 6 and 7]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Steps 4 and 5]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Steps 6 and 7]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 8]** [`record.dart` _confirm()](../app/lib/screens/record.dart#L172)
 
 For handwritten files, the user copies prepared instructions from Settings into their own Claude or ChatGPT project,

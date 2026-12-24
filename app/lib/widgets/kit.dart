@@ -177,11 +177,14 @@ class SoftButton extends StatelessWidget {
 
 /// The title of a screen, or of one side of the tablet, with the way back.
 class KitBar extends StatelessWidget {
-  const KitBar({super.key, required this.title, this.subtitle, this.onBack, this.action});
+  const KitBar({super.key, required this.title, this.subtitle, this.onBack, this.action, this.cross = false});
   final String title;
   final String? subtitle;
   final VoidCallback? onBack;
   final Widget? action;
+
+  /// A cross in place of the arrow: leaving gives up what was started here.
+  final bool cross;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -189,7 +192,7 @@ class KitBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 56),
           child: Row(children: [
-            if (onBack != null) IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: 'Back') else const SizedBox(width: 12),
+            if (onBack != null) IconButton(onPressed: onBack, icon: Icon(cross ? Icons.close : Icons.arrow_back), tooltip: cross ? 'Cancel' : 'Back') else const SizedBox(width: 12),
             const SizedBox(width: 4),
             Expanded(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -382,21 +385,26 @@ class KitNote extends StatelessWidget {
       );
 }
 
-/// Amber box: something to decide or to be careful about.
+/// Amber box: something to decide or to be careful about. Red when going on could harm ([danger]).
 class KitCaution extends StatelessWidget {
-  const KitCaution({super.key, required this.title, required this.text, this.action});
-  final String title, text;
+  const KitCaution({super.key, this.title, required this.text, this.action, this.danger = false});
+  final String? title;
+  final String text;
   final Widget? action;
+  final bool danger;
+
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(top: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: const Color(0xFFFFFAEB), border: Border.all(color: const Color(0xFFFEDF89)), borderRadius: BorderRadius.circular(14)),
+            color: danger ? C.redSoft : const Color(0xFFFFFAEB),
+            border: Border.all(color: danger ? const Color(0xFFFDA29B) : const Color(0xFFFEDF89)),
+            borderRadius: BorderRadius.circular(14)),
         child: DefaultTextStyle.merge(
-          style: const TextStyle(fontSize: 14.5, height: 1.5, color: Color(0xFF7A2E0E)),
+          style: TextStyle(fontSize: 14.5, height: 1.5, color: danger ? const Color(0xFF7A271A) : const Color(0xFF7A2E0E)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (title != null) Text(title!, style: const TextStyle(fontWeight: FontWeight.w700)),
             Text(text),
             if (action != null) Padding(padding: const EdgeInsets.only(top: 12), child: action),
           ]),
@@ -472,6 +480,8 @@ class KitField extends StatelessWidget {
     this.onChanged,
     this.minLines = 1,
     this.maxLines = 1,
+    this.hint,
+    this.autofocus = false,
   });
   final String label;
   final TextEditingController controller;
@@ -484,6 +494,8 @@ class KitField extends StatelessWidget {
   final TextCapitalization capitals;
   final ValueChanged<String>? onChanged;
   final int minLines, maxLines;
+  final String? hint;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -496,6 +508,7 @@ class KitField extends StatelessWidget {
         label: label,
         child: TextField(
           controller: controller,
+          autofocus: autofocus,
           keyboardType: keyboard,
           inputFormatters: formatters,
           textCapitalization: capitals,
@@ -504,6 +517,7 @@ class KitField extends StatelessWidget {
           maxLines: maxLines,
           style: const TextStyle(fontSize: 16.5, color: C.ink, fontFeatures: tabular),
           decoration: InputDecoration(
+            hintText: hint,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             enabledBorder: line(problem ? C.red : C.borderStrong, problem ? 1.5 : 1),
@@ -588,3 +602,211 @@ class KitStatus extends StatelessWidget {
         style: const TextStyle(fontSize: 13.5, height: 1.4),
       );
 }
+
+/// The bottom of a screen: the main action, others beside or under it, and a small [hint]. The list behind fades out
+/// under it, so nothing is cut off by a line.
+class BottomActions extends StatelessWidget {
+  const BottomActions({super.key, required this.children, this.hint, this.color = C.bg, this.centered = false});
+  final List<Widget> children;
+  final String? hint;
+  final Color color;
+
+  /// In the middle also on a wide screen: a form of its own, not one side of the tablet.
+  final bool centered;
+
+  /// From this width the buttons move to the right, as on the tablet's section pane (design v4 tablet).
+  static const wideFrom = 640.0;
+
+  static const _fade = 24.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, cons) {
+        final wide = cons.maxWidth >= wideFrom;
+        final side = wide ? 32.0 : 16.0;
+        return Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: -_fade,
+            height: _fade + 1,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withAlpha(0), color])),
+              ),
+            ),
+          ),
+          Container(
+            color: color,
+            padding: EdgeInsets.fromLTRB(side, 4, side, 14),
+            child: SafeArea(
+              top: false,
+              // heightFactor 1: as tall as the buttons, never the whole screen.
+              child: Align(
+                alignment: wide && !centered ? Alignment.centerRight : Alignment.center,
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: wide ? 440 : 560),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
+                    ...children,
+                    if (hint != null)
+                      Text(hint!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13.5, color: C.ink4, height: 1.35)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]);
+      });
+}
+
+/// Room at the end of a list so its last row can be scrolled clear of the fade above [BottomActions].
+const listEnd = 32.0;
+
+/// A status: always a dot and a word, never colour alone.
+class DotWord extends StatelessWidget {
+  const DotWord(this.word, this.color, {super.key});
+  final String word;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(word,
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
+        ),
+      ]);
+}
+
+class ValueRow extends StatelessWidget {
+  const ValueRow({super.key, required this.title, this.sub, this.value, this.status, this.quote, this.action, this.onTap});
+  final String title;
+  final String? sub, value;
+
+  /// Longer text, copied as written, in a soft box under the title.
+  final String? quote;
+  final Widget? status;
+
+  /// A button in place of the value ("Type it").
+  final Widget? action;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final sourceLine = sub == null || sub!.isEmpty
+        ? null
+        : Text(sub!, style: const TextStyle(fontSize: 13.5, color: C.ink4, height: 1.4));
+    final right = action ??
+        Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 4, children: [
+          if (value != null)
+            Text(value!,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.ink, height: 1.25, fontFeatures: tabular)),
+          if (status != null) status!,
+        ]);
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 70),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 12, onTap == null || quote != null ? 16 : 10, 12),
+          child: LayoutBuilder(
+            builder: (context, box) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
+                    Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.ink, height: 1.3)),
+                    if (sourceLine != null && quote == null) sourceLine,
+                  ]),
+                ),
+                const SizedBox(width: 12),
+                ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .44), child: right),
+                if (onTap != null && quote == null && action == null) ...[const SizedBox(width: 6), rowArrow],
+              ]),
+              if (quote != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+                  child: Text(quote!, style: const TextStyle(fontSize: 14.5, color: C.ink, height: 1.45)),
+                ),
+                if (sourceLine != null) ...[const SizedBox(height: 6), sourceLine],
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One of a few ways to go on, as a card. The chosen one has a blue line and a tick.
+class KitOption extends StatelessWidget {
+  const KitOption({super.key, required this.icon, required this.title, required this.note, required this.on, required this.onTap});
+  final IconData icon;
+  final String title, note;
+  final bool on;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: on,
+        child: Material(
+          color: on ? const Color(0xFFEFF4FF) : C.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: on ? C.blue : C.border, width: on ? 2 : 1),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(children: [
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(color: const Color(0xFFEFF4FF), borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, color: C.blue),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
+                    Text(title, style: const TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: C.ink)),
+                    Text(note, style: const TextStyle(fontSize: 13.5, color: C.ink4, height: 1.4)),
+                  ]),
+                ),
+                const SizedBox(width: 10),
+                Icon(on ? Icons.check_circle_outline : null, color: C.blue, size: 26),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Content of a readable width, in the middle of a wide screen.
+class KitBody extends StatelessWidget {
+  const KitBody({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final side = ((box.maxWidth - 720) / 2).clamp(16.0, double.infinity);
+        return ListView(padding: EdgeInsets.fromLTRB(side, 4, side, listEnd), children: children);
+      });
+}
+
+/// One line of a menu; red for deleting.
+PopupMenuItem<String> menuItem(String value, IconData icon, String text, {bool danger = false}) => PopupMenuItem(
+      value: value,
+      height: 52,
+      child: Row(children: [
+        Icon(icon, size: 22, color: danger ? C.red : C.ink3),
+        const SizedBox(width: 14),
+        Flexible(child: Text(text, style: danger ? const TextStyle(color: C.red) : null)),
+      ]),
+    );

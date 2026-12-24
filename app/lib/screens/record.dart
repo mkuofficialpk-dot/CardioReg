@@ -15,9 +15,10 @@ import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/kit.dart' show menuItem;
 import 'case_summary.dart';
 import 'icu_panel.dart';
-import 'import.dart';
+import '../features/import_review/import_screen.dart';
 import 'scan.dart';
 import 'syntax.dart';
 
@@ -371,6 +372,8 @@ class _RecordScreenState extends State<RecordScreen> with UsesServices {
         PopupMenuButton<String>(
           tooltip: 'More',
           icon: const Icon(Icons.more_vert),
+          color: C.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           onSelected: (v) {
             if (v == 'delete') _delete();
             if (v == 'syntax') _openSyntax();
@@ -380,13 +383,12 @@ class _RecordScreenState extends State<RecordScreen> with UsesServices {
             if (v == 'summary') _summary();
           },
           itemBuilder: (_) => [
-            const PopupMenuItem(value: 'summary', height: 52, child: Text('Case summary (print or share PDF)')),
-            const PopupMenuItem(value: 'syntax', height: 52, child: Text('SYNTAX calculator')),
-            const PopupMenuItem(value: 'capture', height: 52, child: Text('Add the patient’s file to this record')),
-            const PopupMenuItem(value: 'scan', height: 52, child: Text('Scan printed form into this record')),
-            const PopupMenuItem(value: 'import', height: 52, child: Text('Import from Claude into this record')),
-            if (widget.person.canDelete)
-              const PopupMenuItem(value: 'delete', height: 52, child: Text('Delete record', style: TextStyle(color: C.red))),
+            menuItem('summary', Icons.picture_as_pdf_outlined, 'Case summary (print or share PDF)'),
+            menuItem('syntax', Icons.tune, 'SYNTAX calculator'),
+            menuItem('capture', Icons.add_a_photo_outlined, 'Add the patient’s file to this record'),
+            menuItem('scan', Icons.document_scanner_outlined, 'Scan printed form into this record'),
+            menuItem('import', Icons.content_paste_go_outlined, 'Import from Claude into this record'),
+            if (widget.person.canDelete) menuItem('delete', Icons.delete_outline, 'Delete record', danger: true),
           ],
         ),
       ]),

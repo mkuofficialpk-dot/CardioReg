@@ -9,7 +9,7 @@ import '../widgets/common.dart';
 import 'backup.dart';
 import 'exports.dart';
 import '../features/followups/followups_screen.dart';
-import 'new_patient.dart';
+import '../features/new_patient/new_patient_screen.dart';
 import 'record.dart';
 
 class HomeScreen extends StatefulWidget {

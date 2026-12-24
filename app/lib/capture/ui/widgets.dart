@@ -43,17 +43,6 @@ class CaptureBar extends StatelessWidget implements PreferredSizeWidget {
       );
 }
 
-/// One line of a menu; red for deleting.
-PopupMenuItem<String> menuItem(String value, IconData icon, String text, {bool danger = false}) => PopupMenuItem(
-      value: value,
-      height: 52,
-      child: Row(children: [
-        Icon(icon, size: 22, color: danger ? C.red : C.ink3),
-        const SizedBox(width: 14),
-        Flexible(child: Text(text, style: danger ? const TextStyle(color: C.red) : null)),
-      ]),
-    );
-
 /// The coloured bar showing how the pages are spread over the sections.
 class SectionBar extends StatelessWidget {
   const SectionBar({super.key, required this.counts});
@@ -161,23 +150,6 @@ class PageStatus extends StatelessWidget {
                 : (CaptureTokens.confirmed, read ? 'Read' : 'Sharp');
     return DotWord(word, color);
   }
-}
-
-/// A status: always a dot and a word, never colour alone.
-class DotWord extends StatelessWidget {
-  const DotWord(this.word, this.color, {super.key});
-  final String word;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(word,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: color)),
-        ),
-      ]);
 }
 
 /// The small pen on a handwritten page. Printed pages have no mark.
@@ -402,63 +374,6 @@ class SourceButtons extends StatelessWidget {
     ]);
   }
 }
-
-/// The bottom of a screen: the main action, others beside or under it, and a small [hint]. The list behind fades out
-/// under it, so nothing is cut off by a line.
-class BottomActions extends StatelessWidget {
-  const BottomActions({super.key, required this.children, this.hint, this.color = C.bg});
-  final List<Widget> children;
-  final String? hint;
-  final Color color;
-
-  /// From this width the buttons move to the right, as on the tablet's section pane (design v4 tablet).
-  static const wideFrom = 640.0;
-
-  static const _fade = 24.0;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, cons) {
-        final wide = cons.maxWidth >= wideFrom;
-        final side = wide ? 32.0 : 16.0;
-        return Stack(clipBehavior: Clip.none, children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: -_fade,
-            height: _fade + 1,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [color.withAlpha(0), color])),
-              ),
-            ),
-          ),
-          Container(
-            color: color,
-            padding: EdgeInsets.fromLTRB(side, 4, side, 14),
-            child: SafeArea(
-              top: false,
-              // heightFactor 1: as tall as the buttons, never the whole screen.
-              child: Align(
-                alignment: wide ? Alignment.centerRight : Alignment.center,
-                heightFactor: 1,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: wide ? 440 : 560),
-                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [
-                    ...children,
-                    if (hint != null)
-                      Text(hint!, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: C.ink4, height: 1.35)),
-                  ]),
-                ),
-              ),
-            ),
-          ),
-        ]);
-      });
-}
-
-/// Room at the end of a list so its last row can be scrolled clear of the fade above [BottomActions].
-const listEnd = 32.0;
 
 /// The side margin of a screen's content: wider when there is room, as on the tablet.
 double sideOf(double width) => width >= BottomActions.wideFrom ? 32 : 16;

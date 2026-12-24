@@ -7,7 +7,6 @@ import '../../theme.dart';
 import '../../widgets/kit.dart';
 import '../reading/read_result.dart';
 import 'kit/capture_tokens.dart';
-import 'widgets.dart';
 
 /// Why a value is red, in a word or two.
 String redWord(List<String> reasons) {
@@ -34,68 +33,6 @@ class ValueStatus extends StatelessWidget {
       : red != null
           ? DotWord(red!, CaptureTokens.problem)
           : const DotWord('To check', CaptureTokens.toCheck);
-}
-
-class ValueRow extends StatelessWidget {
-  const ValueRow({super.key, required this.title, this.sub, this.value, this.status, this.quote, this.action, this.onTap});
-  final String title;
-  final String? sub, value;
-
-  /// Longer text, copied as written, in a soft box under the title.
-  final String? quote;
-  final Widget? status;
-
-  /// A button in place of the value ("Type it").
-  final Widget? action;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final sourceLine = sub == null || sub!.isEmpty
-        ? null
-        : Text(sub!, style: const TextStyle(fontSize: 13.5, color: C.ink4, height: 1.4));
-    final right = action ??
-        Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 4, children: [
-          if (value != null)
-            Text(value!,
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: C.ink, height: 1.25, fontFeatures: tabular)),
-          if (status != null) status!,
-        ]);
-    return InkWell(
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 70),
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, onTap == null || quote != null ? 16 : 10, 12),
-          child: LayoutBuilder(
-            builder: (context, box) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Row(children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 2, children: [
-                    Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: C.ink, height: 1.3)),
-                    if (sourceLine != null && quote == null) sourceLine,
-                  ]),
-                ),
-                const SizedBox(width: 12),
-                ConstrainedBox(constraints: BoxConstraints(maxWidth: box.maxWidth * .44), child: right),
-                if (onTap != null && quote == null && action == null) ...[const SizedBox(width: 6), rowArrow],
-              ]),
-              if (quote != null) ...[
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
-                  child: Text(quote!, style: const TextStyle(fontSize: 14.5, color: C.ink, height: 1.45)),
-                ),
-                if (sourceLine != null) ...[const SizedBox(height: 6), sourceLine],
-              ],
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// "Look at these first (2)" and the like.

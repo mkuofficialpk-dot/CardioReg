@@ -61,14 +61,17 @@ app/lib/
 │   ├── biometric.dart           Fingerprint or face unlock
 │   └── secure_window.dart       Screenshot protection
 │
-├── screens/                     USER INTERFACE
+├── features/                    MOVED SCREENS, each with its view model
+│   ├── followups/               Who needs a review
+│   ├── new_patient/             MR number check, procedure, how to fill the record
+│   └── import_review/           Last check of values from a file
+│
+├── screens/                     USER INTERFACE, not moved yet
 │   ├── lock.dart                First run, PIN entry
 │   ├── home.dart                Patient list, search, shortcuts
-│   ├── new_patient.dart         MR number check and procedure choice
 │   ├── record.dart              The patient record form
 │   ├── icu_panel.dart           ICU grid and chart
 │   ├── syntax.dart              SYNTAX calculator
-│   ├── import.dart              Review of imported values
 │   ├── scan.dart                Printed-form scanning
 │   ├── share_inbox.dart         Text shared from another app
 │   ├── explore.dart             Filter and analyse
@@ -118,7 +121,7 @@ flowchart TB
 - **[Step 8]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500) · [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
 - **[Step 9 (no AI reader connected yet)]** [`section_reader.dart`](../app/lib/capture/reading/section_reader.dart)
 - **[Step 10]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Step 11]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 
 | Folder | Role |
 | --- | --- |

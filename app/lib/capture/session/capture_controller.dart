@@ -738,13 +738,11 @@ class CaptureController extends ChangeNotifier {
       problems.addAll(r.problems);
     }
     final icu = icuOf(CaptureSection.icu);
-    final unchecked = values.length - confirmed.length;
     return CaptureHandoff(
       result: ImportResult(values, problems, uncertain, null, icu: icu),
       sources: sources,
       confirmed: confirmed,
-      intro: 'Values from ${sections == 1 ? '1 section' : '$sections sections'}: '
-          '${confirmed.length} confirmed in a section, $unchecked still to check.',
+      intro: 'Values from ${sections == 1 ? '1 section' : '$sections sections'}, put together from all their pages.',
       photos: total,
     );
   }

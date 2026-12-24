@@ -60,10 +60,10 @@ as each role on phone and tablet, and can save every word shown, to compare befo
 | Follow-ups | Overdue, this week, later; soonest first; call button; opens the record at Follow-up; schedule note | ✓ |
 | Unlock and first run | PIN per person, last person first, pause after 5 wrong PINs that survives closing, fingerprint, restore on a new device | |
 | Patients | Search by anything, action words, filters, backup reminder, follow-up and check badges, undo after deleting | |
-| New patient | MR number finds old patients, "registered by another surgeon", new operation copies patient details, procedure choice, add pages | |
+| New patient | MR number finds old patients, "registered by another surgeon", new operation copies patient details, procedure choice, add pages | ✓ |
 | Record | Sections by procedure, autosave, undo (40 steps), confirm one or all, warnings, scores, summary, SYNTAX, ICU, pages, scan, import, delete | |
 | ICU flow sheet | Grid and chart, doses, unchecked rows, unit drug strengths | |
-| Import review | New, different and same values; choice per value; wrong-patient warning; existing, new operation or new patient | |
+| Import review | New, different and same values; choice per value; wrong-patient warning; existing, new operation or new patient | ✓ |
 | Pages (capture) | Has its own layers already; its look is the model for the others | ✓ |
 | AI for reading | Keys, models, tests; consultant only | ✓ |
 | Explore | Filters, saved groups, tables, comparisons, outcomes, quality, anonymous question to Claude, PDF and CSV | |

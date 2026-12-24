@@ -164,7 +164,7 @@ void main() {
         }
         await t.enterText(find.byType(TextField).first, 'T-9');
         await settle(t);
-        await tap(t, find.text('Create record and start typing'));
+        await tap(t, find.text('Continue'));
         note(t, 'the new record');
         expect(await t.runAsync(() async => (await store.byMrn('T-9')).single.createdBy), person.name);
 

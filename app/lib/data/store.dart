@@ -153,9 +153,9 @@ class Store {
     return rows.map(_fromRow).toList();
   }
 
-  Future<CaseRecord> create(Map<String, Object?> data, Person by) async {
+  Future<CaseRecord> create(Map<String, Object?> data, Person by, {Set<String> unverified = const {}}) async {
     final t = nowIso();
-    final c = CaseRecord(_uuid.v4(), {...data}, {}, t, t, by.name, by.name);
+    final c = CaseRecord(_uuid.v4(), {...data}, {...unverified}, t, t, by.name, by.name);
     await _write(c, by, action: 'create', detail: c.mrn);
     return c;
   }

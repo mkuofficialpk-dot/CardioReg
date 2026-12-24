@@ -137,7 +137,7 @@ The review screen compares each imported value with the record. New values are a
 which one to keep. Values that nobody has confirmed yet are marked amber, and stay amber until someone checks them against
 the paper file.
 
-**Source [6]:** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+**Source [6]:** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 
 ## C. Save to the database
 

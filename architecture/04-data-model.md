@@ -15,8 +15,8 @@ flowchart LR
 **Sources**
 
 - **[Step 1]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
-- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
-- **[Step 3]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188) · [`store.dart` save()](../app/lib/data/store.dart#L163)
+- **[Step 2]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Step 3]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161) · [`store.dart` save()](../app/lib/data/store.dart#L163)
 
 They use different encryption keys. Only the first is included in backups.
 
