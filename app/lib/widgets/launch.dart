@@ -17,7 +17,7 @@ class LaunchGate extends StatefulWidget {
   final Widget child;
 
   static const duration = Duration(milliseconds: 1300);
-  static const fade = Duration(milliseconds: 250);
+  static const fade = Duration(milliseconds: 400);
 
   @override
   State<LaunchGate> createState() => _LaunchGateState();
@@ -61,7 +61,13 @@ class _LaunchGateState extends State<LaunchGate> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
         duration: LaunchGate.fade,
-        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, if (current != null) current]),
+        // The logo is gone before the page appears, so that the two never lie over each other.
+        switchInCurve: const Interval(.4, 1, curve: Curves.easeOut),
+        switchOutCurve: const Interval(.6, 1, curve: Curves.easeIn),
+        layoutBuilder: (current, previous) => ColoredBox(
+          color: Colors.white,
+          child: Stack(fit: StackFit.expand, children: [...previous, if (current != null) current]),
+        ),
         child: _done
             ? KeyedSubtree(key: const ValueKey('app'), child: widget.child)
             : Semantics(
