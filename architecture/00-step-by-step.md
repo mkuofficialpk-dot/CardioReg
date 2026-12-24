@@ -255,7 +255,7 @@ These steps run only when someone needs them, for example after a tablet is lost
 The user picks the file and enters the backup password. A wrong password or a damaged file is refused, and nothing on the
 tablet changes. Otherwise the app says how many records it can bring back and asks before continuing.
 
-**Source [15]:** [`backup.dart` restore()](../app/lib/screens/backup.dart#L169) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
+**Source [15]:** [`backup_model.dart` bringBack()](../app/lib/features/backup/backup_model.dart) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
 
 ### Step 16. Records are merged into the database
 

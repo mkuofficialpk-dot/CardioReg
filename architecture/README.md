@@ -447,7 +447,7 @@ flowchart TB
 - **[Step 2]** [`backup_codec.dart` compression](../app/lib/data/backup_codec.dart#L37)
 - **[Step 3]** [`backup_codec.dart` encode()](../app/lib/data/backup_codec.dart#L34-L39)
 - **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
-- **[Step 5]** [`backup.dart` restore()](../app/lib/screens/backup.dart#L169) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
+- **[Step 5]** [`backup_model.dart` bringBack()](../app/lib/features/backup/backup_model.dart) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
 - **[Steps 6 and 7]** [`store.dart` merge()](../app/lib/data/store.dart#L283)
 
 More detail: [Backup and restore](03-workflows.md#7-backup-and-restore)

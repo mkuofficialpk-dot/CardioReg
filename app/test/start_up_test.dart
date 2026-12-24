@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:cardioreg/app/services.dart';
 import 'package:cardioreg/app/start_up.dart';
 import 'package:cardioreg/data/store.dart';
-import 'package:cardioreg/screens/start_problem.dart';
+import 'package:cardioreg/features/unlock/start_problem_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';

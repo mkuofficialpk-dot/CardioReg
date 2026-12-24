@@ -162,17 +162,22 @@ class UnlockModel extends ChangeNotifier {
   }
 }
 
-/// A new device: the first person, always a consultant, and their PIN, typed twice.
+/// A new person and their PIN, typed twice. On a new device it is the first person, always a consultant; later a
+/// consultant ([by]) adds others, whose name and role are given already.
 class SetUpModel extends ChangeNotifier {
-  SetUpModel(this._team, {required this.onDone});
+  SetUpModel(this._team, {required this.onDone, String? name, this.role = Roles.consultant, this.by})
+      : _name = name ?? '',
+        named = name != null;
   final TeamRepository _team;
   final VoidCallback onDone;
+  final String role;
+  final Person? by;
 
-  String _name = '', pin = '', _first = '';
+  String _name, pin = '', _first = '';
   String? error;
 
   /// The name is given; the PIN comes next.
-  bool named = false;
+  bool named;
   bool _saving = false, _closed = false;
 
   bool get canContinue => _name.trim().isNotEmpty;
@@ -221,7 +226,7 @@ class SetUpModel extends ChangeNotifier {
     } else {
       _saving = true;
       try {
-        await _team.add(_name.trim(), Roles.consultant, pin, null);
+        await _team.add(_name.trim(), role, pin, by);
         onDone();
         return;
       } catch (_) {

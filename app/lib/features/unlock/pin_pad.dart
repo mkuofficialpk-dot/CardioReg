@@ -129,3 +129,33 @@ class PinPad extends StatelessWidget {
     );
   }
 }
+
+/// A new PIN, asked twice.
+class ChoosePin extends StatelessWidget {
+  const ChoosePin({super.key, required this.model, required this.onBack, required this.line, this.title = 'Choose a 6-digit PIN'});
+  final SetUpModel model;
+  final VoidCallback onBack;
+  final String title, line;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: model,
+        builder: (context, _) => Stack(children: [
+          PinPage(builder: (key) => [
+                const SizedBox(height: 32),
+                Semantics(
+                    header: true,
+                    child: Text(model.again ? 'Enter the same PIN again' : title,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 26, height: 1.2, fontWeight: FontWeight.w700, letterSpacing: -.6))),
+                const SizedBox(height: 28),
+                PinDots(count: model.pin.length, wrong: model.error != null),
+                const SizedBox(height: 14),
+                PinLine(line, error: model.error),
+                const SizedBox(height: 26),
+                PinPad(size: key, onDigit: model.type, onDelete: model.delete),
+              ]),
+          Positioned(left: 8, top: 8, child: IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back), tooltip: 'Back')),
+        ]),
+      );
+}

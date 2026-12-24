@@ -18,6 +18,9 @@ class AutoBackup extends ChangeNotifier {
 
   String? uri, name, error;
   DateTime? last;
+
+  /// Bytes of the last saved file.
+  int? size;
   bool running = false, dirty = false;
   Timer? _timer;
 
@@ -31,6 +34,7 @@ class AutoBackup extends ChangeNotifier {
     name = await Prefs.get('auto_backup_name');
     error = await Prefs.get('auto_backup_error');
     last = await Prefs.lastBackup();
+    size = int.tryParse(await Prefs.get('auto_backup_size') ?? '');
     dirty = await Prefs.get('backup_dirty') == '1';
   }
 
@@ -53,10 +57,13 @@ class AutoBackup extends ChangeNotifier {
   /// Reads a chosen file (to restore from it, or to check it before writing over it).
   Future<Uint8List?> read(String location) => _ch.invokeMethod<Uint8List>('read', {'uri': location});
 
+  /// The file's own name, as the place it is kept in gives it.
+  Future<String?> nameOf(String location) => _ch.invokeMethod<String>('name', {'uri': location});
+
   Future<bool> enable(String chosen) async {
     if (uri != null && uri != chosen) await _ch.invokeMethod('release', {'uri': uri});
     uri = chosen;
-    name = await _ch.invokeMethod<String>('name', {'uri': chosen}) ?? 'the chosen file';
+    name = await nameOf(chosen) ?? 'the chosen file';
     await Prefs.set('auto_backup_uri', uri);
     await Prefs.set('auto_backup_name', name);
     notifyListeners();
@@ -88,8 +95,10 @@ class AutoBackup extends ChangeNotifier {
       final bytes = await compute(_encodeJob, (snap, pw));
       await _ch.invokeMethod('write', {'uri': uri, 'bytes': bytes});
       last = DateTime.now();
+      size = bytes.length;
       error = null;
       await Prefs.set('last_backup', last!.toIso8601String());
+      await Prefs.set('auto_backup_size', '$size');
       if (!dirty) await Prefs.set('backup_dirty', null);
       await Prefs.set('auto_backup_error', null);
     } on PlatformException catch (e) {

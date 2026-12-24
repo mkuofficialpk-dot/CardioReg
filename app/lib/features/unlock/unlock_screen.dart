@@ -234,19 +234,5 @@ class _SetUpState extends State<_SetUp> with UsesServices {
         TextButton(onPressed: _restore, child: const Text('I have a backup, restore it')),
       ]);
 
-  Widget _pin() => Stack(children: [
-        PinPage(builder: (key) => [
-              const SizedBox(height: 32),
-              Semantics(
-                  header: true,
-                  child: Text(model.again ? 'Enter the same PIN again' : 'Choose a 6-digit PIN', textAlign: TextAlign.center, style: _title)),
-              const SizedBox(height: 28),
-              PinDots(count: model.pin.length, wrong: model.error != null),
-              const SizedBox(height: 14),
-              PinLine('You will use it every time you open CardioReg.', error: model.error),
-              const SizedBox(height: 26),
-              PinPad(size: key, onDigit: model.type, onDelete: model.delete),
-            ]),
-        Positioned(left: 8, top: 8, child: IconButton(onPressed: model.back, icon: const Icon(Icons.arrow_back), tooltip: 'Back')),
-      ]);
+  Widget _pin() => ChoosePin(model: model, onBack: model.back, line: 'You will use it every time you open CardioReg.');
 }

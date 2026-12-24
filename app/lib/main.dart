@@ -6,14 +6,14 @@ import 'app/session.dart';
 import 'app/start_up.dart';
 import 'data/prefs.dart';
 import 'domain/domain.dart';
+import 'features/backup/backup_pages.dart';
 import 'features/patients/patients_model.dart';
 import 'features/patients/patients_screen.dart';
+import 'features/settings/settings_screen.dart';
+import 'features/unlock/start_problem_screen.dart';
 import 'features/unlock/unlock_screen.dart';
-import 'screens/backup.dart';
 import 'screens/explore.dart';
-import 'screens/settings.dart';
 import 'screens/share_inbox.dart';
-import 'screens/start_problem.dart';
 import 'screens/syntax.dart';
 import 'theme.dart';
 import 'widgets/common.dart' show isPhone;
@@ -62,7 +62,7 @@ class _CardioRegAppState extends State<CardioRegApp> {
               child: ListenableBuilder(
                 listenable: Session.i,
                 builder: (context, _) => Session.i.person == null
-                    ? UnlockScreen(restore: (context) => Backup.restore(context, null))
+                    ? UnlockScreen(restore: (context) => openRestore(context, null))
                     : Shell(person: Session.i.person!),
               ),
             ),

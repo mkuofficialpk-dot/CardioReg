@@ -217,15 +217,26 @@ void main() {
           note(t, 'explore $x');
         }
         await tab('Settings');
-        for (final x in ['Backup & restore', 'Recently deleted', 'Claude Reader setup', 'Team', 'Security & audit log', 'ICU drugs', 'Help: how to…', 'Storage & about']) {
+        for (final x in ['Backup and restore', 'Recently deleted', 'Claude Reader setup', 'Team', 'Security and audit log', 'ICU drugs', 'Help', 'Storage and about']) {
           await tap(t, find.text(x));
           note(t, 'settings $x');
+          if (x == 'Recently deleted') {
+            expect(find.text('Test Deleted'), person == registrar ? findsNothing : findsOneWidget);
+            if (person == boss) {
+              await tap(t, find.text('Test Deleted'));
+              expect(find.text('Delete forever'), findsOneWidget);
+              await back(t);
+            }
+          }
+          if (x == 'Team') expect(find.text('Add person'), person == boss ? findsOneWidget : findsNothing);
+          if (x == 'Security and audit log') {
+            await tap(t, find.text('Audit log'));
+            expect(find.textContaining('Added a patient'), findsWidgets);
+            note(t, 'settings audit log');
+            await tap(t, find.byTooltip('Back'));
+          }
+          if (phone) await back(t);
         }
-        await tap(t, find.text('Recently deleted'));
-        expect(find.text('Test Deleted'), person == registrar ? findsNothing : findsOneWidget);
-        expect(find.text('Delete forever'), person == boss ? findsOneWidget : findsNothing);
-        await tap(t, find.text('Team'));
-        expect(find.text('Add person'), person == boss ? findsOneWidget : findsNothing);
 
         await t.pumpWidget(const SizedBox());
         await t.pump(const Duration(seconds: 30));

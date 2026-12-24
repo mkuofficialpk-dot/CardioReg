@@ -43,7 +43,7 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 | User leaves before autosave runs | Saves as the screen closes | `record.dart` |
 | A value is changed by mistake | Undo, up to 40 steps | `record.dart` |
 | The last change can't be saved as a record closes | A message names the record | `record.dart` |
-| The key of the records is missing | No new key is made; try again, or start again from a backup | `start_problem.dart` |
+| The key of the records is missing | No new key is made; try again, or start again from a backup | `start_problem_screen.dart` |
 | Backup settings can't be read at start | The app opens and says backup did not start | `start_up.dart` |
 | A record is deleted by mistake | Undo, or restore from Recently deleted | `store.dart` |
 

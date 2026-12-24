@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import '../../data/auto_backup.dart';
 import '../../domain/domain.dart';
 import '../../fields.dart';
-import '../../screens/backup.dart';
 import '../../screens/record.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart' show fmtDate, isPhone, toast;
 import '../../widgets/floating_dock.dart' show FloatingDock;
 import '../../widgets/kit.dart';
+import '../backup/backup_model.dart' show backupAge;
+import '../backup/backup_pages.dart';
 import '../exports/exports_screen.dart';
 import '../followups/followups_screen.dart';
 import '../new_patient/new_patient_screen.dart';
@@ -58,7 +59,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
 
   Future<void> _backUp() async {
     if (!AutoBackup.i.on) {
-      await Backup.setupAuto(context, widget.person);
+      await openTurnOnBackup(context, widget.person);
     } else {
       final ok = await AutoBackup.i.run(force: true);
       if (mounted) toast(context, ok ? 'Backed up.' : (AutoBackup.i.error ?? 'Backup failed.'));
@@ -101,7 +102,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
   };
 
   Future<void> _restore() async {
-    if (await Backup.restore(context, widget.person)) await model.load();
+    if (await openRestore(context, widget.person)) await model.load();
   }
 
   @override
@@ -175,7 +176,7 @@ class _PatientsScreenState extends State<PatientsScreen> {
               last: model.lastBackup,
               onLater: model.remindLater,
               onFix: () async {
-                await Backup.setupAuto(context, widget.person);
+                await openTurnOnBackup(context, widget.person);
                 await model.load();
               })),
         if (model.total > 0) one(Padding(padding: const EdgeInsets.only(top: 14), child: _searchBox(phone))),

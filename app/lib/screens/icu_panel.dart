@@ -7,22 +7,10 @@ import 'package:flutter/services.dart';
 
 import '../calc/scores.dart' show toNum;
 import '../data/icu.dart';
-import '../data/prefs.dart';
+import '../data/unit_strengths.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'icu_sheets.dart';
-
-/// Unit-wide default strengths (Settings › ICU drugs). New stays copy them; old stays keep their own.
-Future<Map<String, double>> unitStrengths() async {
-  try {
-    final raw = await Prefs.get('icu_strengths');
-    if (raw == null) return defaultStrengths();
-    final m = (jsonDecode(raw) as Map).map((k, v) => MapEntry(k.toString(), (v as num).toDouble()));
-    return defaultStrengths(m);
-  } catch (_) {
-    return defaultStrengths();
-  }
-}
 
 String _hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 String _dayHm(DateTime t) {
@@ -671,65 +659,6 @@ Future<String?> _askNumber(BuildContext context, String title, Object? current, 
       ],
     ),
   );
-}
-
-/// Settings › ICU drugs: the unit's standard strengths. New ICU records copy these; old records keep theirs.
-class IcuDrugSettings extends StatefulWidget {
-  const IcuDrugSettings({super.key});
-  @override
-  State<IcuDrugSettings> createState() => _IcuDrugSettingsState();
-}
-
-class _IcuDrugSettingsState extends State<IcuDrugSettings> {
-  Map<String, double>? s;
-
-  @override
-  void initState() {
-    super.initState();
-    unitStrengths().then((v) {
-      if (mounted) setState(() => s = v);
-    });
-  }
-
-  Future<void> _set(String k, double v) async {
-    final next = {...?s, k: v};
-    await Prefs.set('icu_strengths', jsonEncode(next));
-    if (mounted) setState(() => s = next);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cur = s;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const Text('ICU drugs', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4),
-      const Text('Standard strength in a 50 mL syringe. New ICU records start with these; records already started keep their own.',
-          style: TextStyle(fontSize: 14, color: C.ink3)),
-      const SizedBox(height: 16),
-      if (cur == null)
-        const Center(child: CircularProgressIndicator())
-      else
-        Panel(
-          child: Column(children: [
-            for (final d in icuDrugs) ...[
-              Row(children: [
-                Expanded(child: Text(d.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-                if (d.double_ == null)
-                  Text('${_n(d.single)} ${d.strengthUnit}', style: const TextStyle(fontSize: 15, color: C.ink2))
-                else
-                  Segmented(
-                    options: ['Single ${_n(d.single)}', 'Double ${_n(d.double_)}'],
-                    value: cur[d.key] == d.double_ ? 'Double ${_n(d.double_)}' : 'Single ${_n(d.single)}',
-                    clearable: false,
-                    onChanged: (v) => _set(d.key, (v ?? '').startsWith('Double') ? d.double_! : d.single),
-                  ),
-              ]),
-              const SizedBox(height: 10),
-            ],
-          ]),
-        ),
-    ]);
-  }
 }
 
 // ---------- chart: one timeline ----------

@@ -238,6 +238,82 @@ class KitPane extends StatelessWidget {
       });
 }
 
+/// A page of its own: opened over the whole screen on a phone, or on the right side of the tablet. The arrow shows only
+/// where there is a page to go back to.
+class KitPage extends StatelessWidget {
+  const KitPage({super.key, required this.title, this.subtitle, required this.children, this.actions = const [], this.hint});
+  final String title;
+  final String? subtitle, hint;
+
+  /// [actions] stay in sight at the bottom, the main one first.
+  final List<Widget> children, actions;
+
+  @override
+  Widget build(BuildContext context) => KitTheme(
+        child: Scaffold(
+          backgroundColor: C.bg,
+          body: SafeArea(
+            bottom: false,
+            child: LayoutBuilder(builder: (context, box) {
+              final side = ((box.maxWidth - 800) / 2).clamp(box.maxWidth < 600 ? 16.0 : 28.0, double.infinity);
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: side - 16),
+                  child: KitBar(title: title, subtitle: subtitle, onBack: Navigator.canPop(context) ? () => Navigator.maybePop(context) : null),
+                ),
+                Expanded(
+                  child: ListView(
+                      padding: EdgeInsets.fromLTRB(side, 4, side, listEnd + (actions.isEmpty ? MediaQuery.paddingOf(context).bottom : 0)),
+                      children: children),
+                ),
+                if (actions.isNotEmpty) BottomActions(centered: box.maxWidth > 900, hint: hint, children: actions),
+              ]);
+            }),
+          ),
+        ),
+      );
+}
+
+/// A line that is turned on or off. [onChanged] null: this person or this device can't change it.
+class KitSwitchRow extends StatelessWidget {
+  const KitSwitchRow({super.key, this.icon, required this.title, required this.detail, required this.on, required this.onChanged});
+  final IconData? icon;
+  final String title, detail;
+  final bool on;
+  final ValueChanged<bool>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+        child: KitRow(
+          leading: icon == null ? null : Icon(icon, color: C.ink3),
+          title: title,
+          detail: detail,
+          onTap: onChanged == null ? null : () => onChanged!(!on),
+          trailing: Switch(value: on, onChanged: onChanged),
+        ),
+      );
+}
+
+/// Asks once before a step. True when the person chose [yes].
+Future<bool> kitConfirm(BuildContext context,
+    {required String title, required String text, required String yes, String no = 'Cancel', bool danger = false}) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (c) => KitTheme(
+      child: AlertDialog(
+        title: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        content: SizedBox(width: 400, child: Text(text, style: const TextStyle(fontSize: 15, height: 1.45, color: C.ink3))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
+          FilledButton(
+              style: danger ? FilledButton.styleFrom(backgroundColor: C.red) : null, onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+        ],
+      ),
+    ),
+  );
+  return answer == true;
+}
+
 class KitHeading extends StatelessWidget {
   const KitHeading(this.text, {super.key});
   final String text;
@@ -259,7 +335,7 @@ class KitGroup extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         elevation: .6,
         shadowColor: const Color(0x33101828),
-        child: Column(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           for (final (i, c) in children.indexed) ...[if (i > 0) const Divider(height: 1, thickness: 1, color: C.divider), c],
         ]),
       );
@@ -496,9 +572,15 @@ class KitField extends StatelessWidget {
     this.maxLines = 1,
     this.hint,
     this.autofocus = false,
+    this.hidden = false,
+    this.onShow,
   });
   final String label;
   final TextEditingController controller;
+
+  /// A password or PIN: dots in place of the letters. With [onShow] an eye in the box shows and hides them.
+  final bool hidden;
+  final VoidCallback? onShow;
 
   /// "was 176"; red when [problem].
   final String? under;
@@ -529,10 +611,19 @@ class KitField extends StatelessWidget {
           onChanged: onChanged,
           minLines: minLines,
           maxLines: maxLines,
+          obscureText: hidden,
+          autocorrect: !hidden && onShow == null,
+          enableSuggestions: !hidden && onShow == null,
           style: const TextStyle(fontSize: 16.5, color: C.ink, fontFeatures: tabular),
           decoration: InputDecoration(
             hintText: hint,
             isDense: true,
+            suffixIcon: onShow == null
+                ? null
+                : IconButton(
+                    onPressed: onShow,
+                    icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                    tooltip: hidden ? 'Show password' : 'Hide password'),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             enabledBorder: line(problem ? C.red : C.borderStrong, problem ? 1.5 : 1),
             focusedBorder: line(C.blue, 2),

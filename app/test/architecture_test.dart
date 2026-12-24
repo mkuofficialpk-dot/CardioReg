@@ -30,7 +30,7 @@ void main() {
     final found = _breaks((f) => _isScreen(f) || f == 'lib/main.dart',
         (i) => i == 'lib/data/store.dart' || i == 'lib/data/local_repositories.dart' || i.contains('sqflite'));
     // Needs only the name of one error.
-    expect(found, ['lib/screens/start_problem.dart -> lib/data/store.dart']);
+    expect(found, ['lib/features/unlock/start_problem_screen.dart -> lib/data/store.dart']);
   });
 
   test('the domain knows nothing of screens, storage or the network', () {
