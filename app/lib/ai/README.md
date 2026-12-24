@@ -26,8 +26,8 @@ Settings › AI for reading: the AIs that may read photographed pages, their key
 - **A built-in AI:** add it to `assets/ai/providers.json` and its logo to `assets/ai/logos/`. No code is needed.
 - **Free and paid Gemini models:** `free_ids` and `paid_ids` in the same file, from Google's pricing page. Google's own
   model list does not say it.
-- **The directory:** `dart run tool/update_ai_directory.dart` makes `assets/ai/directory.json` from
-  [models.dev](https://models.dev) (MIT). The app also updates its own copy when it is a week old.
+- **The directory:** download `https://models.dev/api.json` (MIT), then `dart run tool/update_ai_directory.dart api.json`
+  makes `assets/ai/directory.json` from it. The app also updates its own copy when it is a week old.
 - **See the screens:** `flutter test test/ai/screens_test.dart --dart-define=SHOTS=/some/folder`.
 
 Logos: [lobe-icons](https://github.com/lobehub/lobe-icons) (MIT).
