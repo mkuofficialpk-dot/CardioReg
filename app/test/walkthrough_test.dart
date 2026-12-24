@@ -1,0 +1,232 @@
+// Walks through every main screen on a phone and a tablet, like a user, on a real database with made-up patients.
+// To keep all the words each screen shows (to compare before and after a change):
+//   flutter test test/walkthrough_test.dart --dart-define=WORDS=/some/file.txt
+
+import 'dart:io';
+
+
+import 'package:cardioreg/data/store.dart';
+import 'package:cardioreg/fields.dart';
+import 'package:cardioreg/main.dart';
+import 'package:cardioreg/theme.dart';
+import 'package:cardioreg/widgets/common.dart' show isoDate;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'data/records.dart';
+
+const _file = String.fromEnvironment('WORDS');
+
+/// The app's theme. Its button labels name no font, and tests would draw those in one twice as wide.
+ThemeData _theme() {
+  final t = buildTheme();
+  ButtonStyle roboto(ButtonStyle s) => s.copyWith(textStyle: WidgetStatePropertyAll(s.textStyle!.resolve({})!.copyWith(fontFamily: 'Roboto')));
+  return t.copyWith(
+    filledButtonTheme: FilledButtonThemeData(style: roboto(t.filledButtonTheme.style!)),
+    outlinedButtonTheme: OutlinedButtonThemeData(style: roboto(t.outlinedButtonTheme.style!)),
+    textButtonTheme: TextButtonThemeData(style: roboto(t.textButtonTheme.style!)),
+  );
+}
+
+void main() {
+  final words = StringBuffer();
+
+  setUpAll(() async {
+    loadFields();
+    final fonts = '${File(Platform.resolvedExecutable).parent.parent.parent.parent.path}/artifacts/material_fonts';
+    if (!Directory(fonts).existsSync()) return;
+    Future<ByteData> read(String f) async => ByteData.sublistView(await File('$fonts/$f').readAsBytes());
+    await (FontLoader('Roboto')..addFont(read('Roboto-Regular.ttf'))..addFont(read('Roboto-Bold.ttf'))).load();
+    await (FontLoader('MaterialIcons')..addFont(read('MaterialIcons-Regular.otf'))).load();
+  });
+  tearDownAll(() {
+    if (_file.isNotEmpty) File(_file).writeAsStringSync('$words');
+  });
+
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 8; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await t.pump(const Duration(milliseconds: 150));
+    }
+  }
+
+  Future<Store> start(WidgetTester t, Size size, Person person, String name) async {
+    t.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    // A debug-only hint about ripples on a few older rows; the released app draws them the same.
+    final report = FlutterError.onError!;
+    FlutterError.onError = (d) => d.exceptionAsString().contains('ink splashes may be invisible') ? null : report(d);
+    addTearDown(() => FlutterError.onError = report);
+    FlutterSecureStorage.setMockInitialValues({'last_backup': DateTime.now().toIso8601String(), 'unit_name': 'Test Unit'});
+    final store = (await t.runAsync(() async {
+      final s = Store.on(await openPlain(sameIsolate: true));
+      Store.i = s;
+      String ago(int days) => isoDate(DateTime.now().subtract(Duration(days: days)));
+      await s.create(cabg(mrn: 'T-1', name: 'Test Overdue', surgery: ago(60)), boss);
+      await s.create(cabg(mrn: 'T-2', name: 'Test Soon', surgery: ago(27), surgeon: registrar.name), boss);
+      await s.create(cabg(mrn: 'T-3', name: 'Test Later', surgery: ago(10)), registrar);
+      final check = await s.create({...cabg(mrn: 'T-4', name: 'Test Unchecked', surgery: ago(3))..remove('discharge_status')}, boss);
+      check.unverified.add('age');
+      await s.save(check, boss, audit: false);
+      final bin = await s.create(cabg(mrn: 'T-5', name: 'Test Deleted'), boss);
+      await s.delete(bin, boss);
+      await s.saveCohort('Test group', '{"all":true,"rules":[]}', boss);
+      return s;
+    }))!;
+    await t.pumpWidget(MaterialApp(theme: _theme(), navigatorKey: navKey, home: Shell(person: person)));
+    await settle(t);
+    words.writeln('######## $name');
+    return store;
+  }
+
+  void note(WidgetTester t, String screen) {
+    expect(t.takeException(), isNull, reason: screen);
+    words.writeln('== $screen');
+    for (final e in find.byType(RichText).evaluate()) {
+      final text = (e.widget as RichText).text.toPlainText();
+      // Icons are drawn as letters of a private range.
+      if (text.trim().isNotEmpty && text.codeUnitAt(0) < 0xE000) words.writeln(text.replaceAll('\n', ' / '));
+    }
+  }
+
+  Future<void> tap(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f.first);
+    await t.pump();
+    await t.tap(f.first, warnIfMissed: false);
+    await settle(t);
+  }
+
+  Future<void> back(WidgetTester t) async {
+    navKey.currentState!.pop();
+    await settle(t);
+  }
+
+  for (final (name, size) in const [('phone', Size(400, 860)), ('tablet', Size(1280, 800))]) {
+    for (final person in const [boss, registrar, clerk]) {
+      testWidgets('$name, ${person.role}', (t) async {
+        final phone = name == 'phone';
+        final store = await start(t, size, person, '$name ${person.role}');
+        final sees = person.role == Roles.registrar ? {'Test Soon', 'Test Later'} : {'Test Overdue', 'Test Soon', 'Test Later', 'Test Unchecked'};
+        note(t, 'patients');
+        for (final n in ['Test Overdue', 'Test Soon', 'Test Later', 'Test Unchecked', 'Test Deleted']) {
+          expect(find.text(n), sees.contains(n) ? findsOneWidget : findsNothing, reason: n);
+        }
+
+        // Search and filters.
+        await t.enterText(find.byType(TextField).first, 'soon');
+        await settle(t);
+        expect(find.text('Test Soon'), findsOneWidget);
+        expect(find.text('Test Later'), findsNothing);
+        await t.enterText(find.byType(TextField).first, 'export');
+        await settle(t);
+        note(t, 'search for an action');
+        await t.enterText(find.byType(TextField).first, '');
+        await settle(t);
+
+        // Follow-ups.
+        await tap(t, find.text('Follow-ups'));
+        note(t, 'follow-ups');
+        if (person != registrar) expect(find.text('Test Overdue'), findsOneWidget);
+        await tap(t, find.textContaining('This week'));
+        expect(find.text('Test Soon'), findsOneWidget);
+        note(t, 'follow-ups this week');
+        await tap(t, find.textContaining('Later ·'));
+        note(t, 'follow-ups later');
+        expect(find.text('Test Later'), findsOneWidget);
+        await tap(t, find.text('Test Later'));
+        note(t, 'record from follow-ups');
+        await back(t);
+        await back(t);
+
+        // Exports.
+        await tap(t, find.text('Export'));
+        note(t, 'exports');
+        await back(t);
+
+        // New patient: an old number, then one another surgeon registered, then a new one.
+        await tap(t, find.text('New patient'));
+        note(t, 'new patient');
+        await t.enterText(find.byType(TextField).first, 't-1');
+        await settle(t);
+        note(t, 'new patient, known number');
+        if (person == registrar) {
+          expect(find.textContaining('registered by another surgeon'), findsOneWidget);
+          expect(find.textContaining('Test Overdue'), findsNothing);
+        } else {
+          expect(find.textContaining('Already in CardioReg'), findsOneWidget);
+        }
+        await t.enterText(find.byType(TextField).first, 'T-9');
+        await settle(t);
+        await tap(t, find.text('Create record and start typing'));
+        note(t, 'the new record');
+        expect(await t.runAsync(() async => (await store.byMrn('T-9')).single.createdBy), person.name);
+
+        // Type a value: it saves by itself.
+        final box = find.byType(TextField).at(1);
+        await t.enterText(box, 'Test Nine');
+        await t.pump(const Duration(milliseconds: 700));
+        await settle(t);
+        expect(await t.runAsync(() async => (await store.byMrn('T-9')).single.name), 'Test Nine');
+
+        // Delete it, then undo.
+        await tap(t, find.byTooltip('More'));
+        note(t, 'record menu');
+        final delete = find.text('Delete record');
+        expect(delete, person == clerk ? findsNothing : findsOneWidget);
+        if (person != clerk) {
+          await tap(t, delete);
+          await tap(t, find.widgetWithText(FilledButton, 'Delete record'));
+          expect(find.text('Record deleted'), findsOneWidget);
+          expect(await t.runAsync(() => store.byMrn('T-9')), isEmpty);
+          await tap(t, find.text('Undo'));
+          expect(await t.runAsync(() => store.byMrn('T-9')), hasLength(1));
+        } else {
+          await back(t);
+          await back(t);
+        }
+
+        // Every section of a record.
+        await tap(t, find.text('Test Later'));
+        for (final s in Fields.sections) {
+          final f = phone ? find.text('Next section') : find.text(s.title);
+          if (f.evaluate().isEmpty) continue;
+          await tap(t, f);
+          note(t, 'record, ${s.id}');
+        }
+        await back(t);
+
+        // The other tabs.
+        Future<void> tab(String label) async {
+          // The phone's bar shrinks to one round button while scrolling.
+          final small = find.bySemanticsLabel(RegExp('^Show tabs'));
+          if (small.evaluate().isNotEmpty) await tap(t, small);
+          await tap(t, find.text(label));
+        }
+
+        await tab('Explore');
+        note(t, 'explore');
+        for (final x in ['Analyse', 'Quality']) {
+          await tap(t, find.text(x));
+          note(t, 'explore $x');
+        }
+        await tab('Settings');
+        for (final x in ['Backup & restore', 'Recently deleted', 'Claude Reader setup', 'Team', 'Security & audit log', 'ICU drugs', 'Help: how to…', 'Storage & about']) {
+          await tap(t, find.text(x));
+          note(t, 'settings $x');
+        }
+        await tap(t, find.text('Recently deleted'));
+        expect(find.text('Test Deleted'), person == registrar ? findsNothing : findsOneWidget);
+        expect(find.text('Delete forever'), person == boss ? findsOneWidget : findsNothing);
+        await tap(t, find.text('Team'));
+        expect(find.text('Add person'), person == boss ? findsOneWidget : findsNothing);
+
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 30));
+      });
+    }
+  }
+}

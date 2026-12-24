@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
-import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart' show ValueNotifier, visibleForTesting;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_sqlcipher/sqflite.dart';
@@ -120,6 +120,10 @@ enum CaseStatus { check, draft, followup, complete, inProgress }
 /// Encrypted on-device storage (SQLCipher). The database key is random and kept in the Android Keystore.
 class Store {
   Store._(this._db);
+
+  /// For tests: the same statements on a plain SQLite database.
+  @visibleForTesting
+  Store.on(this._db);
   final Database _db;
   static Store? _instance;
 
@@ -134,6 +138,9 @@ class Store {
   static final revision = ValueNotifier<int>(0);
   static Store get i => _instance!;
 
+  @visibleForTesting
+  static set i(Store s) => _instance = s;
+
   static const _secure = secureStorage;
 
   static Future<Store> open() async {
@@ -145,24 +152,32 @@ class Store {
       await _secure.write(key: 'db_key', value: key);
     }
     final path = p.join(await getDatabasesPath(), 'cardioreg.db');
-    final db = await openDatabase(path, password: key, version: 2, onUpgrade: (db, from, to) async {
-      if (from < 2) await _createCohorts(db);
-    }, onCreate: (db, v) async {
-      await _createCohorts(db);
-      await db.execute('''CREATE TABLE cases(
+    final db = await openDatabase(path, password: key, version: schemaVersion, onUpgrade: upgrade, onCreate: createTables);
+    return _instance = Store._(db);
+  }
+
+  static const schemaVersion = 2;
+
+  @visibleForTesting
+  static Future<void> upgrade(Database db, int from, int to) async {
+    if (from < 2) await _createCohorts(db);
+  }
+
+  @visibleForTesting
+  static Future<void> createTables(Database db, int version) async {
+    await _createCohorts(db);
+    await db.execute('''CREATE TABLE cases(
         id TEXT PRIMARY KEY, mrn TEXT, name TEXT, surgery_date TEXT, procedure TEXT,
         data TEXT NOT NULL, unverified TEXT NOT NULL DEFAULT '[]', completeness INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT, updated_by TEXT,
         deleted INTEGER NOT NULL DEFAULT 0)''');
-      await db.execute('CREATE INDEX cases_mrn ON cases(mrn)');
-      await db.execute('''CREATE TABLE people(
+    await db.execute('CREATE INDEX cases_mrn ON cases(mrn)');
+    await db.execute('''CREATE TABLE people(
         id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL,
         created_at TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0)''');
-      await db.execute('''CREATE TABLE audit(
+    await db.execute('''CREATE TABLE audit(
         id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, person TEXT, action TEXT NOT NULL,
         case_id TEXT, detail TEXT)''');
-    });
-    return _instance = Store._(db);
   }
 
   static Future<void> _createCohorts(Database db) => db.execute('''CREATE TABLE IF NOT EXISTS cohorts(
