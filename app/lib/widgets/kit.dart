@@ -431,8 +431,11 @@ class KitFieldError extends StatelessWidget {
 
 /// A long list as one white surface, built only as far as it is scrolled.
 class KitSliverGroup extends StatelessWidget {
-  const KitSliverGroup({super.key, required this.count, required this.row});
+  const KitSliverGroup({super.key, required this.count, required this.row, this.joined = false});
   final int count;
+
+  /// Continues a white heading above it, so the first row has no round corners.
+  final bool joined;
   final IndexedWidgetBuilder row;
 
   @override
@@ -442,9 +445,9 @@ class KitSliverGroup extends StatelessWidget {
           const r = Radius.circular(18);
           return Material(
             color: C.surface,
-            borderRadius: BorderRadius.vertical(top: i == 0 ? r : Radius.zero, bottom: i == count - 1 ? r : Radius.zero),
+            borderRadius: BorderRadius.vertical(top: i == 0 && !joined ? r : Radius.zero, bottom: i == count - 1 ? r : Radius.zero),
             clipBehavior: Clip.antiAlias,
-            child: Column(children: [if (i > 0) const Divider(height: 1, thickness: 1, color: C.divider), row(context, i)]),
+            child: Column(children: [if (i > 0 || joined) const Divider(height: 1, thickness: 1, color: C.divider), row(context, i)]),
           );
         },
       );
@@ -547,8 +550,11 @@ class KitChoices<T> extends StatelessWidget {
 }
 
 class KitPill extends StatelessWidget {
-  const KitPill(this.text, {super.key, required this.on, required this.onTap});
+  const KitPill(this.text, {super.key, this.count, required this.on, required this.onTap});
   final String text;
+
+  /// How many there are, in quiet grey after the words.
+  final int? count;
   final bool on;
   final VoidCallback onTap;
 
@@ -569,8 +575,13 @@ class KitPill extends StatelessWidget {
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
-                  child: Text(text,
-                      style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? Colors.white : C.ink2)),
+                  child: Text.rich(
+                    TextSpan(text: text, children: [
+                      if (count != null)
+                        TextSpan(text: '  $count', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: on ? C.navInk : C.ink4)),
+                    ]),
+                    style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? Colors.white : C.ink2, fontFeatures: tabular),
+                  ),
                 ),
               ),
             ),

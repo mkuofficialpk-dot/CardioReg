@@ -1,21 +1,21 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app/services.dart';
 import 'app/session.dart';
 import 'app/start_up.dart';
+import 'data/prefs.dart';
 import 'domain/domain.dart';
+import 'features/patients/patients_model.dart';
+import 'features/patients/patients_screen.dart';
 import 'screens/explore.dart';
-import 'screens/home.dart';
 import 'screens/lock.dart';
 import 'screens/settings.dart';
 import 'screens/share_inbox.dart';
 import 'screens/start_problem.dart';
 import 'screens/syntax.dart';
 import 'theme.dart';
-import 'widgets/common.dart';
+import 'widgets/common.dart' show isPhone;
 import 'widgets/floating_dock.dart';
 
 Future<void> main() async {
@@ -75,43 +75,23 @@ class _ShellState extends State<Shell> with UsesServices {
   /// Phone: the bottom bar is shrunk to the current tab (while scrolling down).
   bool mini = false;
 
-  /// Records this person can see that need checking (badge on Patients, phone).
-  int checks = 0;
-  Timer? _recount;
-
-  static const _filledIcons = [Icons.people_alt, Icons.manage_search, Icons.calculate, Icons.settings];
+  /// The patients and how many need checking (the number on the first tab).
+  late final patients = PatientsModel(app.patients, widget.person, lastBackup: Prefs.lastBackup);
 
   @override
   void initState() {
     super.initState();
     // Something may have been shared to CardioReg while it was locked.
     WidgetsBinding.instance.addPostFrameCallback((_) => ShareInbox.check());
-    app.patients.changes.addListener(_scheduleCount);
     DockPrefs.keepOpen.addListener(_keepOpenChanged);
-    _count();
+    patients.load();
   }
 
   @override
   void dispose() {
-    _recount?.cancel();
-    app.patients.changes.removeListener(_scheduleCount);
     DockPrefs.keepOpen.removeListener(_keepOpenChanged);
+    patients.dispose();
     super.dispose();
-  }
-
-  // Records save as you type, so count once things settle.
-  void _scheduleCount() {
-    _recount?.cancel();
-    _recount = Timer(const Duration(milliseconds: 600), _count);
-  }
-
-  Future<void> _count() async {
-    try {
-      final n = (await app.patients.all(widget.person)).where((r) => r.status == CaseStatus.check).length;
-      if (mounted && n != checks) setState(() => checks = n);
-    } catch (_) {
-      // The badge is a hint; a failed count leaves the last one.
-    }
   }
 
   void _keepOpenChanged() {
@@ -133,7 +113,7 @@ class _ShellState extends State<Shell> with UsesServices {
   @override
   Widget build(BuildContext context) {
     final page = switch (index) {
-      0 => HomeScreen(person: widget.person),
+      0 => PatientsScreen(person: widget.person, model: patients),
       1 => ExploreScreen(person: widget.person),
       2 => SyntaxScreen(person: widget.person),
       _ => SettingsScreen(person: widget.person),
@@ -146,20 +126,25 @@ class _ShellState extends State<Shell> with UsesServices {
           onNotification: _onScroll,
           child: SafeArea(bottom: false, child: page),
         ),
-        bottomNavigationBar: FloatingDock(
-          items: NavRail.items,
-          selectedIcons: _filledIcons,
-          index: index,
-          onSelect: _select,
-          mini: mini,
-          onExpand: () => setState(() => mini = false),
-          badge: checks,
+        bottomNavigationBar: ListenableBuilder(
+          listenable: patients,
+          builder: (context, _) => FloatingDock(
+            index: index,
+            onSelect: _select,
+            mini: mini,
+            onExpand: () => setState(() => mini = false),
+            badge: patients.toCheck,
+          ),
         ),
       );
     }
     return Scaffold(
       body: Row(children: [
-        NavRail(index: index, onSelect: (i) => setState(() => index = i)),
+        ListenableBuilder(
+          listenable: patients,
+          builder: (context, _) =>
+              SideDock(index: index, onSelect: _select, badge: patients.toCheck, person: widget.person, onLock: Session.i.lock),
+        ),
         Expanded(child: SafeArea(left: false, child: page)),
       ]),
     );

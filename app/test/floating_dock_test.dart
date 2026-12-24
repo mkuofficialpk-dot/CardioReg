@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:cardioreg/widgets/common.dart';
 import 'package:cardioreg/widgets/floating_dock.dart';
-
-const _filled = [Icons.people_alt, Icons.manage_search, Icons.calculate, Icons.settings];
 
 Widget _host({required int index, required bool mini, int badge = 0, ValueChanged<int>? onSelect, VoidCallback? onExpand}) =>
     MaterialApp(
@@ -11,8 +8,6 @@ Widget _host({required int index, required bool mini, int badge = 0, ValueChange
         extendBody: true,
         body: const SizedBox.expand(),
         bottomNavigationBar: FloatingDock(
-          items: NavRail.items,
-          selectedIcons: _filled,
           index: index,
           onSelect: onSelect ?? (_) {},
           mini: mini,
@@ -35,8 +30,8 @@ void main() {
   testWidgets('open: four tabs with labels, badge on Patients, tap switches tab', (tester) async {
     var picked = -1;
     await tester.pumpWidget(_host(index: 0, mini: false, badge: 3, onSelect: (i) => picked = i));
-    for (final it in NavRail.items) {
-      expect(find.text(it.$2), findsWidgets);
+    for (final it in mainTabs) {
+      expect(find.text(it.$3), findsWidgets);
     }
     expect(find.text('3'), findsWidgets);
     await tester.tap(find.text('Explore'));
