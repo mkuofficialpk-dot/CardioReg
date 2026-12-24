@@ -1,6 +1,7 @@
 import 'capture_section.dart';
 import 'look.dart';
 import 'quality.dart';
+import 'writing.dart';
 
 /// Where a page came from.
 enum PageSource {
@@ -47,6 +48,8 @@ class CapturePage {
     this.sourceName,
     this.lookSet = false,
     this.quarterTurns = 0,
+    this.printedLetters,
+    this.writingChoice,
   });
 
   final String id;
@@ -67,6 +70,13 @@ class CapturePage {
   /// Clockwise quarter turns the user applied (Rotate), 0-3. The original photo is never changed.
   final int quarterTurns;
 
+  /// Letters recognised as print on this tablet; null until measured. Kept as a count, not a verdict, so a better
+  /// rule (or a move to another section) applies to pages already added.
+  final int? printedLetters;
+
+  /// The user said how the page is written; null while it follows what was measured.
+  final Writing? writingChoice;
+
   /// Image hash for the repeat check (64 hex characters), null until measured.
   final String? hash;
 
@@ -77,6 +87,7 @@ class CapturePage {
   String get originalFile => '$id.orig';
   String get lookFile => '$id.look';
 
+  /// The last two take a function so that null can be set: `printedLetters: () => null`.
   CapturePage copyWith({
     CaptureSection? section,
     int? position,
@@ -86,6 +97,8 @@ class CapturePage {
     String? hash,
     bool? lookSet,
     int? quarterTurns,
+    int? Function()? printedLetters,
+    Writing? Function()? writingChoice,
   }) =>
       CapturePage(
         id: id,
@@ -101,6 +114,8 @@ class CapturePage {
         sourceName: sourceName,
         lookSet: lookSet ?? this.lookSet,
         quarterTurns: (quarterTurns ?? this.quarterTurns) % 4,
+        printedLetters: printedLetters == null ? this.printedLetters : printedLetters(),
+        writingChoice: writingChoice == null ? this.writingChoice : writingChoice(),
       );
 
   @override
@@ -113,7 +128,9 @@ class CapturePage {
       other.state == state &&
       other.hash == hash &&
       other.lookSet == lookSet &&
-      other.quarterTurns == quarterTurns;
+      other.quarterTurns == quarterTurns &&
+      other.printedLetters == printedLetters &&
+      other.writingChoice == writingChoice;
 
   @override
   int get hashCode => Object.hash(id, section, position, look, state, hash);

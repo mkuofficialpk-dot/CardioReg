@@ -8,6 +8,7 @@ import '../../theme.dart';
 import '../model/capture_page.dart';
 import '../model/capture_section.dart';
 import '../model/quality.dart';
+import '../model/writing.dart';
 import '../session/capture_controller.dart';
 import 'kit/capture_theme.dart';
 import 'kit/capture_tokens.dart';
@@ -128,6 +129,15 @@ class PageStatus extends StatelessWidget {
   }
 }
 
+/// The small pen on a handwritten page. Printed pages have no mark.
+class HandwrittenMark extends StatelessWidget {
+  const HandwrittenMark({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      const Icon(Icons.edit_outlined, size: 16, color: C.ink3, semanticLabel: 'Handwritten');
+}
+
 /// One page in a section grid.
 class PageCard extends StatelessWidget {
   const PageCard({
@@ -192,6 +202,7 @@ class PageCard extends StatelessWidget {
           child: Row(children: [
             const SizedBox(width: 4),
             Text('$number', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: C.ink2)),
+            if (controller.writingOf(page) == Writing.handwritten) ...const [SizedBox(width: 6), HandwrittenMark()],
             const Spacer(),
             PageStatus(page, read: controller.isRead(page)),
             if (handle != null) handle! else const SizedBox(width: 8),

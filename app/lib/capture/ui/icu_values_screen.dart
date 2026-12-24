@@ -149,6 +149,13 @@ class IcuValuesScreen extends StatelessWidget {
                         onPressed: () => readWithCheck(context, c, [section]),
                       ),
                     ),
+                  for (final u in result?.unreadable ?? const <Unreadable>[])
+                    if (u.page case final photo? when u.key == null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                        child: Text('Could not read: ${u.what.toLowerCase()}, photo $photo',
+                            style: const TextStyle(fontSize: 14, color: C.red, height: 1.4)),
+                      ),
                   if (flags.isNotEmpty) ...[
                     Padding(
                       padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),

@@ -7,8 +7,10 @@ import '../../theme.dart';
 import '../model/capture_page.dart';
 import '../model/capture_section.dart';
 import '../model/look.dart';
+import '../model/writing.dart';
 import '../session/capture_controller.dart';
 import 'add_flow.dart';
+import 'copy.dart';
 import 'kit/capture_theme.dart';
 import 'sheets.dart';
 import 'widgets.dart';
@@ -65,6 +67,13 @@ class _PageScreenState extends State<PageScreen> {
     final before = await c.setPageLook(p.id, look);
     if (before == null || !mounted) return;
     _snack('Look changed to ${look.title}, saved', undo: () => c.restorePageLook(p.id, before));
+  }
+
+  Future<void> _setWriting(CapturePage p, Writing writing) async {
+    final before = await c.setWriting(p.id, writing);
+    if (!mounted) return;
+    _snack('Page ${p.position + 1} set to ${Copy.writing(writing).toLowerCase()}',
+        undo: () => c.setWriting(p.id, before));
   }
 
   /// The page to show after [p] leaves this section: the next one, or the one before if it was last.
@@ -157,6 +166,9 @@ class _PageScreenState extends State<PageScreen> {
                       ),
                     ),
                   ),
+                  if (c.canSetWriting(page))
+                    if (c.writingOf(page) case final writing?)
+                      _WritingRow(writing: writing, onChange: () => _setWriting(page, writing.other)),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                     child: SizedBox(
@@ -193,6 +205,30 @@ class _PageScreenState extends State<PageScreen> {
               ),
             );
           },
+        ),
+      );
+}
+
+/// How the page is written, and one tap to correct it.
+class _WritingRow extends StatelessWidget {
+  const _WritingRow({required this.writing, required this.onChange});
+  final Writing writing;
+  final VoidCallback onChange;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+        child: Align(
+          alignment: Alignment.centerLeft,
+          // Wraps instead of cutting words off when the tablet's text size is large.
+          child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
+            Text(Copy.writing(writing), style: const TextStyle(fontSize: 14, color: Color(0xCCFFFFFF))),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
+              onPressed: onChange,
+              child: Text('Change to ${Copy.writing(writing.other).toLowerCase()}'),
+            ),
+          ]),
         ),
       );
 }

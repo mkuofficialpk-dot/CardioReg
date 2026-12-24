@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "routes": {
+    "printed": {"tier": "fast", "escalate_to": "strong", "verify": "none", "methods": ["page"]},
+    "handwritten": {"tier": "strong", "escalate_to": "strong_other", "verify": "none", "methods": ["page"]},
+    "icu": {"tier": "strong", "escalate_to": "strong_other", "verify": "critical", "methods": ["icu_template", "page"]}
+  },
+  "by_page_type": {"icu_flow_sheet": "icu"},
+  "by_writing": {"handwritten": "handwritten", "printed": "printed"},
+  "printed_when": {
+    "letters_at_least": 300,
+    "letters_at_least_if_usually_handwritten": 600,
+    "usually_handwritten": ["clinic_note", "op_note", "perfusion_record", "followup_note"]
+  }
+}

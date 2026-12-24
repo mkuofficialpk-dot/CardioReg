@@ -7,6 +7,7 @@
 import '../model/capture_page.dart';
 import '../model/capture_session.dart';
 import '../model/capture_settings.dart';
+import '../model/read_job.dart';
 import '../model/section_read.dart';
 
 abstract interface class CaptureRepository {
@@ -38,6 +39,14 @@ abstract interface class CaptureRepository {
   Future<List<SectionRead>> allSectionReads();
 
   Future<void> saveSectionRead(SectionRead r);
+
+  /// Pages in the reading queue, across all sessions.
+  Future<List<ReadJob>> readJobs();
+
+  /// Saves jobs in one transaction (insert or replace).
+  Future<void> saveReadJobs(List<ReadJob> jobs);
+
+  Future<void> deleteReadJobs(Iterable<String> pageIds);
 }
 
 /// Keeps everything in memory. Used by tests, and as a fallback so the module still opens (without keeping pages
@@ -46,6 +55,7 @@ class MemoryCaptureRepository implements CaptureRepository {
   final _sessions = <String, CaptureSession>{};
   final _pages = <String, CapturePage>{};
   final _reads = <String, SectionRead>{};
+  final _jobs = <String, ReadJob>{};
   CaptureSettings _settings = CaptureSettings.defaults;
 
   @override
@@ -67,6 +77,7 @@ class MemoryCaptureRepository implements CaptureRepository {
     _sessions.remove(sessionId);
     _pages.removeWhere((_, p) => p.sessionId == sessionId);
     _reads.removeWhere((_, r) => r.sessionId == sessionId);
+    _jobs.removeWhere((_, j) => j.sessionId == sessionId);
   }
 
   @override
@@ -102,4 +113,17 @@ class MemoryCaptureRepository implements CaptureRepository {
 
   @override
   Future<void> saveSectionRead(SectionRead r) async => _reads['${r.sessionId}|${r.section.id}'] = r;
+
+  @override
+  Future<List<ReadJob>> readJobs() async => _jobs.values.toList();
+
+  @override
+  Future<void> saveReadJobs(List<ReadJob> jobs) async {
+    for (final j in jobs) {
+      _jobs[j.pageId] = j;
+    }
+  }
+
+  @override
+  Future<void> deleteReadJobs(Iterable<String> pageIds) async => pageIds.toList().forEach(_jobs.remove);
 }

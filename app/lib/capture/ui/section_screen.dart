@@ -170,7 +170,7 @@ class _SectionScreenState extends State<SectionScreen> {
     if (progress != null && c.justAddedTo == section) {
       sub = 'Adding ${progress.label}';
     } else if (c.stateOf(section) == ReadState.reading) {
-      sub = reading == null ? 'Reading' : 'Reading, page ${(reading.$1 + 1).clamp(1, reading.$2)} of ${reading.$2}';
+      sub = reading == null ? 'Reading' : Copy.readingProgress(reading.$1, reading.$2);
     } else if (c.stateOf(section) == ReadState.waiting) {
       sub = 'Waiting to be read';
     } else if (_newView) {

@@ -33,7 +33,7 @@ class CaptureEntry {
     }
     if (!context.mounted) return;
     final controller = CaptureController(
-        caseId: caseId, repository: module.repository, vault: module.vault, queue: module.queue);
+        caseId: caseId, repository: module.repository, vault: module.vault, queue: module.queue, meter: module.meter);
     controller.load();
     int? deleted;
     try {

@@ -7,6 +7,7 @@ import 'package:cardioreg/capture/model/capture_page.dart';
 import 'package:cardioreg/capture/model/quality.dart';
 import 'package:cardioreg/capture/model/capture_section.dart';
 import 'package:cardioreg/capture/model/look.dart';
+import 'package:cardioreg/capture/model/read_job.dart';
 import 'package:cardioreg/capture/model/section_read.dart';
 import 'package:cardioreg/capture/processing/measure.dart';
 import 'package:cardioreg/capture/processing/page_processor.dart';
@@ -14,7 +15,8 @@ import 'package:cardioreg/capture/processing/pixels.dart';
 import 'package:cardioreg/capture/reading/read_queue.dart';
 import 'package:cardioreg/capture/reading/read_result.dart';
 import 'package:cardioreg/capture/reading/result_merge.dart';
-import 'package:cardioreg/capture/reading/section_reader.dart';
+import 'package:cardioreg/capture/reading/route_policy.dart';
+import 'package:cardioreg/capture/reading/page_reader.dart';
 import 'package:cardioreg/capture/session/capture_controller.dart';
 import 'package:cardioreg/capture/sources/sources.dart';
 import 'package:cardioreg/capture/store/capture_repository.dart';
@@ -49,28 +51,23 @@ class _FakeProcessor extends PageProcessor {
 }
 
 /// Reads by returning a fixture; records what it was asked; can be told to fail or to wait.
-class _FakeReader implements SectionReader {
-  final calls = <(CaptureSection, int)>[];
-  ReadOutcome? next;
+class _FakeReader implements PageReader {
+  final calls = <CaptureSection>[];
+  PageOutcome? next;
   Completer<void>? hold;
 
-  /// True while a read is paused at [hold].
-  bool held = false;
+  /// Reads paused at [hold]: one per lane at most.
+  int held = 0;
 
   @override
-  Future<ReadOutcome> read(ReadRequest request, {void Function(int done)? onPage, bool Function()? cancelled}) async {
-    calls.add((request.section, request.pages.length));
+  Future<PageOutcome> read(PageRequest request, {bool Function()? cancelled}) async {
+    calls.add(request.section);
     if (hold != null) {
-      held = true;
+      held++;
       await hold!.future;
-      held = false;
+      held--;
     }
-    for (var i = 1; i <= request.pages.length; i++) {
-      onPage?.call(i);
-    }
-    final out = next;
-    if (out != null) return out;
-    return ReadDone(fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs'));
+    return next ?? PageRead(PageAnswer(fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs')));
   }
 }
 
@@ -148,7 +145,7 @@ void main() {
 
     /// Waits until page checks and reading are finished, or reading is paused by the test.
     Future<void> settle() => waitUntil(
-        () => c.isIdle && (queue.isIdle || (reader.held && !reader.hold!.isCompleted)), 'page checks and reading');
+        () => c.isIdle && (queue.isIdle || (reader.held > 0 && !reader.hold!.isCompleted)), 'page checks and reading');
 
     tearDown(() async {
       await settle();
@@ -169,8 +166,8 @@ void main() {
       await settle();
       reader.hold!.complete();
       await settle();
-      expect([for (final x in reader.calls) x.$1], [CaptureSection.labs, CaptureSection.icu],
-          reason: 'labs had already started; ICU jumps the rest of the line');
+      expect(reader.calls, [CaptureSection.labs, CaptureSection.icu, CaptureSection.labs],
+          reason: 'one lab page had already started; ICU goes before the other');
       expect(c.stateOf(CaptureSection.labs), ReadState.read);
       expect(c.valuesOf(CaptureSection.labs)['hb'], 12.8);
       expect(c.toCheckCount(CaptureSection.labs), greaterThan(0));
@@ -191,7 +188,7 @@ void main() {
       await c.read(CaptureSection.icu);
       reader.hold!.complete();
       await settle();
-      expect([for (final x in reader.calls) x.$1].skip(1).toList(), [CaptureSection.icu, CaptureSection.echoCath]);
+      expect(reader.calls.skip(1).toList(), [CaptureSection.icu, CaptureSection.echoCath]);
     });
 
     test('confirm all, a changed value, a removed value', () async {
@@ -222,7 +219,7 @@ void main() {
       expect(c.allRead, isFalse);
       await c.read(CaptureSection.labs);
       await settle();
-      expect(reader.calls.last.$2, 1);
+      expect(reader.calls, hasLength(3), reason: 'two pages, then only the new one');
       expect(c.newPagesIn(CaptureSection.labs), isEmpty);
       expect(c.confirmedOf(CaptureSection.labs), contains('hb'));
     });
@@ -230,14 +227,15 @@ void main() {
     test('no internet: the section waits for internet; no reader: says so', () async {
       await c.addPages(CaptureSection.labs, Stream.fromIterable([page(1)]));
       await settle();
-      reader.next = const ReadFailed(ReadFailure.offline, 'no internet');
+      reader.next = const PageFailed(ReadFailure.offline, 'no internet');
       await c.read(CaptureSection.labs);
       await settle();
       expect(c.stateOf(CaptureSection.labs), ReadState.failed);
       expect(c.readOf(CaptureSection.labs)!.failure, ReadFailure.offline);
+      final route = RoutePolicy.builtIn.route('printed')!;
       final r2 = await const NotSetUpReader()
-          .read(const ReadRequest(section: CaptureSection.labs, pages: []));
-      expect((r2 as ReadFailed).failure, ReadFailure.notSetUp);
+          .read(PageRequest(section: CaptureSection.labs, jpeg: Uint8List(0), route: route, tier: route.tier));
+      expect((r2 as PageFailed).failure, ReadFailure.notSetUp);
     });
 
     test('cancel takes a waiting section out of the line', () async {

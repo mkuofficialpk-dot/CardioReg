@@ -18,13 +18,16 @@ import '../model/look.dart';
 import '../model/page_ops.dart';
 import '../model/quality.dart';
 import '../model/section_read.dart';
+import '../model/writing.dart';
 import '../../data/import_parser.dart';
 import '../../fields.dart';
 import '../handoff.dart';
 import '../processing/measure.dart';
 import '../processing/page_processor.dart';
+import '../processing/writing_meter.dart';
 import '../reading/read_queue.dart';
 import '../reading/read_result.dart';
+import '../reading/route_policy.dart';
 import '../../data/icu.dart' show mergeIcu;
 import '../sources/sources.dart';
 import '../store/capture_repository.dart';
@@ -37,11 +40,13 @@ class CaptureController extends ChangeNotifier {
     required PageVault vault,
     PageProcessor processor = const PageProcessor(),
     ReadQueue? queue,
+    WritingMeter? meter,
     DateTime Function()? clock,
   })  : _repo = repository,
         _vault = vault,
         _processor = processor,
         _readQueue = queue,
+        _meter = meter,
         _now = clock ?? DateTime.now {
     _readQueue?.addListener(_onQueue);
   }
@@ -51,6 +56,7 @@ class CaptureController extends ChangeNotifier {
   final PageVault _vault;
   final PageProcessor _processor;
   final ReadQueue? _readQueue;
+  final WritingMeter? _meter;
   final DateTime Function() _now;
   static const _uuid = Uuid();
 
@@ -95,6 +101,12 @@ class CaptureController extends ChangeNotifier {
           if (p.quality.isPending) _enqueue(p.id);
         }
         await _loadReads();
+        // Pages added before the app could tell print from handwriting.
+        if (_meter != null) {
+          for (final p in _pages) {
+            if (p.printedLetters == null && !isRead(p)) _enqueue(p.id);
+          }
+        }
       }
     }, 'Your pages could not be loaded.');
     loading = false;
@@ -173,7 +185,7 @@ class CaptureController extends ChangeNotifier {
       await _vault.put(p.originalFile, inc.bytes);
       await _vault.delete([p.lookFile]);
       _thumbs.remove(id);
-      await _save([p.copyWith(quality: QualityReport.pending, hash: '', quarterTurns: 0)]);
+      await _save([p.copyWith(quality: QualityReport.pending, hash: '', quarterTurns: 0, printedLetters: () => null, writingChoice: () => null)]);
       _enqueue(id);
       await _touch();
     }, 'The new photo could not be saved. The old one is kept.');
@@ -256,6 +268,7 @@ class CaptureController extends ChangeNotifier {
         await _vault.put(current.lookFile, look);
         _thumbs[id] = look;
         _lookVersion[id] = lookVersion(id) + 1;
+        await _measureWriting(id, look);
         debugPrint('Capture: page checked in ${watch.elapsedMilliseconds} ms');
       } catch (e) {
         debugPrint('Capture: page check failed: $e');
@@ -267,6 +280,38 @@ class CaptureController extends ChangeNotifier {
       _notify();
     }
     _working = false;
+  }
+
+  Future<void> _measureWriting(String id, Uint8List look) async {
+    final meter = _meter;
+    if (meter == null || page(id)?.printedLetters != null) return;
+    final letters = await meter.letters(look);
+    final current = page(id);
+    if (letters == null || current == null) return;
+    await _save([current.copyWith(printedLetters: () => letters)]);
+  }
+
+  // ------------------------------------------------------------------ printed or handwritten
+
+  RoutePolicy get _policy => _readQueue?.policy ?? RoutePolicy.builtIn;
+
+  /// How a page will be read. Null while it is still being measured.
+  Writing? writingOf(CapturePage p) =>
+      p.writingChoice == null && p.printedLetters == null && !_policy.isFixed(p.section) ? null : _policy.writingOf(p);
+
+  /// False where every page is read the same way (ICU sheets), and once the page is read.
+  bool canSetWriting(CapturePage p) => !_policy.isFixed(p.section) && !isRead(p);
+
+  /// The user says how a page is written; null goes back to what was measured. Returns the choice it had, for Undo.
+  Future<Writing?> setWriting(String id, Writing? writing) async {
+    final p = page(id);
+    if (p == null) return null;
+    await _guard(() async {
+      await _save([p.copyWith(writingChoice: () => writing)]);
+      await _readQueue?.reroute(id);
+    }, 'This could not be changed.');
+    _notify();
+    return p.writingChoice;
   }
 
   // ------------------------------------------------------------------ looks and thumbnails
@@ -337,7 +382,7 @@ class CaptureController extends ChangeNotifier {
     final p = page(id);
     if (p == null) return;
     await _guard(() async {
-      await _save([p.copyWith(quarterTurns: p.quarterTurns + 1)]);
+      await _save([p.copyWith(quarterTurns: p.quarterTurns + 1, printedLetters: () => null)]);
       _enqueue(id);
       await _touch();
     }, 'The page could not be turned.');
@@ -519,7 +564,7 @@ class CaptureController extends ChangeNotifier {
     await _guard(() async {
       await _repo.saveSectionRead(SectionRead.initial(session.id, s, _now().toUtc()));
       await _loadReads();
-      await _readQueue?.enqueue(session.id, s);
+      await _readQueue?.enqueue(session.id, s, fresh: true);
     }, 'This section could not be read again.');
   }
 

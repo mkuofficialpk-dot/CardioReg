@@ -8,18 +8,23 @@ import 'package:cardioreg/capture/model/capture_page.dart';
 import 'package:cardioreg/capture/model/capture_section.dart';
 import 'package:cardioreg/capture/model/look.dart';
 import 'package:cardioreg/capture/model/quality.dart';
+import 'package:cardioreg/capture/model/read_job.dart';
 import 'package:cardioreg/capture/model/section_read.dart';
 import 'package:cardioreg/capture/processing/measure.dart';
 import 'package:cardioreg/capture/processing/page_processor.dart';
 import 'package:cardioreg/capture/processing/pixels.dart';
+import 'package:cardioreg/capture/processing/writing_meter.dart';
 import 'package:cardioreg/capture/reading/read_queue.dart';
-import 'package:cardioreg/capture/reading/section_reader.dart';
+import 'package:cardioreg/capture/reading/page_reader.dart';
 import 'package:cardioreg/capture/session/capture_controller.dart';
 import 'package:cardioreg/capture/sources/sources.dart';
 import 'package:cardioreg/capture/store/capture_repository.dart';
 import 'package:cardioreg/capture/store/page_vault.dart';
 import 'package:cardioreg/capture/ui/icu_values_screen.dart';
+import 'package:cardioreg/capture/ui/page_screen.dart';
 import 'package:cardioreg/capture/ui/pages_screen.dart';
+import 'package:cardioreg/capture/ui/section_screen.dart';
+import 'package:cardioreg/capture/ui/widgets.dart';
 import 'package:cardioreg/capture/ui/values_screen.dart';
 import 'package:cardioreg/fields.dart';
 import 'package:flutter/material.dart';
@@ -50,10 +55,16 @@ class _FakeProcessor extends PageProcessor {
   Future<Uint8List> look(DecodedPage page, Look look) async => Uint8List.fromList([page.rgba.data[1]]);
 }
 
-class _FixtureReader implements SectionReader {
+class _FixtureReader implements PageReader {
   @override
-  Future<ReadOutcome> read(ReadRequest request, {void Function(int done)? onPage, bool Function()? cancelled}) async =>
-      ReadDone(_fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs'));
+  Future<PageOutcome> read(PageRequest request, {bool Function()? cancelled}) async =>
+      PageRead(PageAnswer(_fixture(request.section == CaptureSection.icu ? 'reading_icu' : 'reading_labs')));
+}
+
+/// A page's letter count is ten times its first byte.
+class _FakeMeter implements WritingMeter {
+  @override
+  Future<int?> letters(Uint8List jpeg) async => jpeg[0] * 10;
 }
 
 void main() {
@@ -68,7 +79,7 @@ void main() {
         final repo = MemoryCaptureRepository();
         final vault = await PageVault.open(dir, _MemKeys());
         queue = ReadQueue(repo, vault, () => _FixtureReader());
-        c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue);
+        c = CaptureController(caseId: 'case-1', repository: repo, vault: vault, processor: const _FakeProcessor(), queue: queue, meter: _FakeMeter());
         await c.load();
         for (final s in [CaptureSection.labs, CaptureSection.icu]) {
           await c.addPages(s, Stream.fromIterable([IncomingPage(Uint8List.fromList([s.index + 1, 0]), PageSource.scanner)]));
@@ -190,6 +201,48 @@ void main() {
     await settle(tester);
     expect(find.text('Lab reports'), findsWidgets);
     expect(find.text('Discharge summary'), findsNothing, reason: 'the list is behind the section');
+    await finish(tester);
+  });
+
+  testWidgets('Handwritten pages carry a pen, and one tap corrects a page', (tester) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await prepare(tester);
+    const section = CaptureSection.discharge;
+    await tester.runAsync(() async {
+      await c.addPages(section, Stream.fromIterable([
+        for (final n in [60, 5]) IncomingPage(Uint8List.fromList([n, 0]), PageSource.scanner),
+      ]));
+      c.clearJustAdded();
+      await waitUntil(() => c.isIdle, 'page checks');
+    });
+    await tester.pumpWidget(MaterialApp(home: SectionScreen(controller: c, section: section)));
+    await settle(tester);
+    expect(find.byType(HandwrittenMark), findsOneWidget, reason: 'page 1 is print and has no mark');
+
+    final printed = c.pagesIn(section).first;
+    await tester.pumpWidget(MaterialApp(home: PageScreen(controller: c, section: section, initialId: printed.id)));
+    await settle(tester);
+    expect(find.text('Printed'), findsOneWidget);
+    await tester.tap(find.text('Change to handwritten'));
+    await tester.runAsync(() => waitUntil(() => queue.isIdle && c.page(printed.id)!.writingChoice != null, 'the choice'));
+    await settle(tester);
+    expect(find.text('Page 1 set to handwritten'), findsOneWidget);
+    expect(find.text('Handwritten'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    expect(find.text('Printed'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await finish(tester);
+  });
+
+  testWidgets('An ICU sheet has no writing to correct', (tester) async {
+    await prepare(tester);
+    final sheet = c.pagesIn(CaptureSection.icu).single;
+    await tester.pumpWidget(MaterialApp(home: PageScreen(controller: c, section: CaptureSection.icu, initialId: sheet.id)));
+    await settle(tester);
+    expect(find.textContaining('Change to'), findsNothing);
     await finish(tester);
   });
 }

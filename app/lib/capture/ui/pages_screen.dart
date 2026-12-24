@@ -241,7 +241,7 @@ class _PagesScreenState extends State<PagesScreen> {
         Text(
           c.allRead
               ? 'Amber values can still be confirmed in the final check.'
-              : 'One section is read at a time. ICU goes first when several are waiting.',
+              : Copy.queueNote,
           style: const TextStyle(fontSize: 13, color: C.ink3, height: 1.4),
         ),
       ],
@@ -355,7 +355,7 @@ class _SectionRow extends StatelessWidget {
       trailing = Padding(padding: const EdgeInsets.all(12), child: Icon(Icons.add, color: dark ? Colors.white : C.blue));
     } else if (reading) {
       final p = c.progressOf(section);
-      sub = p == null ? 'Reading' : 'Reading, page ${(p.$1 + 1).clamp(1, p.$2)} of ${p.$2}';
+      sub = p == null ? 'Reading' : Copy.readingProgress(p.$1, p.$2);
       below = Padding(
         padding: const EdgeInsets.only(top: 8),
         child: LinearProgressIndicator(
@@ -367,7 +367,7 @@ class _SectionRow extends StatelessWidget {
         ),
       );
     } else if (state == ReadState.waiting) {
-      sub = 'Waiting, next in line';
+      sub = 'Waiting to be read';
       trailing = _small('Cancel', () => c.cancelRead(section));
     } else if (state == ReadState.failed && read?.failure == ReadFailure.offline) {
       sub = 'Waiting for internet';

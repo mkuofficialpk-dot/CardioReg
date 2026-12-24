@@ -12,13 +12,16 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 
+import 'processing/writing_meter.dart';
+import 'reading/page_reader.dart';
 import 'reading/read_queue.dart';
-import 'reading/section_reader.dart';
+import 'reading/route_policy.dart';
 import 'store/capture_repository.dart';
 import 'store/cleanup.dart';
 import 'store/page_vault.dart';
@@ -43,9 +46,12 @@ class CaptureModule {
   late ReadQueue _queue;
   Future<bool>? _opening;
 
-  /// What reads pages. Set by the app's reading settings (an AI provider behind [SectionReader]);
+  /// Tells printed pages from handwritten ones, on the tablet.
+  final WritingMeter meter = OcrWritingMeter();
+
+  /// What reads pages. Set by the app's reading settings (an AI provider behind [PageReader]);
   /// until then nothing is read and sections say a reader is not set up.
-  SectionReader reader = const NotSetUpReader();
+  PageReader reader = const NotSetUpReader();
 
   CaptureRepository get repository {
     _ensureReady();
@@ -80,7 +86,7 @@ class CaptureModule {
         path: p.join(await getDatabasesPath(), 'capture.db'),
         password: await keys.databasePassword(),
       );
-      _queue = ReadQueue(_repo, _vault, () => reader);
+      _queue = ReadQueue(_repo, _vault, () => reader, policy: await _loadPolicy(), meter: meter);
       _status = CaptureStatus.ready;
       unawaited(_cleanupQuietly());
       unawaited(_queue.resume());
@@ -92,6 +98,16 @@ class CaptureModule {
       _status = CaptureStatus.unavailable;
       _opening = null; // allow a later retry
       return false;
+    }
+  }
+
+  /// A missing or damaged rules file never stops reading: the built-in copy is used.
+  Future<RoutePolicy> _loadPolicy() async {
+    try {
+      return RoutePolicy.parse(await rootBundle.loadString(RoutePolicy.assetPath));
+    } catch (e) {
+      debugPrint('Capture: reading rules could not be loaded, using the built-in ones: $e');
+      return RoutePolicy.builtIn;
     }
   }
 

@@ -2,6 +2,7 @@
 
 import '../model/capture_section.dart';
 import '../model/quality.dart';
+import '../model/writing.dart';
 
 class Copy {
   const Copy._();
@@ -34,7 +35,17 @@ class Copy {
         QualityIssue.unchecked => 'Page $number could not be checked.',
       };
 
+  /// Pages finish in any order, so this counts them instead of naming one.
+  static String readingProgress(int done, int total) => 'Reading, $done of ${pages(total)} done';
+
+  static const queueNote = 'ICU sheets are read first, then other handwritten pages. Printed pages are read alongside.';
+
   static const checkingNote = 'Checking sharpness, light, glare and repeats.';
+  static String writing(Writing w) => switch (w) {
+        Writing.printed => 'Printed',
+        Writing.handwritten => 'Handwritten',
+      };
+
   static const readHint = 'Or read each section from inside it as soon as it is complete.';
   static const lookFooter = 'The reader reads the look you choose. The untouched photo is kept only as a backup.';
 }

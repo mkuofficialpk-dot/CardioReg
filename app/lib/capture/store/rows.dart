@@ -9,7 +9,9 @@ import '../model/capture_section.dart';
 import '../model/capture_session.dart';
 import '../model/look.dart';
 import '../model/quality.dart';
+import '../model/read_job.dart';
 import '../model/section_read.dart';
+import '../model/writing.dart';
 
 class Rows {
   const Rows._();
@@ -64,16 +66,6 @@ class Rows {
       };
 
   static SectionRead sectionReadFrom(Map<String, Object?> r) {
-    List<String> strings(Object? v) {
-      if (v is! String || v.isEmpty) return const [];
-      try {
-        final j = jsonDecode(v);
-        return j is List ? [for (final e in j) e.toString()] : const [];
-      } on FormatException {
-        return const [];
-      }
-    }
-
     final result = r['result'];
     return SectionRead(
       sessionId: r['session_id'] as String,
@@ -84,10 +76,51 @@ class Rows {
       failureText: r['failure_text'] as String?,
       result: result == null ? null : _json(result),
       edits: _json(r['edits']),
-      confirmed: strings(r['confirmed']).toSet(),
-      readPageIds: strings(r['page_ids']),
+      confirmed: _strings(r['confirmed']).toSet(),
+      readPageIds: _strings(r['page_ids']),
     );
   }
+
+  static List<String> _strings(Object? v) {
+    if (v is! String || v.isEmpty) return const [];
+    try {
+      final j = jsonDecode(v);
+      return j is List ? [for (final e in j) e.toString()] : const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
+  static Map<String, Object?> job(ReadJob j) => {
+        'page_id': j.pageId,
+        'session_id': j.sessionId,
+        'section': j.section.id,
+        'position': j.position,
+        'queued_at': _date(j.queuedAt),
+        'state': j.state.id,
+        'route': j.route,
+        'tier': j.tier?.id,
+        'second_try': j.secondTry ? 1 : 0,
+        'answer': j.answer == null ? null : jsonEncode(j.answer!.result),
+        'doubts': jsonEncode(j.answer?.doubts ?? const <String>[]),
+        'failure': j.failure?.id,
+        'failure_text': j.failureText,
+      };
+
+  static ReadJob jobFrom(Map<String, Object?> r) => ReadJob(
+        pageId: r['page_id'] as String,
+        sessionId: r['session_id'] as String,
+        section: CaptureSection.fromId(r['section'] as String?),
+        position: (r['position'] as num?)?.toInt() ?? 0,
+        queuedAt: _parse(r['queued_at']),
+        state: JobState.fromId(r['state'] as String?),
+        route: r['route'] as String?,
+        tier: ReadTier.fromId(r['tier'] as String?),
+        secondTry: r['second_try'] == 1,
+        answer: r['answer'] == null ? null : PageAnswer(_json(r['answer']), doubts: _strings(r['doubts'])),
+        failure: r['failure'] == null ? null : ReadFailure.fromId(r['failure'] as String?),
+        failureText: r['failure_text'] as String?,
+      );
 
   static Map<String, Object?> page(CapturePage p) => {
         'id': p.id,
@@ -102,6 +135,8 @@ class Rows {
         'source_name': p.sourceName,
         'look_set': p.lookSet ? 1 : 0,
         'turns': p.quarterTurns,
+        'printed_letters': p.printedLetters,
+        'writing': p.writingChoice?.id,
         'created_at': _date(p.createdAt),
       };
 
@@ -120,6 +155,8 @@ class Rows {
       sourceName: r['source_name'] as String?,
       lookSet: r['look_set'] == 1,
       quarterTurns: (r['turns'] as num?)?.toInt() ?? 0,
+      printedLetters: (r['printed_letters'] as num?)?.toInt(),
+      writingChoice: Writing.fromId(r['writing'] as String?),
       createdAt: _parse(r['created_at']),
     );
   }
