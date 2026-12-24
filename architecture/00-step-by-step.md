@@ -74,7 +74,7 @@ The steps use one example: **a creatinine result of 1.4 mg/dL** for a made-up pa
 The app loads the definitions of all 233 fields, opens the database, prepares automatic backup and applies the screenshot
 setting. If any of this fails, it shows an error page and does not open the records.
 
-**Source [1]:** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+**Source [1]:** [`main.dart` main()](../app/lib/main.dart#L21)
 
 ### Step 2. The encrypted database opens
 
@@ -85,7 +85,7 @@ setting. If any of this fails, it shows an error page and does not open the reco
 The database file is unreadable without its key. On the very first start, the app creates a random 256-bit key and puts it
 in storage protected by the Android Keystore. On later starts, it reads the same key and opens `cardioreg.db`.
 
-**Source [2]:** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
+**Source [2]:** [`store.dart` open()](../app/lib/data/store.dart#L48)
 
 ### Step 3. The person unlocks the app
 
@@ -97,7 +97,7 @@ The user chooses their name and enters a 6-digit PIN. The app never stores the P
 compares the result with the scrambled version in the database. If they match, the unlock is written to the audit log and
 the patient list opens. A fingerprint can be used instead.
 
-**Source [3]:** [`lock.dart` PIN entry](../app/lib/screens/lock.dart#L100-L101) · [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` unlock and log](../app/lib/screens/lock.dart#L71-L76)
+**Source [3]:** [`lock.dart` PIN entry](../app/lib/screens/lock.dart) · [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` unlock and log](../app/lib/screens/lock.dart)
 
 ## B. Enter the data
 
@@ -110,7 +110,7 @@ the patient list opens. A fingerprint can be used instead.
 The user types `TEST-001`. The app searches for it first, so the same patient is not entered twice by accident. If it is
 new, the app creates a record with its own unique ID.
 
-**Source [4]:** [`store.dart` byMrn()](../app/lib/data/store.dart#L209-L214) · [`store.dart` create()](../app/lib/data/store.dart#L217-L222)
+**Source [4]:** [`store.dart` byMrn()](../app/lib/data/store.dart#L148) · [`store.dart` create()](../app/lib/data/store.dart#L156)
 
 ### Step 5. Values come in
 
@@ -125,7 +125,7 @@ There are two ways in:
 
 At this point the value is only in memory. It is not saved yet.
 
-**Source [5]:** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56)
+**Source [5]:** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56)
 
 ### Step 6. A person reviews imported values
 
@@ -137,7 +137,7 @@ The review screen compares each imported value with the record. New values are a
 which one to keep. Values that nobody has confirmed yet are marked amber, and stay amber until someone checks them against
 the paper file.
 
-**Source [6]:** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+**Source [6]:** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
 
 ## C. Save to the database
 
@@ -163,7 +163,7 @@ shows "Not saved — tap to retry" and the values stay on screen.
 
 Imported values skip this wait: they are saved as soon as the user accepts them in step 6.
 
-**Source [8]:** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115)
+**Source [8]:** [`record.dart` _flush()](../app/lib/screens/record.dart#L124)
 
 ### Step 9. The record is written to the database
 
@@ -174,7 +174,7 @@ Imported values skip this wait: they are saved as soon as the user accepts them 
 This is where the data moves into permanent storage. The scores are calculated once more, then the whole record is written
 as one row in the `cases` table. SQLCipher encrypts it on its way to the file.
 
-**Source [9]:** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
+**Source [9]:** [`store.dart` save()](../app/lib/data/store.dart#L163)
 
 ### Step 10. The change is logged
 
@@ -185,7 +185,7 @@ as one row in the `cases` table. SQLCipher encrypts it on its way to the file.
 The app adds a line to the `audit` table: this person edited `creatinine` on this record at this time. It stores the field's
 name, not its value. An import is logged as one line with the number of values added. The app then announces that data has changed, which starts step 12.
 
-**Source [10]:** [`store.dart` edit entry](../app/lib/data/store.dart#L238-L239) · [`store.dart` log()](../app/lib/data/store.dart#L376-L377)
+**Source [10]:** [`store.dart` edit entry](../app/lib/data/store.dart) · [`store.dart` log()](../app/lib/data/store.dart#L322)
 
 ## D. Use the data
 
@@ -200,7 +200,7 @@ their role allows. For example, a registrar sees only their own cases.
 
 If the user exports, the app creates an Excel, CSV or PDF file. **Exports are not encrypted**, unlike backups.
 
-**Source [11]:** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200) · [`store.dart` canSee()](../app/lib/data/store.dart#L46-L47)
+**Source [11]:** [`store.dart` cases()](../app/lib/data/store.dart#L137) · [`person.dart` canSee()](../app/lib/domain/person.dart#L11)
 
 ## E. Back up to the user's storage
 
@@ -216,7 +216,7 @@ as Google Drive or the tablet's own storage. After that, steps 12 to 14 run with
 After a change, the app waits 20 seconds. Each new change restarts the wait, so the app does not back up after every
 keystroke. It also starts a backup when the user leaves the app.
 
-**Source [12]:** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L35-L41) · [`main.dart` leaving the app](../app/lib/main.dart#L56-L58)
+**Source [12]:** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L41) · [`main.dart` leaving the app](../app/lib/main.dart)
 
 ### Step 13. The database is copied and encrypted
 
@@ -229,7 +229,7 @@ them with a key made from the backup password. Without that password, nobody can
 
 Photos in the capture module are temporary and are not included.
 
-**Source [13]:** [`store.dart` snapshot()](../app/lib/data/store.dart#L325-L332) · [`backup_codec.dart` encode()](../app/lib/data/backup_codec.dart#L34-L39)
+**Source [13]:** [`store.dart` snapshot()](../app/lib/data/store.dart#L271) · [`backup_codec.dart` encode()](../app/lib/data/backup_codec.dart#L34-L39)
 
 ### Step 14. The backup file is written
 
@@ -240,7 +240,7 @@ Photos in the capture module are temporary and are not included.
 Android writes the result to the place the user chose and replaces the old content of the same file. If this fails, for
 example because the location is no longer available, the app shows the problem and tries again after the next change.
 
-**Source [14]:** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+**Source [14]:** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 
 ## F. Restore on a new tablet
 
@@ -255,7 +255,7 @@ These steps run only when someone needs them, for example after a tablet is lost
 The user picks the file and enters the backup password. A wrong password or a damaged file is refused, and nothing on the
 tablet changes. Otherwise the app says how many records it can bring back and asks before continuing.
 
-**Source [15]:** [`backup.dart` restore()](../app/lib/screens/backup.dart#L164-L186) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
+**Source [15]:** [`backup.dart` restore()](../app/lib/screens/backup.dart#L169) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
 
 ### Step 16. Records are merged into the database
 
@@ -266,7 +266,7 @@ tablet changes. Otherwise the app says how many records it can bring back and as
 The app compares each record by its ID and adds it if it is missing or if the backup's copy is newer. Nothing on the tablet
 is deleted. The records, including the creatinine of 1.4, are now back, and the path continues from step 3.
 
-**Source [16]:** [`store.dart` merge()](../app/lib/data/store.dart#L337-L371)
+**Source [16]:** [`store.dart` merge()](../app/lib/data/store.dart#L283)
 
 ## Where the data is at each moment
 

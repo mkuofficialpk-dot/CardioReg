@@ -19,6 +19,8 @@ class C {
   static const blue = Color(0xFF1D4ED8);
   static const blueDark = Color(0xFF1E40AF);
   static const blueSoft = Color(0xFFEEF3FF);
+  static const tonal = Color(0xFFE3EAFD);
+  static const tonalInk = Color(0xFF1E3A8A);
   static const amber = Color(0xFFF59E0B);
   static const amberInk = Color(0xFF92400E);
   static const amberSoft = Color(0xFFFFFBEB);

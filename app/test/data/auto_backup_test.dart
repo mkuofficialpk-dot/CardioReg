@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:cardioreg/data/auto_backup.dart';
 import 'package:cardioreg/domain/domain.dart';
 import 'package:flutter/services.dart';

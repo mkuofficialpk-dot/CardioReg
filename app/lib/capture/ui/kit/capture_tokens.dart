@@ -13,8 +13,8 @@ class CaptureTokens {
   const CaptureTokens._();
 
   // Added by the module (design v4).
-  static const tonal = Color(0xFFE3EAFD);
-  static const tonalInk = Color(0xFF1E3A8A);
+  static const tonal = C.tonal;
+  static const tonalInk = C.tonalInk;
 
   // Spacing scale (dp).
   static const s4 = 4.0, s8 = 8.0, s12 = 12.0, s16 = 16.0, s20 = 20.0, s24 = 24.0;

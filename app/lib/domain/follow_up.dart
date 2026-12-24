@@ -38,3 +38,12 @@ int followupsDueSoon(List<CaseRecord> recs) {
     return d != null && !d.due.isAfter(limit);
   }).length;
 }
+
+enum FollowupGroup { overdue, week, later }
+
+/// [today] is midnight of the current day. "This week" is today and the next 7 days.
+FollowupGroup followupGroup(DateTime due, DateTime today) => switch (due.difference(today).inDays) {
+      < 0 => FollowupGroup.overdue,
+      <= 7 => FollowupGroup.week,
+      _ => FollowupGroup.later,
+    };

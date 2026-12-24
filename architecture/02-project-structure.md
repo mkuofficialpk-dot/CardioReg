@@ -30,9 +30,13 @@ repository holds only the Android code written for this project.
 
 ```text
 app/lib/
-├── main.dart                    Start-up, session, auto-lock, navigation shell
+├── main.dart                    The app and its navigation shell
 ├── fields.dart                  Loads fields.json; decides which sections apply
 ├── theme.dart                   Colours and component styles
+│
+├── app/                         START-UP, SESSION AND AUTO-LOCK, SERVICES FOR THE SCREENS
+├── domain/                      TERMS, RULES AND REPOSITORY INTERFACES
+├── features/                    SCREENS IN THE NEW STRUCTURE, one folder each (see page 9)
 │
 ├── calc/                        MEDICAL FORMULAS
 │   ├── scores.dart              EuroSCORE II, BMI, BSA, creatinine clearance, TTR
@@ -40,6 +44,8 @@ app/lib/
 │
 ├── data/                        RULES, STORAGE AND FILES
 │   ├── store.dart               Encrypted database, people, PINs, audit log
+│   ├── local_repositories.dart  The only way screens reach the database; checks roles
+│   ├── prefs.dart               Small settings in the Android Keystore
 │   ├── icu.dart                 ICU timeline: drug doses, VIS, ventilation, kidney injury
 │   ├── checks.dart              Warnings for unusual or missing values
 │   ├── import_parser.dart       Turns an AI reply into clean values
@@ -67,7 +73,6 @@ app/lib/
 │   ├── share_inbox.dart         Text shared from another app
 │   ├── explore.dart             Filter and analyse
 │   ├── quality.dart             Data quality view
-│   ├── followups.dart           Follow-up list
 │   ├── case_summary.dart        PDF for one patient
 │   ├── exports.dart             Export screen
 │   ├── backup.dart              Backup and restore
@@ -75,6 +80,7 @@ app/lib/
 │
 ├── widgets/                     SHARED COMPONENTS
 │   ├── common.dart              Navigation rail, panels, chips, sheets
+│   ├── kit.dart                 The shared look of the redesigned screens
 │   └── floating_dock.dart       Phone navigation bar
 │
 └── capture/                     PATIENT FILE MODULE (below)
@@ -112,7 +118,7 @@ flowchart TB
 - **[Step 8]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500) · [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
 - **[Step 9 (no AI reader connected yet)]** [`section_reader.dart`](../app/lib/capture/reading/section_reader.dart)
 - **[Step 10]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
 
 | Folder | Role |
 | --- | --- |
@@ -133,4 +139,5 @@ flowchart TB
 | Adjust a warning range | `valueRanges` in `data/checks.dart` |
 | Add a statistical test | `data/stats.dart`, then `data/analysis.dart` |
 | Connect an AI reader | Implement `SectionReader` in `capture/reading/` |
-| Change the database schema | `Store.open()`: raise the version and add an upgrade step |
+| Change the database schema | `Store.upgrade()`: raise `schemaVersion`, add a step, and test it on an older file |
+| Build or move a screen | [Layers, rules and the move checklist](09-layers-and-checklist.md) |

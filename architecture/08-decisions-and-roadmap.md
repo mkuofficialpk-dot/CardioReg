@@ -81,6 +81,6 @@ These are proposals, in suggested order.
 | --- | --- | --- |
 | 1 | Connect an AI reader through `SectionReader`, covering identity details before pages are sent | Captured pages can be read |
 | 2 | Block screenshots by default and move the signing key out of the repository | Ready for real patient data |
-| 3 | Enforce roles inside `Store` | Permissions no longer depend on each screen |
+| 3 | Move the other screens to view models, one by one ([checklist](09-layers-and-checklist.md)) | Easier to maintain and test |
 | 4 | Split the largest screens into smaller widgets | Easier to maintain and test |
 | 5 | Add tests on a real or emulated tablet | Covers the database, camera and backup |

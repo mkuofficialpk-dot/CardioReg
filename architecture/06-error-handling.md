@@ -28,9 +28,9 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 
 - **[Step 3, unusual value]** [`checks.dart`](../app/lib/data/checks.dart)
 - **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101)
+- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L124) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78)
 - **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
-- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L21)
 
 ## Error catalogue
 
@@ -42,6 +42,9 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 | A save fails | Shows "Not saved — tap to retry"; edits stay on screen | `record.dart` |
 | User leaves before autosave runs | Saves as the screen closes | `record.dart` |
 | A value is changed by mistake | Undo, up to 40 steps | `record.dart` |
+| The last change can't be saved as a record closes | A message names the record | `record.dart` |
+| The key of the records is missing | No new key is made; try again, or start again from a backup | `start_problem.dart` |
+| Backup settings can't be read at start | The app opens and says backup did not start | `start_up.dart` |
 | A record is deleted by mistake | Undo, or restore from Recently deleted | `store.dart` |
 
 ### Data entry
@@ -97,8 +100,6 @@ The internet case applies once an AI reader is connected.
 
 | Priority | Improvement | Reason |
 | --- | --- | --- |
-| High | Handle a failed save as the record screen closes | The user has already left, so a failure is not shown |
-| High | Test database upgrades on real older files | Upgrades are the riskiest moment for stored data |
 | Medium | Keep a local error log without patient data | Faults currently depend on the user copying a message |
 | Medium | Schedule regular test restores | A backup is proven only when it has been restored |
 | Low | Check `fields.json` against a schema during the build | A mistake there would affect every screen |

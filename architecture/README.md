@@ -24,11 +24,11 @@ flowchart LR
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178) · [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
-- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164) · [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 5]** [`reports.dart` nextFollowup()](../app/lib/data/reports.dart#L121) · [`analysis.dart`](../app/lib/data/analysis.dart) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 5]** [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`analysis.dart`](../app/lib/data/analysis.dart) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 ## Documents
 
@@ -43,6 +43,7 @@ flowchart LR
 | 6 | [Error handling plan](06-error-handling.md) | What can go wrong, and what does the app do? |
 | 7 | [Testing and release](07-testing-and-release.md) | How do we know it is correct, and how does it reach the tablet? |
 | 8 | [Decisions and roadmap](08-decisions-and-roadmap.md) | Why was it built this way, and what is left? |
+| 9 | [Layers, rules and the move checklist](09-layers-and-checklist.md) | Which part may use which, and what must every screen keep doing? |
 
 This page shows the whole design in one place. Each document above explains its part in full.
 
@@ -99,10 +100,10 @@ flowchart TB
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103)
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94)
 - **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
-- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
+- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 - **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart)
 
 More detail: [System overview](01-system-overview.md)
@@ -132,10 +133,10 @@ The numbers follow one edited value. The capture module is a separate route and 
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 
 More detail: [Layer responsibilities](01-system-overview.md#layers)
 
@@ -197,7 +198,7 @@ flowchart TB
 - **[Step 8]** [`capture_controller.dart` read()](../app/lib/capture/session/capture_controller.dart#L494-L500) · [`read_queue.dart` _pump()](../app/lib/capture/reading/read_queue.dart#L94)
 - **[Step 9 (no AI reader connected yet)]** [`section_reader.dart`](../app/lib/capture/reading/section_reader.dart)
 - **[Step 10]** [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+- **[Step 11]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
 
 More detail: [Capture module](02-project-structure.md#the-capture-module)
 
@@ -216,8 +217,8 @@ flowchart LR
 **Sources**
 
 - **[Step 1]** [`capture_controller.dart` addPages()](../app/lib/capture/session/capture_controller.dart#L129-L164) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
-- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
-- **[Step 3]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204) · [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
+- **[Step 2]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
+- **[Step 3]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188) · [`store.dart` save()](../app/lib/data/store.dart#L163)
 
 More detail: [Tables and fields](04-data-model.md)
 
@@ -234,11 +235,11 @@ flowchart TB
 
 **Sources**
 
-- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
-- **[Layer 2]** [`store.dart` canSee()](../app/lib/data/store.dart#L46-L47)
-- **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
-- **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
-- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Layer 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
+- **[Layer 2]** [`person.dart` canSee()](../app/lib/domain/person.dart#L11)
+- **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
+- **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L48)
+- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 More detail: [Security and privacy](05-security-and-privacy.md)
 
@@ -271,14 +272,14 @@ Boxes with the same number are alternatives, or happen side by side.
 
 **Sources**
 
-- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
-- **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
-- **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L217-L222)
-- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
-- **[Step 6]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
+- **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
+- **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
+- **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L156)
+- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
+- **[Step 6]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
 - **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
-- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`reports.dart` nextFollowup()](../app/lib/data/reports.dart#L121) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L163)
+- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports.dart`](../app/lib/screens/exports.dart)
 
 More detail: [All nine workflows](03-workflows.md)
 
@@ -314,11 +315,11 @@ sequenceDiagram
 
 **Sources**
 
-- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
-- **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148)
-- **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L310-L319)
-- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L71-L76)
-- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart#L107-L123)
+- **[Steps 1, 2 and 6]** [`main.dart` main()](../app/lib/main.dart#L21)
+- **[Steps 3 to 5]** [`store.dart` open()](../app/lib/data/store.dart#L48)
+- **[Steps 7 and 8]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256)
+- **[Steps 9 and 10]** [`lock.dart` _unlocked()](../app/lib/screens/lock.dart#L73)
+- **[Step 11]** [`lock.dart` wrong PIN](../app/lib/screens/lock.dart)
 
 More detail: [Start-up and unlock](03-workflows.md#2-start-up-and-unlock)
 
@@ -347,12 +348,12 @@ sequenceDiagram
 
 **Sources**
 
-- **[Steps 1 to 3]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103)
+- **[Steps 1 to 3]** [`record.dart` _set()](../app/lib/screens/record.dart#L94)
 - **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 5]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115)
-- **[Step 6]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237)
-- **[Step 7]** [`store.dart` log()](../app/lib/data/store.dart#L376-L377)
-- **[Step 8]** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L35-L41)
+- **[Step 5]** [`record.dart` _flush()](../app/lib/screens/record.dart#L124)
+- **[Step 6]** [`store.dart` save()](../app/lib/data/store.dart#L163)
+- **[Step 7]** [`store.dart` log()](../app/lib/data/store.dart#L322)
+- **[Step 8]** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L41)
 
 More detail: [Editing and autosave](03-workflows.md#4-editing-and-autosave)
 
@@ -384,9 +385,9 @@ Boxes with the same number are alternatives, or happen side by side. A pasted re
 
 - **[Steps 1 and 2]** [`scan.dart`](../app/lib/screens/scan.dart)
 - **[Step 3]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
-- **[Steps 4 and 5]** [`import.dart` _rows()](../app/lib/screens/import.dart#L163-L178)
-- **[Steps 6 and 7]** [`import.dart` _apply()](../app/lib/screens/import.dart#L187-L204)
-- **[Step 8]** [`record.dart` _confirm()](../app/lib/screens/record.dart#L149-L153)
+- **[Steps 4 and 5]** [`import.dart` _rows()](../app/lib/screens/import.dart#L164)
+- **[Steps 6 and 7]** [`import.dart` _apply()](../app/lib/screens/import.dart#L188)
+- **[Step 8]** [`record.dart` _confirm()](../app/lib/screens/record.dart#L172)
 
 More detail: [Importing values](03-workflows.md#5-importing-values)
 
@@ -442,12 +443,12 @@ flowchart TB
 
 **Sources**
 
-- **[Step 1]** [`store.dart` snapshot()](../app/lib/data/store.dart#L325-L332)
+- **[Step 1]** [`store.dart` snapshot()](../app/lib/data/store.dart#L271)
 - **[Step 2]** [`backup_codec.dart` compression](../app/lib/data/backup_codec.dart#L37)
 - **[Step 3]** [`backup_codec.dart` encode()](../app/lib/data/backup_codec.dart#L34-L39)
-- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
-- **[Step 5]** [`backup.dart` restore()](../app/lib/screens/backup.dart#L164-L186) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
-- **[Steps 6 and 7]** [`store.dart` merge()](../app/lib/data/store.dart#L337-L371)
+- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 5]** [`backup.dart` restore()](../app/lib/screens/backup.dart#L169) · [`backup_codec.dart` decode()](../app/lib/data/backup_codec.dart#L42-L58)
+- **[Steps 6 and 7]** [`store.dart` merge()](../app/lib/data/store.dart#L283)
 
 More detail: [Backup and restore](03-workflows.md#7-backup-and-restore)
 
@@ -470,7 +471,7 @@ Boxes with the same number are alternatives, or happen side by side.
 
 **Sources**
 
-- **[Step 1]** [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 1]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 2]** [`filters.dart`](../app/lib/data/filters.dart)
 - **[Step 3]** [`quality.dart`](../app/lib/screens/quality.dart) · [`analysis.dart`](../app/lib/data/analysis.dart)
 - **[Step 4]** [`analysis.dart`](../app/lib/data/analysis.dart) · [`stats.dart`](../app/lib/data/stats.dart)
@@ -498,9 +499,9 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 
 - **[Step 3, unusual value]** [`checks.dart`](../app/lib/data/checks.dart)
 - **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L106-L115) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101)
+- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L124) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78)
 - **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
-- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L71-L87)
+- **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L21)
 
 More detail: [Error handling plan](06-error-handling.md)
 

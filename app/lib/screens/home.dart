@@ -8,7 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup.dart';
 import 'exports.dart';
-import 'followups.dart';
+import '../features/followups/followups_screen.dart';
 import 'new_patient.dart';
 import 'record.dart';
 

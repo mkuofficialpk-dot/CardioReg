@@ -38,10 +38,10 @@ flowchart TB
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103)
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94)
 - **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
-- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L74-L101) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
+- **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 - **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart)
 
 ## Layers
@@ -67,10 +67,10 @@ The numbers follow one edited value. The capture module is a separate route and 
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L76-L103) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L225-L237) · [`store.dart` cases()](../app/lib/data/store.dart#L198-L200)
+- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L139-L148) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
+- **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
 
 | Layer | Responsibility | Must not do |
 | --- | --- | --- |

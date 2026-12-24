@@ -348,7 +348,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     final other = ReadingPlan.of([for (final a in _ai.ais) if (a.id != ai.id) a], const {}).handwritten;
     final yes = await showDialog<bool>(
       context: context,
-      builder: (c) => AiTheme(
+      builder: (c) => KitTheme(
         child: AlertDialog(
           title: Text('Remove ${ai.name}?', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
           content: SizedBox(
@@ -491,7 +491,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       };
 
   @override
-  Widget build(BuildContext context) => AiTheme(
+  Widget build(BuildContext context) => KitTheme(
         child: PopScope(
           canPop: _views.isEmpty,
           onPopInvokedWithResult: (didPop, _) {

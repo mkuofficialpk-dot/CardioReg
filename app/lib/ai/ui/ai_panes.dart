@@ -35,7 +35,7 @@ class AiHomePane extends StatelessWidget {
     final empty = ai.ais.isEmpty;
     final label = empty ? 'Add an AI' : 'Add another AI';
     String reads(SavedAi? a, PageKind k) => a == null ? 'No AI is working' : AiCopy.modelOf(a, ModelChoice.inUse(a, k));
-    return AiPane(
+    return KitPane(
       title: AiCopy.title,
       onBack: onBack,
       footer: [
@@ -52,10 +52,10 @@ class AiHomePane extends StatelessWidget {
           const _Middle(Icons.description_outlined, 'No AI added yet',
               'Add an AI and its key. It will read the pages you photograph and fill in the values for you to check.')
         else ...[
-          const AiHeading('Your AIs'),
-          AiGroup(children: [
+          const KitHeading('Your AIs'),
+          KitGroup(children: [
             for (final a in ai.ais)
-              AiRow(
+              KitRow(
                 leading: AiLogo(a.provider),
                 title: a.name,
                 detailWidget: AiStatusLabel(a.status),
@@ -64,16 +64,16 @@ class AiHomePane extends StatelessWidget {
                 onTap: canChange ? () => onOpen(a.id) : null,
               ),
           ]),
-          const AiHeading('Who reads what'),
-          AiGroup(children: [
+          const KitHeading('Who reads what'),
+          KitGroup(children: [
             for (final (k, title) in const [(PageKind.handwritten, 'Handwritten pages'), (PageKind.printed, 'Printed pages')])
-              AiRow(
+              KitRow(
                 title: title,
                 detail: reads(k == PageKind.handwritten ? plan.handwritten : plan.printed, k),
                 value: ai.readers[k] == null ? 'Automatic' : 'Chosen',
                 onTap: canChange ? () => onReader(k) : null,
               ),
-            AiRow(
+            KitRow(
               title: 'Unclear pages',
               detail: plan.second == null ? 'Add a second AI to read them again' : '${plan.second!.name} reads them a second time',
               trailing: plan.second == null && canChange ? const Icon(Icons.add, color: C.blue) : null,
@@ -81,8 +81,8 @@ class AiHomePane extends StatelessWidget {
             ),
           ]),
         ],
-        if (!empty) const AiNote(Icons.lock_outline, AiCopy.covered),
-        if (!canChange) const AiNote(Icons.info_outline, AiCopy.onlyConsultant),
+        if (!empty) const KitNote(Icons.lock_outline, AiCopy.covered),
+        if (!canChange) const KitNote(Icons.info_outline, AiCopy.onlyConsultant),
       ],
     );
   }
@@ -141,28 +141,28 @@ class _AiAddPaneState extends State<AiAddPane> {
     final builtIn = q.isEmpty ? catalog.builtIn : catalog.searchBuiltIn(q);
     final others = q.isEmpty ? const <AiProvider>[] : catalog.searchDirectory(q);
     final none = builtIn.isEmpty && others.isEmpty;
-    return AiPane(
+    return KitPane(
       title: 'Add an AI',
       onBack: widget.onBack,
       wide: widget.wide,
       children: [
         AiSearchField(hint: 'Search by name', onChanged: (v) => setState(() => _query = v)),
         if (q.isEmpty) ...[
-          const AiHeading('Free to start'),
-          AiGroup(children: [for (final p in builtIn) if (p.listedAsFree) _row(p)]),
-          const AiHeading('Paid'),
-          AiGroup(children: [for (final p in builtIn) if (!p.listedAsFree) _row(p)]),
-          const AiHeading('Not in the list?'),
+          const KitHeading('Free to start'),
+          KitGroup(children: [for (final p in builtIn) if (p.listedAsFree) _row(p)]),
+          const KitHeading('Paid'),
+          KitGroup(children: [for (final p in builtIn) if (!p.listedAsFree) _row(p)]),
+          const KitHeading('Not in the list?'),
         ] else ...[
-          if (builtIn.isNotEmpty) ...[const AiHeading('Built in'), AiGroup(children: [for (final p in builtIn) _row(p)])],
-          if (others.isNotEmpty) ...[const AiHeading('Found in the AI directory'), AiGroup(children: [for (final p in others) _row(p)])],
+          if (builtIn.isNotEmpty) ...[const KitHeading('Built in'), KitGroup(children: [for (final p in builtIn) _row(p)])],
+          if (others.isNotEmpty) ...[const KitHeading('Found in the AI directory'), KitGroup(children: [for (final p in others) _row(p)])],
           if (none)
             _Middle(Icons.search_off, 'No AI called “$q”', 'Check the spelling, or add it with the address from its website.')
           else
-            const AiHeading('Not the one you want?'),
+            const KitHeading('Not the one you want?'),
         ],
-        AiGroup(children: [
-          AiRow(
+        KitGroup(children: [
+          KitRow(
               leading: const Icon(Icons.link, color: C.ink),
               title: 'Add your own AI',
               detail: 'Any AI that gives you an address and a key',
@@ -175,7 +175,7 @@ class _AiAddPaneState extends State<AiAddPane> {
 
   Widget _row(AiProvider p) {
     final added = widget.ai.byId(p.id) != null;
-    return AiRow(
+    return KitRow(
       leading: AiLogo(p),
       title: p.name,
       detail: p.recommended && !added ? '${p.company}. Recommended to start with' : p.company,
@@ -270,7 +270,7 @@ class _Field extends StatelessWidget {
           const SizedBox(height: 6),
           Semantics(label: label, child: child),
           if (error != null)
-            AiFieldError(error!)
+            KitFieldError(error!)
           else if (help != null)
             Padding(padding: const EdgeInsets.only(top: 6), child: Text(help!, style: const TextStyle(fontSize: 13.5, color: C.ink4))),
         ]),
@@ -291,15 +291,15 @@ class AiKeyPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = provider;
-    return AiPane(
+    return KitPane(
       title: replacing ? 'Replace key' : 'Add ${p.name}',
       onBack: onBack,
       wide: wide,
       footer: [_TestButton(keyText: keyText, onTest: onTest)],
       children: [
         AiTop(p, title: Text(p.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)), detail: 'Your key and pages go to ${p.host}'),
-        AiGroup(children: [
-          AiRow(
+        KitGroup(children: [
+          KitRow(
             title: p.listedAsFree ? 'Get a free key' : 'Get your key',
             detail: p.keyPlace.isEmpty ? 'Sign in on the website of ${p.name}, create an API key and copy it' : 'Sign in at ${p.keyPlace}, create a key and copy it',
             trailing: onOpenSite == null ? null : SoftButton(label: 'Open', icon: Icons.open_in_new, small: true, onPressed: onOpenSite),
@@ -307,12 +307,12 @@ class AiKeyPane extends StatelessWidget {
         ]),
         AiKeyField(controller: keyText, onPaste: onPaste, error: error, onDone: onTest),
         if (p.origin != AiOrigin.builtIn)
-          const AiCaution(
+          const KitCaution(
               title: 'CardioReg hasn’t tested this AI',
               text: 'Use it only if you trust this company. It will read a sample page first, so you can see how well it does. Check its values with extra care.'),
-        const AiNote(Icons.lock_outline, AiCopy.keyLocked),
+        const KitNote(Icons.lock_outline, AiCopy.keyLocked),
         if (p.mayKeepFree)
-          AiNote(Icons.info_outline, 'On free plans, ${p.freeRule == FreeRule.price ? 'the AI company' : p.company} may keep what you send. Identity details are covered first.'),
+          KitNote(Icons.info_outline, 'On free plans, ${p.freeRule == FreeRule.price ? 'the AI company' : p.company} may keep what you send. Identity details are covered first.'),
       ],
     );
   }
@@ -343,7 +343,7 @@ class AiOwnPane extends StatelessWidget {
   final bool wide;
 
   @override
-  Widget build(BuildContext context) => AiPane(
+  Widget build(BuildContext context) => KitPane(
         title: 'Add your own AI',
         onBack: onBack,
         wide: wide,
@@ -367,11 +367,11 @@ class AiOwnPane extends StatelessWidget {
           _Field(
             label: 'Connection type',
             help: 'Most AIs use the OpenAI type.',
-            child: AiSegments<AiWire>(label: 'Connection type', choices: {for (final w in AiWire.values) w: w.label}, value: wire, onChanged: onWire),
+            child: KitSegments<AiWire>(label: 'Connection type', choices: {for (final w in AiWire.values) w: w.label}, value: wire, onChanged: onWire),
           ),
           AiKeyField(controller: keyText, onPaste: onPaste, error: keyError, onDone: onTest),
-          const AiCaution(title: 'Add only an AI you trust', text: 'Covered pages will be sent to this address. CardioReg hasn’t tested it.'),
-          const AiNote(Icons.lock_outline, AiCopy.keyLocked),
+          const KitCaution(title: 'Add only an AI you trust', text: 'Covered pages will be sent to this address. CardioReg hasn’t tested it.'),
+          const KitNote(Icons.lock_outline, AiCopy.keyLocked),
         ],
       );
 }
@@ -385,11 +385,11 @@ class AiModelRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const AiHeading('Models'),
+        const KitHeading('Models'),
         AiPlanChoice(ai: ai, onPlan: onPlan),
-        AiGroup(children: [
+        KitGroup(children: [
           for (final (k, title) in const [(PageKind.handwritten, 'For handwritten pages'), (PageKind.printed, 'For printed pages')])
-            AiRow(
+            KitRow(
               title: title,
               detail: ModelChoice.inUse(ai, k)?.name ?? 'No model to use',
               value: ai.models.any((m) => m.id == ai.picks[k]) ? 'Chosen' : 'Automatic',
@@ -413,7 +413,7 @@ class AiPlanChoice extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(4, 0, 4, 10), child: Text(t, style: const TextStyle(fontSize: 13.5, color: C.ink4, height: 1.45)));
     if (free && paid) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        AiSegments<ModelPlan>(label: 'Free or paid models', choices: planChoices, value: ai.plan, onChanged: onPlan),
+        KitSegments<ModelPlan>(label: 'Free or paid models', choices: planChoices, value: ai.plan, onChanged: onPlan),
         const SizedBox(height: 8),
         line(AiCopy.plan(ai.plan, ai.provider, unknown: ai.models.any((m) => m.free == null && ai.plan.allows(m)))),
       ]);
@@ -443,7 +443,7 @@ class AiTestPane extends StatelessWidget {
     final stop = failed == null ? null : AiCopy.stopped(failed, ai.name, r!.modelName, r.score, ai.provider.place);
     final at = failed != null ? r!.failedAt! : step;
     final chooseModel = failed == AiProblem.cannotRead || failed == AiProblem.modelUnavailable;
-    return AiPane(
+    return KitPane(
       title: stop?.title ?? (r == null ? 'Testing ${ai.name}' : '${ai.name} is ready'),
       onBack: onBack,
       wide: wide,
@@ -463,17 +463,17 @@ class AiTestPane extends StatelessWidget {
       children: [
         Semantics(
           liveRegion: true,
-          child: AiGroup(children: [
+          child: KitGroup(children: [
             for (final (s, text) in [(TestStep.connect, 'Connecting to ${ai.name}'), (TestStep.key, 'Checking the key'), (TestStep.page, 'Reading a sample page')])
               _step(text, done: r?.passed == true || s.index < at.index, now: r == null && s == at, problem: s == at ? stop?.step : null,
                   detail: s == TestStep.page && r?.passed == true ? '${r!.score} of 12 values right' : null),
           ]),
         ),
-        if (r == null) const AiNote(Icons.info_outline, 'The sample is a made-up report. No patient’s page is used.'),
-        if (stop != null) AiNote(Icons.info_outline, stop.advice),
+        if (r == null) const KitNote(Icons.info_outline, 'The sample is a made-up report. No patient’s page is used.'),
+        if (stop != null) KitNote(Icons.info_outline, stop.advice),
         if (r?.passed == true) ...[
           AiModelRows(ai: ai, onPlan: onPlan, onOpen: onModel),
-          const AiNote(Icons.info_outline, AiCopy.sampleNote),
+          const KitNote(Icons.info_outline, AiCopy.sampleNote),
         ],
       ],
     );
@@ -521,26 +521,26 @@ class AiOnePane extends StatelessWidget {
   final bool wide;
 
   @override
-  Widget build(BuildContext context) => AiPane(
+  Widget build(BuildContext context) => KitPane(
         title: ai.name,
         onBack: onBack,
         wide: wide,
         children: [
           AiTop(ai.provider, title: AiStatusLabel(ai.status), detail: ai.provider.host),
           switch (ai.status) {
-            AiStatus.badKey => AiCaution(
+            AiStatus.badKey => KitCaution(
                 title: '${ai.name} no longer accepts this key',
                 text: 'It may have been deleted or expired. Pages wait until it works again.',
                 action: FilledButton(onPressed: onReplace, child: const Text('Replace key'))),
-            AiStatus.limit => const AiCaution(
+            AiStatus.limit => const KitCaution(
                 title: 'Today’s free limit is used up', text: 'It works again by itself when the limit resets. To go on now, add another AI.'),
-            AiStatus.noCredit => AiCaution(title: 'No credit left', text: 'Add credit at ${ai.provider.place}, then test the key again.'),
+            AiStatus.noCredit => KitCaution(title: 'No credit left', text: 'Add credit at ${ai.provider.place}, then test the key again.'),
             _ => const SizedBox.shrink(),
           },
-          const AiHeading('Key'),
-          AiGroup(children: [
-            AiRow(title: 'Ends in ${ai.keyEnd}', detail: 'Added ${AiCopy.day(ai.addedAt)}', trailing: SoftButton(label: 'Replace', small: true, onPressed: onReplace)),
-            AiRow(title: ai.status == AiStatus.untested ? 'Test the key' : 'Test again', detail: 'Reads the sample page', trailing: rowArrow, onTap: onTest),
+          const KitHeading('Key'),
+          KitGroup(children: [
+            KitRow(title: 'Ends in ${ai.keyEnd}', detail: 'Added ${AiCopy.day(ai.addedAt)}', trailing: SoftButton(label: 'Replace', small: true, onPressed: onReplace)),
+            KitRow(title: ai.status == AiStatus.untested ? 'Test the key' : 'Test again', detail: 'Reads the sample page', trailing: rowArrow, onTap: onTest),
           ]),
           if (ai.models.isNotEmpty) AiModelRows(ai: ai, onPlan: onPlan, onOpen: onModel),
           const SizedBox(height: 16),
@@ -578,7 +578,7 @@ class _AiModelsPaneState extends State<AiModelsPane> {
     final shown = [for (final m in all) if ('${m.name} ${m.id}'.toLowerCase().contains(q)) m];
     final auto = ModelChoice.automatic(ai, widget.kind);
     final picked = ai.models.any((m) => m.id == ai.picks[widget.kind]) ? ai.picks[widget.kind] : null;
-    return AiPane(
+    return KitPane(
       title: hand ? 'Model for handwriting' : 'Model for printed pages',
       subtitle: widget.refreshing ? 'Getting the latest list…' : AiCopy.updated(ai.modelsAt, DateTime.now()),
       onBack: widget.onBack,
@@ -598,7 +598,7 @@ class _AiModelsPaneState extends State<AiModelsPane> {
             selected: picked == null,
             onTap: () => widget.onPick(null),
           ),
-        AiHeading(q.isEmpty ? '${all.length} ${all.length == 1 ? 'model' : 'models'} to choose from' : '${shown.length} found'),
+        KitHeading(q.isEmpty ? '${all.length} ${all.length == 1 ? 'model' : 'models'} to choose from' : '${shown.length} found'),
         if (shown.isEmpty)
           const Padding(
               padding: EdgeInsets.symmetric(horizontal: 4),
@@ -612,7 +612,7 @@ class _AiModelsPaneState extends State<AiModelsPane> {
             selected: picked == m.id,
             onTap: () => widget.onPick(m.id),
           ),
-        const AiNote(Icons.info_outline, AiCopy.listNote),
+        const KitNote(Icons.info_outline, AiCopy.listNote),
       ],
     );
   }
