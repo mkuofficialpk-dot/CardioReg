@@ -5,26 +5,21 @@ import '../theme.dart';
 /// The CardioReg mark: a C drawn as a curved surgical needle, then one line of the register.
 /// The same shape as branding/mark.svg and the Android app icon; change all of them together.
 class CardioRegMark extends StatelessWidget {
-  /// Navy and blue, for light backgrounds.
-  const CardioRegMark({super.key, required this.size}) : needle = C.nav, line = C.blue;
-
-  /// White and light blue, for navy or blue backgrounds.
-  const CardioRegMark.onDark({super.key, required this.size}) : needle = Colors.white, line = const Color(0xFF9DBBFF);
+  /// Navy and blue: put it on a white or light background.
+  const CardioRegMark({super.key, required this.size});
 
   final double size;
-  final Color needle, line;
 
   @override
   Widget build(BuildContext context) => Semantics(
         label: 'CardioReg',
         image: true,
-        child: CustomPaint(size: Size.square(size), painter: _MarkPainter(needle, line)),
+        child: CustomPaint(size: Size.square(size), painter: const _MarkPainter()),
       );
 }
 
 class _MarkPainter extends CustomPainter {
-  const _MarkPainter(this.needle, this.line);
-  final Color needle, line;
+  const _MarkPainter();
 
   // Drawn on a 100 x 100 grid.
   static final _needle = Path()
@@ -44,10 +39,10 @@ class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.width / 100, size.height / 100);
-    canvas.drawPath(_needle, Paint()..color = needle);
-    canvas.drawRect(_line, Paint()..color = line);
+    canvas.drawPath(_needle, Paint()..color = C.nav);
+    canvas.drawRect(_line, Paint()..color = C.blue);
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) => old.needle != needle || old.line != line;
+  bool shouldRepaint(_MarkPainter old) => false;
 }

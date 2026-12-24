@@ -312,9 +312,9 @@ class _Brand extends StatelessWidget {
         Container(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(18)),
           alignment: Alignment.center,
-          child: const CardioRegMark.onDark(size: 42),
+          child: const CardioRegMark(size: 46),
         ),
         const SizedBox(height: 20),
         const Text('CardioReg',

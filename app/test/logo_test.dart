@@ -8,7 +8,7 @@ void main() {
     final semantics = t.ensureSemantics();
     await t.pumpWidget(MaterialApp(home: Scaffold(body: NavRail(index: 0, onSelect: (_) {}))));
     expect(find.byType(CardioRegMark), findsOneWidget);
-    expect(t.getSize(find.byType(CardioRegMark)), const Size.square(30));
+    expect(t.getSize(find.byType(CardioRegMark)), const Size.square(32));
     expect(find.bySemanticsLabel('CardioReg'), findsOneWidget);
     semantics.dispose();
   });

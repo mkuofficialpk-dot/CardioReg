@@ -31,9 +31,9 @@ class NavRail extends StatelessWidget {
           width: 44,
           height: 44,
           margin: const EdgeInsets.only(bottom: 18),
-          decoration: BoxDecoration(color: C.blue, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: C.surface, borderRadius: BorderRadius.circular(12)),
           alignment: Alignment.center,
-          child: const CardioRegMark.onDark(size: 30),
+          child: const CardioRegMark(size: 32),
         ),
         for (var i = 0; i < items.length; i++) ...[
           if (i == items.length - 1) const Spacer(),
