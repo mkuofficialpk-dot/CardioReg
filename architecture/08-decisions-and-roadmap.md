@@ -48,16 +48,15 @@ It has its own database, keys and entry point, and hands values over only throug
 ### Use Flutter's built-in state management
 
 - **Gained:** fewer dependencies and less to learn.
-- **Given up:** the screens not moved yet hold a lot of logic. `icu_panel.dart` and `record.dart` each exceed 1,000 lines.
 
 ## Known limitations
 
 | Area | Limitation |
 | --- | --- |
 | Capture | No AI reader is connected, so captured pages are not read automatically |
-| Permissions | Applied by the screens; `Store` does not enforce them |
+| Permissions | Checked in the repositories; `Store` itself does not enforce them |
 | Layering | `calc/scores.dart` and `data/icu.dart` import each other |
-| Layering | `capture/ui/icu_values_screen.dart` uses the app's `icu_panel.dart` directly |
+| Layering | `capture/ui/icu_values_screen.dart` uses the record's `features/icu/icu_sheets.dart` directly |
 | Medical use | Not certified as a medical device; results support a clinician and do not replace one |
 | Old tools | `tools/` still points to the previous Supabase folders and lists 225 fields, not 233 |
 

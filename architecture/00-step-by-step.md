@@ -125,7 +125,7 @@ There are two ways in:
 
 At this point the value is only in memory. It is not saved yet.
 
-**Source [5]:** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56)
+**Source [5]:** [`record_model.dart` set()](../app/lib/features/record/record_model.dart#L120) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56)
 
 ### Step 6. A person reviews imported values
 
@@ -163,7 +163,7 @@ shows "Not saved — tap to retry" and the values stay on screen.
 
 Imported values skip this wait: they are saved as soon as the user accepts them in step 6.
 
-**Source [8]:** [`record.dart` _flush()](../app/lib/screens/record.dart#L124)
+**Source [8]:** [`record_model.dart` _save()](../app/lib/features/record/record_model.dart#L188)
 
 ### Step 9. The record is written to the database
 

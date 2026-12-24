@@ -16,6 +16,9 @@ import 'dart:math' as math;
 
 import '../calc/scores.dart' show toNum;
 
+/// One hour, event, set of results or shift, or the whole stay.
+typedef IcuRow = Map<String, Object?>;
+
 class IcuDrug {
   final String key, name;
   final double single;

@@ -22,7 +22,7 @@ flowchart LR
 | `domain/` | `Person`, `CaseRecord`, follow-up rules, repository interfaces | only itself and `fields.dart` |
 | `data/` | The database behind the interfaces, backup, exports, statistics | `domain/`, `calc/` |
 | `features/<name>/` | One feature: its view model and its screen | `domain/`, `widgets/`, helpers of `data/` |
-| `screens/` | Screens not moved yet (they already use the repositories) | the same |
+| `screens/` | Scan a printed form, and files shared to the app: short steps without a screen of their own look yet | the same |
 | `widgets/kit.dart` | The shared look: bars, lists, round buttons, status | `theme.dart` |
 | `app/` | Start-up, signed-in person, `AppServices` | everything |
 
@@ -61,8 +61,8 @@ as each role on phone and tablet, and can save every word shown, to compare befo
 | Unlock and first run | PIN per person, last person first, pause after 5 wrong PINs that survives closing, fingerprint, restore on a new device | ✓ |
 | Patients | Search by anything, action words, filters, backup reminder, follow-up and check badges, undo after deleting | ✓ |
 | New patient | MR number finds old patients, "registered by another surgeon", new operation copies patient details, procedure choice, add pages | ✓ |
-| Record | Sections by procedure, autosave, undo (40 steps), confirm one or all, warnings, scores, summary, SYNTAX, ICU, pages, scan, import, delete | |
-| ICU flow sheet | Grid and chart, doses, unchecked rows, unit drug strengths | |
+| Record | Sections by procedure, autosave, undo (40 steps), confirm one or all, warnings, scores, summary, SYNTAX, ICU, pages, scan, import, delete | ✓ |
+| ICU flow sheet | Grid and chart, doses, unchecked rows, unit drug strengths | ✓ |
 | Import review | New, different and same values; choice per value; wrong-patient warning; existing, new operation or new patient | ✓ |
 | Pages (capture) | Has its own layers already; its look is the model for the others | ✓ |
 | AI for reading | Keys, models, tests; consultant only | ✓ |

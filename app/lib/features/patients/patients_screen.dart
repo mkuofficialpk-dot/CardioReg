@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/auto_backup.dart';
 import '../../domain/domain.dart';
 import '../../fields.dart';
-import '../../screens/record.dart';
+import '../record/record_screen.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart' show fmtDate, isPhone, toast;
 import '../../widgets/floating_dock.dart' show FloatingDock;

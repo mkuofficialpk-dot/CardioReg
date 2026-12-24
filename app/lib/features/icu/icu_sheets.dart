@@ -5,13 +5,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../calc/scores.dart' show toNum;
-import '../data/icu.dart';
-import '../theme.dart';
-import '../widgets/common.dart' show fmtDate, isoDate;
-import '../widgets/kit.dart';
-
-typedef IcuRow = Map<String, Object?>;
+import '../../calc/scores.dart' show toNum;
+import '../../data/icu.dart';
+import '../../theme.dart';
+import '../../widgets/common.dart' show fmtDate, isoDate;
+import '../../widgets/kit.dart';
 
 const icuLabDefs = <(String, String)>[
   ('ph', 'pH'), ('pco2', 'pCO₂ mmHg'), ('po2', 'pO₂ mmHg'), ('hco3', 'HCO₃ mmol/L'), ('be', 'BE'), ('lactate', 'Lactate mmol/L'),

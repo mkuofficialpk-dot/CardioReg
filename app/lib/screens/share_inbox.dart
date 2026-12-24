@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../domain/domain.dart';
 import '../app/session.dart';
 import '../features/import_review/import_screen.dart';
-import 'record.dart';
+import '../features/record/record_screen.dart';
 
 /// Text shared to CardioReg (Share → CardioReg from Claude) opens the import review once someone is unlocked.
 class ShareInbox {

@@ -66,6 +66,8 @@ app/lib/
 ├── features/                    MOVED SCREENS, each with its view model
 │   ├── unlock/                  First set-up, person and PIN, fingerprint, the pause
 │   ├── patients/                The first tab: list, search with actions, filters
+│   ├── record/                  One operation: sections, autosave, undo, confirm, scores
+│   ├── icu/                     ICU flow sheet: hours, chart, events, labs, fluids
 │   ├── case_summary/            PDF for one patient
 │   ├── explore/                 Filters, saved groups, analysis, data quality
 │   ├── followups/               Who needs a review
@@ -77,8 +79,6 @@ app/lib/
 │   └── import_review/           Last check of values from a file
 │
 ├── screens/                     USER INTERFACE, not moved yet
-│   ├── record.dart              The patient record form
-│   ├── icu_panel.dart           ICU grid and chart
 │   ├── scan.dart                Printed-form scanning
 │   └── share_inbox.dart         Text shared from another app
 │

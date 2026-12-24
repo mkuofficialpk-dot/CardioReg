@@ -6,96 +6,6 @@ import '../theme.dart';
 /// Phones and narrow windows get the stacked layout.
 bool isPhone(BuildContext context) => MediaQuery.sizeOf(context).width < 700;
 
-/// iOS-style segmented control with 48 dp segments. Tapping the selected value again clears it when [clearable].
-class Segmented extends StatelessWidget {
-  const Segmented({super.key, required this.options, required this.value, required this.onChanged, this.clearable = true, this.expand = false});
-  final List<String> options;
-  final String? value;
-  final ValueChanged<String?> onChanged;
-  final bool clearable, expand;
-
-  @override
-  Widget build(BuildContext context) {
-    final children = [
-      for (final o in options)
-        _seg(o, o == value, () => onChanged(o == value && clearable ? null : o)),
-    ];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: C.track, borderRadius: BorderRadius.circular(12)),
-      child: Row(mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min, children: [
-        for (final c in children) expand ? Expanded(child: c) : c,
-      ]),
-    );
-  }
-
-  Widget _seg(String label, bool on, VoidCallback tap) => Semantics(
-        selected: on,
-        button: true,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: Material(
-            color: on ? C.surface : Colors.transparent,
-            elevation: on ? 1 : 0,
-            shadowColor: const Color(0x33101828),
-            borderRadius: BorderRadius.circular(9),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(9),
-              onTap: tap,
-              child: Container(
-                constraints: const BoxConstraints(minHeight: 44, minWidth: 56),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                        fontSize: 15, color: on ? C.ink : C.ink3, fontWeight: on ? FontWeight.w600 : FontWeight.w500)),
-              ),
-            ),
-          ),
-        ),
-      );
-}
-
-/// Pill-shaped choice button.
-class Pill extends StatelessWidget {
-  const Pill({super.key, required this.label, required this.selected, required this.onTap, this.trailing, this.dark = false});
-  final String label;
-  final bool selected, dark;
-  final VoidCallback onTap;
-  final String? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = selected ? (dark ? C.ink : C.blueSoft) : C.surface;
-    final fg = selected ? (dark ? Colors.white : C.blueDark) : C.ink2;
-    final bd = selected ? (dark ? C.ink : C.blue) : C.borderStrong;
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: bg,
-        shape: StadiumBorder(side: BorderSide(color: bd)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(label, style: TextStyle(fontSize: 15, color: fg, fontWeight: selected ? FontWeight.w600 : FontWeight.w500)),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                Text(trailing!, style: TextStyle(fontSize: 13, color: selected ? fg : C.ink4, fontFeatures: tabular)),
-              ],
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Status chip used in lists.
 class StatusChip extends StatelessWidget {
   const StatusChip(this.record, {super.key});
@@ -122,34 +32,6 @@ class StatusChip extends StatelessWidget {
       ]),
     );
   }
-}
-
-class Badge2 extends StatelessWidget {
-  const Badge2(this.text, {super.key, this.bg = C.autoBg, this.fg = C.autoInk});
-  final String text;
-  final Color bg, fg;
-  @override
-  Widget build(BuildContext context) => Container(
-        height: 24,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(6)),
-        child: Text(text, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: .3)),
-      );
-}
-
-/// White rounded panel.
-class Panel extends StatelessWidget {
-  const Panel({super.key, required this.child, this.padding = const EdgeInsets.all(18)});
-  final Widget child;
-  final EdgeInsets padding;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: padding,
-        decoration: BoxDecoration(
-            color: C.surface, borderRadius: BorderRadius.circular(16), border: Border.all(color: C.border)),
-        child: child,
-      );
 }
 
 /// "11 Nov 2026" from "2026-11-11".

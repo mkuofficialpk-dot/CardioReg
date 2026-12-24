@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/filters.dart';
 import '../../domain/domain.dart';
-import '../../screens/record.dart';
+import '../record/record_screen.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart' show isPhone, toast;
 import '../../widgets/kit.dart';

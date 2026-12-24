@@ -3,7 +3,7 @@
 
 import '../../calc/scores.dart' show toNum;
 import '../../data/icu.dart';
-import '../../screens/icu_sheets.dart';
+import '../../features/icu/icu_sheets.dart';
 import '../reading/read_result.dart';
 import 'value_rows.dart' show redWord;
 

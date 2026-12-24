@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../domain/domain.dart';
 import '../../fields.dart';
-import '../../screens/record.dart';
+import '../record/record_screen.dart';
 import '../../theme.dart';
 import '../../widgets/kit.dart';
 import 'explore_model.dart';

@@ -71,7 +71,7 @@ someone checks them against the file, and anything unclear is reported instead o
 | Step | What happens | Where the data is | Source |
 | :---: | --- | --- | --- |
 | 1 | The person unlocks the app with a PIN | Encrypted database, inside the tablet | [`store.dart` checkPin()](app/lib/data/store.dart#L310-L319) |
-| 2 | They type values, scan a form or import a reply | Tablet memory | [`record.dart` _set()](app/lib/screens/record.dart#L76-L103), [`import_parser.dart` parse()](app/lib/data/import_parser.dart#L128) |
+| 2 | They type values, scan a form or import a reply | Tablet memory | [`record_model.dart` set()](app/lib/features/record/record_model.dart#L120), [`import_parser.dart` parse()](app/lib/data/import_parser.dart#L128) |
 | 3 | They check imported values and confirm them | Tablet memory | [`import.dart` _apply()](app/lib/screens/import.dart#L187-L204) |
 | 4 | The app calculates the risk scores | Tablet memory | [`scores.dart` recalc()](app/lib/calc/scores.dart#L159-L168) |
 | 5 | The app saves the record automatically | **Encrypted database** | [`store.dart` save()](app/lib/data/store.dart#L225-L237) |

@@ -24,7 +24,7 @@ flowchart LR
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
+- **[Step 1]** [`record_model.dart` set()](../app/lib/features/record/record_model.dart#L120) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
 - **[Step 2]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116) · [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
@@ -100,7 +100,7 @@ flowchart TB
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94)
+- **[Step 1]** [`record_model.dart` set()](../app/lib/features/record/record_model.dart#L120)
 - **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
 - **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
@@ -133,7 +133,7 @@ The numbers follow one edited value. The capture module is a separate route and 
 
 **Sources**
 
-- **[Step 1]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
+- **[Step 1]** [`record_model.dart` set()](../app/lib/features/record/record_model.dart#L120) · [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 2]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 4]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
@@ -275,7 +275,7 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 1]** [`store.dart` checkPin()](../app/lib/data/store.dart#L256) · [`unlock_model.dart` _open()](../app/lib/features/unlock/unlock_model.dart)
 - **[Step 2]** [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 3]** [`store.dart` create()](../app/lib/data/store.dart#L156)
-- **[Steps 4 and 5]** [`record.dart` _set()](../app/lib/screens/record.dart#L94) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
+- **[Steps 4 and 5]** [`record_model.dart` set()](../app/lib/features/record/record_model.dart#L120) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
 - **[Step 6]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L163)
@@ -348,9 +348,9 @@ sequenceDiagram
 
 **Sources**
 
-- **[Steps 1 to 3]** [`record.dart` _set()](../app/lib/screens/record.dart#L94)
+- **[Steps 1 to 3]** [`record_model.dart` set()](../app/lib/features/record/record_model.dart#L120)
 - **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 5]** [`record.dart` _flush()](../app/lib/screens/record.dart#L124)
+- **[Step 5]** [`record_model.dart` _save()](../app/lib/features/record/record_model.dart#L188)
 - **[Step 6]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 7]** [`store.dart` log()](../app/lib/data/store.dart#L322)
 - **[Step 8]** [`auto_backup.dart` markDirty()](../app/lib/data/auto_backup.dart#L41)
@@ -387,7 +387,7 @@ Boxes with the same number are alternatives, or happen side by side. A pasted re
 - **[Step 3]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128) · [`capture_controller.dart` handoff()](../app/lib/capture/session/capture_controller.dart#L617)
 - **[Steps 4 and 5]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116)
 - **[Steps 6 and 7]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
-- **[Step 8]** [`record.dart` _confirm()](../app/lib/screens/record.dart#L172)
+- **[Step 8]** [`record_model.dart` confirm()](../app/lib/features/record/record_model.dart#L141)
 
 More detail: [Importing values](03-workflows.md#5-importing-values)
 
@@ -499,7 +499,7 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 
 - **[Step 3, unusual value]** [`checks.dart`](../app/lib/data/checks.dart)
 - **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L124) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78)
+- **[Step 3, temporary fault]** [`record_model.dart` _save()](../app/lib/features/record/record_model.dart#L188) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78)
 - **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
 - **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L21)
 

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../calc/scores.dart' show toNum;
 import '../../data/icu.dart';
-import '../../screens/icu_sheets.dart';
+import '../../features/icu/icu_sheets.dart';
 import '../../theme.dart';
 import '../model/capture_section.dart';
 import '../model/section_read.dart';

@@ -40,7 +40,7 @@ const guides = <Guide>[
   (
     title: 'Record an ICU stay',
     steps: [
-      'Open the patient › ICU stay › Start ICU record.',
+      'Open the patient › ICU stay. Read the flow sheet from photos, or tap Start by hand.',
       'Set the ICU arrival time first. It stands at the top of the flow sheet, and every hour is counted from it.',
       'Add an hour for each column of the sheet: vitals, GCS, support, urine, drains and infusions in mL/h.',
       'Add events (intubated, extubated, blood, back to theatre), blood gases and labs, and the fluid totals of each shift.',

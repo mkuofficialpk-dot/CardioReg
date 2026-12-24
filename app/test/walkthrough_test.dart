@@ -169,8 +169,8 @@ void main() {
         expect(await t.runAsync(() async => (await store.byMrn('T-9')).single.createdBy), person.name);
 
         // Type a value: it saves by itself.
-        final box = find.byType(TextField).at(1);
-        await t.enterText(box, 'Test Nine');
+        if (phone) await tap(t, find.text('Patient details'));
+        await t.enterText(find.descendant(of: find.byKey(const ValueKey('name')), matching: find.byType(TextField)), 'Test Nine');
         await t.pump(const Duration(milliseconds: 700));
         await settle(t);
         expect(await t.runAsync(() async => (await store.byMrn('T-9')).single.name), 'Test Nine');
@@ -195,10 +195,11 @@ void main() {
         // Every section of a record.
         await tap(t, find.text('Test Later'));
         for (final s in Fields.sections) {
-          final f = phone ? find.text('Next section') : find.text(s.title);
+          final f = find.text(s.title);
           if (f.evaluate().isEmpty) continue;
           await tap(t, f);
           note(t, 'record, ${s.id}');
+          if (phone) await tap(t, find.byTooltip('Back'));
         }
         await back(t);
 

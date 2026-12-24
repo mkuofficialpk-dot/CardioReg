@@ -4,7 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/services.dart';
 import '../../data/reports.dart' show niceDate;
 import '../../domain/domain.dart';
-import '../../screens/record.dart';
+import '../record/record_screen.dart';
 import '../../theme.dart';
 import '../../widgets/common.dart' show isoDate, toast;
 import '../../widgets/kit.dart';

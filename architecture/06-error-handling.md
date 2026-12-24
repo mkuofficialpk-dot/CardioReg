@@ -28,7 +28,7 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 
 - **[Step 3, unusual value]** [`checks.dart`](../app/lib/data/checks.dart)
 - **[Step 3, unreadable input]** [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
-- **[Step 3, temporary fault]** [`record.dart` _flush()](../app/lib/screens/record.dart#L124) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78)
+- **[Step 3, temporary fault]** [`record_model.dart` _save()](../app/lib/features/record/record_model.dart#L188) · [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78)
 - **[Step 3, feature cannot start]** [`capture_module.dart` open()](../app/lib/capture/capture_module.dart#L71)
 - **[Step 3, database cannot open]** [`main.dart` main()](../app/lib/main.dart#L21)
 
@@ -39,10 +39,10 @@ Only one of the step 3 boxes happens, depending on the kind of error.
 | What goes wrong | What the app does | Code |
 | --- | --- | --- |
 | Database or key cannot be opened | Shows an error page with details for the developer | `main.dart` |
-| A save fails | Shows "Not saved — tap to retry"; edits stay on screen | `record.dart` |
-| User leaves before autosave runs | Saves as the screen closes | `record.dart` |
-| A value is changed by mistake | Undo, up to 40 steps | `record.dart` |
-| The last change can't be saved as a record closes | A message names the record | `record.dart` |
+| A save fails | Shows "The last change is not saved" with Try again; edits stay on screen | `record_model.dart` |
+| User leaves before autosave runs | Saves as the screen closes | `record_model.dart` |
+| A value is changed by mistake | Undo, up to 40 steps | `record_model.dart` |
+| The last change can't be saved as a record closes | A message names the record | `record_model.dart` |
 | The key of the records is missing | No new key is made; try again, or start again from a backup | `start_problem_screen.dart` |
 | Backup settings can't be read at start | The app opens and says backup did not start | `start_up.dart` |
 | A record is deleted by mistake | Undo, or restore from Recently deleted | `store.dart` |

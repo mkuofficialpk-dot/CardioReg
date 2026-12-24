@@ -7,7 +7,7 @@ import 'package:cardioreg/capture/reading/read_result.dart';
 import 'package:cardioreg/capture/ui/icu_check.dart';
 import 'package:cardioreg/data/icu.dart';
 import 'package:cardioreg/fields.dart';
-import 'package:cardioreg/screens/icu_sheets.dart' show icuExact;
+import 'package:cardioreg/features/icu/icu_sheets.dart' show icuExact;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

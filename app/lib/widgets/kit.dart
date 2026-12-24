@@ -339,6 +339,64 @@ class KitSwitchRow extends StatelessWidget {
       );
 }
 
+/// A few numbers side by side on one white surface: name, number, unit. As many in a row as fit.
+class KitStats extends StatelessWidget {
+  const KitStats(this.items, {super.key, this.onTap});
+  final List<(String, String, String)> items;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        elevation: .6,
+        shadowColor: const Color(0x33101828),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+            child: LayoutBuilder(builder: (context, box) {
+              final least = (items.length > 4 ? 100 : 78) * MediaQuery.textScalerOf(context).scale(16) / 16;
+              final fit = (box.maxWidth / least).floor().clamp(1, items.length);
+              // Rows of the same length: 6, 3 and 3, or 2 and 2 and 2.
+              final n = [for (var i = fit; i > 0; i--) if (items.length % i == 0) i].first;
+              return Column(children: [
+                for (var i = 0; i < items.length; i += n)
+                  IntrinsicHeight(
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      for (final (j, (name, value, unit)) in items.sublist(i, i + n).indexed)
+                        Expanded(
+                          child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: j == 0 ? null : const BoxDecoration(border: Border(left: BorderSide(color: C.track))),
+                            child: MergeSemantics(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 3, children: [
+                                FittedBox(fit: BoxFit.scaleDown, child: Text(name, maxLines: 1, style: const TextStyle(fontSize: 12.5, color: C.ink4))),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text.rich(
+                                    TextSpan(text: value, children: [
+                                      if (unit.isNotEmpty) TextSpan(text: unit == '%' ? '%' : ' $unit', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400, color: C.ink4)),
+                                    ]),
+                                    maxLines: 1,
+                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: C.ink, fontFeatures: tabular),
+                                  ),
+                                ),
+                              ]),
+                            ),
+                          ),
+                        ),
+                    ]),
+                  ),
+              ]);
+            }),
+          ),
+        ),
+      );
+}
+
 /// Asks once before a step. True when the person chose [yes].
 Future<bool> kitConfirm(BuildContext context,
     {required String title, required String text, required String yes, String no = 'Cancel', bool danger = false}) async {
@@ -619,9 +677,27 @@ class KitField extends StatelessWidget {
     this.autofocus = false,
     this.hidden = false,
     this.onShow,
+    this.unit,
+    this.toCheck = false,
+    this.quiet = false,
+    this.named = true,
+    this.action,
   });
   final String label;
   final TextEditingController controller;
+
+  /// "mmHg", in quiet grey at the end of the box.
+  final String? unit;
+
+  /// Read by a machine and not confirmed yet: amber.
+  final bool toCheck;
+
+  /// Worked out by the app: grey, but it can be typed over.
+  final bool quiet;
+
+  /// False where the name is already drawn above the box.
+  final bool named;
+  final TextInputAction? action;
 
   /// A password or PIN: dots in place of the letters. With [onShow] an eye in the box shows and hides them.
   final bool hidden;
@@ -643,13 +719,13 @@ class KitField extends StatelessWidget {
     OutlineInputBorder line(Color c, [double w = 1]) =>
         OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: c, width: w));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      ExcludeSemantics(child: Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: C.ink3))),
-      const SizedBox(height: 6),
+      if (named) ...[KitFieldName(label), const SizedBox(height: 6)],
       Semantics(
         label: label,
         child: TextField(
           controller: controller,
           autofocus: autofocus,
+          textInputAction: action,
           keyboardType: keyboard,
           inputFormatters: formatters,
           textCapitalization: capitals,
@@ -663,14 +739,19 @@ class KitField extends StatelessWidget {
           decoration: InputDecoration(
             hintText: hint,
             isDense: true,
+            fillColor: toCheck ? const Color(0xFFFFFAEB) : (quiet ? C.muted : C.surface),
+            suffixIconConstraints: onShow == null ? const BoxConstraints() : null,
             suffixIcon: onShow == null
-                ? null
+                ? (unit == null
+                    ? null
+                    : Padding(padding: const EdgeInsets.only(right: 13), child: Text(unit!, style: const TextStyle(fontSize: 12.5, color: C.ink4))))
                 : IconButton(
                     onPressed: onShow,
                     icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
                     tooltip: hidden ? 'Show password' : 'Hide password'),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            enabledBorder: line(problem ? C.red : C.borderStrong, problem ? 1.5 : 1),
+            enabledBorder: line(
+                problem ? C.red : (toCheck ? C.amber : (quiet ? C.muted : C.borderStrong)), problem || toCheck ? 1.5 : 1),
             focusedBorder: line(C.blue, 2),
           ),
         ),
@@ -682,6 +763,15 @@ class KitField extends StatelessWidget {
         ),
     ]);
   }
+}
+
+/// The name above a box or a set of choices.
+class KitFieldName extends StatelessWidget {
+  const KitFieldName(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) =>
+      ExcludeSemantics(child: Text(text, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: C.ink3)));
 }
 
 /// Round choices; the chosen one is dark.
@@ -697,9 +787,12 @@ class KitChoices<T> extends StatelessWidget {
 }
 
 class KitPill extends StatelessWidget {
-  const KitPill(this.text, {super.key, required this.on, required this.onTap});
+  const KitPill(this.text, {super.key, required this.on, required this.onTap, this.toCheck = false});
   final String text;
   final bool on;
+
+  /// Chosen by a machine and not confirmed yet: amber.
+  final bool toCheck;
   final VoidCallback onTap;
 
   @override
@@ -707,20 +800,21 @@ class KitPill extends StatelessWidget {
         button: true,
         selected: on,
         child: Material(
-          color: on ? C.ink : C.surface,
-          shape: StadiumBorder(side: BorderSide(color: on ? C.ink : C.borderStrong)),
+          color: !on ? C.surface : (toCheck ? const Color(0xFFFFFAEB) : C.ink),
+          shape: StadiumBorder(
+              side: !on ? const BorderSide(color: C.borderStrong) : (toCheck ? const BorderSide(color: C.amber, width: 1.5) : const BorderSide(color: C.ink))),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 8),
                 child: Center(
                   widthFactor: 1,
                   heightFactor: 1,
                   child: Text(text,
-                      style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: on ? Colors.white : C.ink2)),
+                      style: TextStyle(fontSize: 14.5, fontWeight: on ? FontWeight.w600 : FontWeight.w400, color: !on ? C.ink2 : (toCheck ? C.amberInk : Colors.white))),
                 ),
               ),
             ),
