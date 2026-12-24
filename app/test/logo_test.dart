@@ -50,4 +50,16 @@ void main() {
     expect(finger, 1);
     expect(keys, ['0', 'del']);
   });
+
+  testWidgets('the PIN pad: no delete key before the first digit, no keys during a pause', (t) async {
+    final keys = <String>[];
+    Widget pad({bool canDelete = true, bool enabled = true}) => MaterialApp(
+        home: Scaffold(body: PinPad(onKey: keys.add, onFingerprint: () {}, canDelete: canDelete, enabled: enabled)));
+    await t.pumpWidget(pad(canDelete: false));
+    expect(find.byIcon(Icons.backspace_outlined), findsNothing);
+    await t.pumpWidget(pad(enabled: false));
+    expect(find.byIcon(Icons.fingerprint), findsNothing);
+    await t.tap(find.text('5'));
+    expect(keys, isEmpty);
+  });
 }

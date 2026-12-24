@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,6 +30,7 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
   bool checking = false;
   bool bioOn = false;
   bool _autoTried = false;
+  Timer? _tick;
 
   @override
   void initState() {
@@ -39,7 +43,7 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
     fails = int.tryParse(await Prefs.get('pin_fails') ?? '') ?? 0;
     waitUntil = DateTime.tryParse(await Prefs.get('pin_wait') ?? '');
     if (waitUntil != null && waitUntil!.isAfter(DateTime.now())) {
-      error = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.';
+      _countDown();
     }
     final last = await Prefs.get('last_person');
     final idx = p.indexWhere((x) => x.id == last);
@@ -80,14 +84,32 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
     Session.i.unlock(p);
   }
 
-  static String _clock(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  bool get _paused => waitUntil != null && DateTime.now().isBefore(waitUntil!);
+
+  /// Shows the time left until the pause after too many wrong PINs is over.
+  void _countDown() {
+    _tick?.cancel();
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!_paused) t.cancel();
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Rounded up, so the last second shows 0:01 and not 0:00.
+  String get _timeLeft {
+    final left = waitUntil!.difference(DateTime.now()).inMilliseconds;
+    final secs = (left / 1000).ceil().clamp(0, 3600);
+    return '${secs ~/ 60}:${(secs % 60).toString().padLeft(2, '0')}';
+  }
 
   Future<void> _press(String d) async {
-    if (checking) return;
-    if (waitUntil != null && DateTime.now().isBefore(waitUntil!)) {
-      setState(() => error = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.');
-      return;
-    }
+    if (checking || _paused) return;
     HapticFeedback.selectionClick();
     if (d == 'del') {
       setState(() => pin = pin.isEmpty ? '' : pin.substring(0, pin.length - 1));
@@ -110,13 +132,13 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
     // Wrong PIN. The count survives closing the app. From the 5th wrong PIN the wait doubles each time, up to 1 hour.
     fails++;
     await Prefs.set('pin_fails', '$fails');
-    String msg;
+    String? msg;
     if (fails >= 5) {
       final secs = (30 * (1 << (fails - 5).clamp(0, 7))).clamp(30, 3600);
       waitUntil = DateTime.now().add(Duration(seconds: secs));
       await Prefs.set('pin_wait', waitUntil!.toIso8601String());
       await app.audit.add(p, 'wrong PIN', detail: '$fails in a row');
-      msg = 'Too many wrong PINs. Try again after ${_clock(waitUntil!)}.';
+      _countDown();
     } else {
       msg = 'Wrong PIN · ${5 - fails} ${5 - fails == 1 ? 'try' : 'tries'} left before a pause';
     }
@@ -161,6 +183,32 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
     );
   }
 
+  /// Up to three people share the width; more slide sideways in one row, so the keys stay where they are.
+  Widget _people(List<Person> list) => LayoutBuilder(builder: (context, box) {
+        final width = list.length == 1 ? 260.0 : math.max(
+                // Room for the longest word when Android's text is set larger.
+                MediaQuery.textScalerOf(context).scale(92),
+                math.min(148.0, box.maxWidth / math.min(list.length, 3.3)));
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (var i = 0; i < list.length; i++)
+              _PersonTile(
+                  person: list[i],
+                  selected: i == who,
+                  width: width,
+                  onTap: () {
+                    setState(() {
+                      who = i;
+                      pin = '';
+                      error = null;
+                    });
+                    _checkBio();
+                  }),
+          ]),
+        );
+      });
+
   Widget _unlock(List<Person> list) {
     final p = list[who.clamp(0, list.length - 1)];
     return Center(
@@ -169,107 +217,181 @@ class _LockScreenState extends State<LockScreen> with UsesServices {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Who is signing in?',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w600, letterSpacing: -.4)),
-          const SizedBox(height: 24),
-          Wrap(spacing: 8, runSpacing: 8, alignment: WrapAlignment.center, children: [
-            for (var i = 0; i < list.length; i++)
-              _PersonTile(person: list[i], selected: i == who, wide: list.length == 1, onTap: () {
-                setState(() {
-                  who = i;
-                  pin = '';
-                  error = null;
-                });
-                _checkBio();
-              }),
-          ]),
-          const SizedBox(height: 28),
-          Text('Enter PIN for ${p.name}', style: const TextStyle(fontSize: 15, color: C.ink2)),
           const SizedBox(height: 16),
-          Semantics(
-            label: '${pin.length} of 6 digits entered',
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < 6; i++)
-                Container(
-                  width: 16,
-                  height: 16,
-                  margin: const EdgeInsets.symmetric(horizontal: 7),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i < pin.length ? C.blue : null,
-                    border: i < pin.length ? null : Border.all(color: const Color(0xFF98A2B3), width: 2),
-                  ),
-                ),
-            ]),
+          _people(list),
+          const SizedBox(height: 12),
+          // The two states have the same height, so the keys never move.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 104),
+            child: _paused
+                ? Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Semantics(
+                      label: 'Time left',
+                      child: Text(_timeLeft,
+                          style: const TextStyle(
+                              fontFamily: brandFont,
+                              fontSize: 44,
+                              height: 1.1,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: [FontFeature.tabularFigures()])),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text('Too many wrong PINs. Try again after this.',
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: C.ink2)),
+                  ])
+                : Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Text('Enter PIN for ${p.name}', style: const TextStyle(fontSize: 15, color: C.ink2)),
+                    const SizedBox(height: 16),
+                    PinDots(count: pin.length, wrong: error != null && pin.isEmpty),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      child: Center(
+                        heightFactor: 1,
+                        child: Text(error ?? '',
+                            style: const TextStyle(color: C.red, fontSize: 14, fontWeight: FontWeight.w600),
+                            textAlign: TextAlign.center),
+                      ),
+                    ),
+                  ]),
           ),
-          SizedBox(
-            height: 36,
-            child: Center(
-              child: Text(error ?? '',
-                  style: const TextStyle(color: C.red, fontSize: 14, fontWeight: FontWeight.w600), textAlign: TextAlign.center),
-            ),
-          ),
-          PinPad(onKey: _press, onFingerprint: bioOn ? _bio : null),
+          const SizedBox(height: 4),
+          PinPad(onKey: _press, onFingerprint: bioOn ? _bio : null, canDelete: pin.isNotEmpty, enabled: !_paused),
         ]),
       ),
     );
   }
 }
 
+/// Six dots, one filled for each digit typed. Red for a moment after a wrong PIN.
+class PinDots extends StatelessWidget {
+  const PinDots({super.key, required this.count, this.wrong = false});
+  final int count;
+  final bool wrong;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '$count of 6 digits entered',
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          for (var i = 0; i < 6; i++)
+            Container(
+              width: 14,
+              height: 14,
+              margin: const EdgeInsets.symmetric(horizontal: 8),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < count ? C.blue : null,
+                border: i < count ? null : Border.all(color: wrong ? C.red : const Color(0xFF98A2B3), width: 2),
+              ),
+            ),
+        ]),
+      );
+}
+
+/// The number keys: flat round keys that turn into rounded squares while pressed, as on Android's own lock screen.
+/// Fingerprint and delete are plain icons, so only the numbers look like number keys.
 class PinPad extends StatelessWidget {
-  const PinPad({super.key, required this.onKey, this.onFingerprint});
+  const PinPad({super.key, required this.onKey, this.onFingerprint, this.canDelete = true, this.enabled = true});
   final ValueChanged<String> onKey;
 
   /// Shows a fingerprint key beside the 0. Null when the person has not turned fingerprint on.
   final VoidCallback? onFingerprint;
 
+  /// False while no digit is typed: there is nothing to delete, so the key is not there.
+  final bool canDelete;
+
+  /// False during the pause after too many wrong PINs.
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) {
-    Widget key(VoidCallback onTap, Widget child, {String? semantics}) => Padding(
-          padding: const EdgeInsets.all(6),
-          child: Semantics(
-            label: semantics,
-            button: true,
-            onTap: onTap,
-            excludeSemantics: true,
-            child: Material(
-              color: C.muted,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: onTap,
-                child: SizedBox(
-                  width: 76,
-                  height: 64,
-                  child: Center(child: child),
-                ),
-              ),
-            ),
-          ),
+    const gap = SizedBox(width: 20), empty = SizedBox(width: _PadKey.size, height: _PadKey.size);
+    Widget digit(String d) => _PadKey(
+          label: d,
+          onTap: enabled ? () => onKey(d) : null,
+          child: Text(d,
+              style: TextStyle(
+                  fontFamily: brandFont, fontSize: 28, fontWeight: FontWeight.w500, color: enabled ? C.ink : C.ink3)),
         );
-    Widget digit(String d) =>
-        key(() => onKey(d), Text(d, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600)), semantics: d);
+    final fingerprint = onFingerprint == null || !enabled
+        ? empty
+        : _PadKey(
+            label: 'Use fingerprint',
+            plain: true,
+            onTap: onFingerprint,
+            child: const Icon(Icons.fingerprint, color: C.blue, size: 34));
+    final delete = !canDelete || !enabled
+        ? empty
+        : _PadKey(
+            label: 'Delete',
+            plain: true,
+            onTap: () => onKey('del'),
+            child: const Icon(Icons.backspace_outlined, color: C.ink2, size: 26));
     return Column(mainAxisSize: MainAxisSize.min, children: [
-      for (final row in const [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9']])
-        Row(mainAxisSize: MainAxisSize.min, children: [for (final d in row) digit(d)]),
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        if (onFingerprint != null)
-          key(onFingerprint!, const Icon(Icons.fingerprint, color: C.blue, size: 32), semantics: 'Use fingerprint')
-        else
-          const SizedBox(width: 88, height: 76),
-        digit('0'),
-        key(() => onKey('del'), const Icon(Icons.backspace_outlined, color: C.ink), semantics: 'Delete'),
-      ]),
+      for (final row in [
+        [digit('1'), digit('2'), digit('3')],
+        [digit('4'), digit('5'), digit('6')],
+        [digit('7'), digit('8'), digit('9')],
+        [fingerprint, digit('0'), delete],
+      ])
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [row[0], gap, row[1], gap, row[2]]),
+        ),
     ]);
+  }
+}
+
+class _PadKey extends StatefulWidget {
+  const _PadKey({required this.label, required this.child, required this.onTap, this.plain = false});
+  final String label;
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool plain;
+  static const double size = 72;
+
+  @override
+  State<_PadKey> createState() => _PadKeyState();
+}
+
+class _PadKeyState extends State<_PadKey> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final shape = BorderRadius.circular(_down ? 22 : _PadKey.size / 2);
+    return Semantics(
+      label: widget.label,
+      button: true,
+      enabled: widget.onTap != null,
+      onTap: widget.onTap,
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 120),
+        width: _PadKey.size,
+        height: _PadKey.size,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+            color: widget.plain ? Colors.transparent : (widget.onTap == null ? C.muted.withValues(alpha: .6) : C.muted),
+            borderRadius: shape),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: widget.onTap,
+            onHighlightChanged: (v) => setState(() => _down = v),
+            child: Center(child: widget.child),
+          ),
+        ),
+      ),
+    );
   }
 }
 
 /// One person to choose. The chosen one has a blue circle and the logo's blue line under the name.
 class _PersonTile extends StatelessWidget {
-  const _PersonTile({required this.person, required this.selected, required this.wide, required this.onTap});
+  const _PersonTile({required this.person, required this.selected, required this.width, required this.onTap});
   final Person person;
   final bool selected;
-
-  /// The only person on this device: room for the name and role on one line each.
-  final bool wide;
+  final double width;
   final VoidCallback onTap;
 
   @override
@@ -282,8 +404,8 @@ class _PersonTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             onTap: onTap,
             child: Container(
-              width: wide ? 260 : 148,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              width: width,
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               child: Column(children: [
                 CircleAvatar(
                   radius: 28,
@@ -300,7 +422,7 @@ class _PersonTile extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: selected ? C.ink : C.ink3)),
                 const SizedBox(height: 2),
-                Text(person.role,
+                Text(person.role.split(' · ').first,
                     textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: C.ink3)),
                 const SizedBox(height: 8),
                 Container(width: 24, height: 4, color: selected ? C.blue : Colors.transparent),
@@ -410,25 +532,13 @@ class _FirstRunState extends State<_FirstRun> with UsesServices {
               Text(first.isEmpty ? 'Choose a 6-digit PIN' : 'Enter the same PIN again',
                   style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               const SizedBox(height: 16),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                for (var i = 0; i < 6; i++)
-                  Container(
-                    width: 16,
-                    height: 16,
-                    margin: const EdgeInsets.symmetric(horizontal: 7),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: i < pin.length ? C.blue : null,
-                      border: i < pin.length ? null : Border.all(color: const Color(0xFF98A2B3), width: 2),
-                    ),
-                  ),
-              ]),
+              PinDots(count: pin.length, wrong: error != null && pin.isEmpty),
               SizedBox(
                 height: 36,
                 child: Center(
                     child: Text(error ?? '', style: const TextStyle(color: C.red, fontWeight: FontWeight.w600))),
               ),
-              PinPad(onKey: _key),
+              PinPad(onKey: _key, canDelete: pin.isNotEmpty),
               const SizedBox(height: 8),
               TextButton(onPressed: () => setState(() {
                     _named = false;
