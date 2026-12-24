@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "checked": "2026-12-24",
+  "providers": [
+    {"id": "gemini", "name": "Gemini", "company": "Google", "list": "free", "wire": "gemini", "directory": "google",
+     "base": "https://generativelanguage.googleapis.com/v1beta", "key_page": "https://aistudio.google.com/apikey", "key_place": "Google AI Studio",
+     "recommended": true, "may_keep_free": true, "also": ["google"],
+     "free": "listed",
+     "free_ids": ["gemini-helium", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-flash-latest", "gemini-3-flash-preview", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"],
+     "paid_ids": ["gemini-4-carbon", "gemini-4-neon", "gemini-4-argon", "gemini-pro-latest", "gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools"]},
+    {"id": "groq", "name": "Groq", "company": "Groq", "list": "free", "wire": "openai", "directory": "groq",
+     "base": "https://api.groq.com/openai/v1", "key_page": "https://console.groq.com/keys", "key_place": "Groq Console", "free": "all"},
+    {"id": "openrouter", "name": "OpenRouter", "company": "Many AIs with one key", "list": "free", "wire": "openai", "directory": "openrouter",
+     "base": "https://openrouter.ai/api/v1", "key_check": "/key", "key_page": "https://openrouter.ai/keys", "key_place": "OpenRouter", "free": "price", "may_keep_free": true},
+    {"id": "mistral", "name": "Mistral", "company": "Mistral AI", "list": "free", "wire": "openai", "directory": "mistral",
+     "base": "https://api.mistral.ai/v1", "key_page": "https://console.mistral.ai/api-keys", "key_place": "Mistral Console", "free": "all", "may_keep_free": true},
+    {"id": "claude", "name": "Claude", "company": "Anthropic", "list": "paid", "wire": "anthropic", "directory": "anthropic",
+     "base": "https://api.anthropic.com/v1", "key_page": "https://platform.claude.com/settings/keys", "key_place": "Claude Console", "free": "none", "also": ["anthropic"]},
+    {"id": "openai", "name": "ChatGPT", "company": "OpenAI", "list": "paid", "wire": "openai", "directory": "openai",
+     "base": "https://api.openai.com/v1", "key_page": "https://platform.openai.com/api-keys", "key_place": "OpenAI Platform", "free": "none", "also": ["gpt"]},
+    {"id": "grok", "name": "Grok", "company": "xAI, not the same as Groq", "list": "paid", "wire": "openai", "directory": "xai",
+     "base": "https://api.x.ai/v1", "key_page": "https://console.x.ai", "key_place": "xAI Console", "free": "none", "also": ["xai"]}
+  ],
+  "directory_names": {
+    "deepseek": {"name": "DeepSeek", "company": "DeepSeek, China", "also": ["chinese"]},
+    "alibaba": {"name": "Qwen", "company": "Alibaba, China", "also": ["chinese", "tongyi"], "logo": "qwen"},
+    "moonshotai": {"name": "Kimi", "company": "Moonshot AI, China", "also": ["chinese"], "logo": "kimi"},
+    "zai": {"name": "Z.ai", "company": "Zhipu, China", "also": ["chinese", "glm"]},
+    "minimax": {"name": "MiniMax", "company": "MiniMax, China", "also": ["chinese"]},
+    "nvidia": {"name": "NVIDIA", "company": "NVIDIA", "also": ["nim"]}
+  }
+}

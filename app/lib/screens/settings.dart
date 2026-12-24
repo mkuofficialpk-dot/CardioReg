@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ai/ui/ai_copy.dart';
+import '../ai/ui/ai_settings_screen.dart';
 import '../data/biometric.dart';
 import '../data/import_parser.dart';
 import '../data/secure_window.dart';
@@ -75,11 +77,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _load();
   }
 
+  /// The AI settings are screens of their own (reader module look); every other topic opens in place.
+  void _open(String topic) {
+    if (topic == 'ai') {
+      Navigator.push(context, AiSettingsPage.route(widget.person));
+    } else {
+      setState(() => sec = topic);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final menu = [
       ('backup', 'Backup & restore', ''),
       ('trash', 'Recently deleted', trash.isEmpty ? '' : '${trash.length}'),
+      ('ai', AiCopy.title, ''),
       ('reader', 'Claude Reader setup', ''),
       ('team', 'Team', '${team.length}'),
       ('security', 'Security & audit log', ''),
@@ -101,7 +113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(children: [
             for (final m in menu) ...[
-              Pill(label: m.$2, dark: true, selected: sec == m.$1, onTap: () => setState(() => sec = m.$1)),
+              Pill(label: m.$2, dark: true, selected: sec == m.$1, onTap: () => _open(m.$1)),
               const SizedBox(width: 8),
             ],
           ]),
@@ -136,7 +148,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => setState(() => sec = m.$1),
+                  onTap: () => _open(m.$1),
                   child: Container(
                     constraints: const BoxConstraints(minHeight: 52),
                     padding: const EdgeInsets.symmetric(horizontal: 12),

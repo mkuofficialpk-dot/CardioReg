@@ -6,6 +6,8 @@ s = open(path).read()
 s = s.replace('android:label="cardioreg"', 'android:label="CardioReg"')
 if 'android:allowBackup' not in s:  # our own encrypted backup is used instead of Android's
     s = s.replace('<application', '<application android:allowBackup="false"', 1)
+if 'android.permission.INTERNET' not in s:  # used only by lib/ai, to reach the AI the user chose
+    s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
 if 'android.intent.action.SEND' not in s:  # "Share → CardioReg" for Claude's reply
     share = ('</intent-filter>\n            <intent-filter>\n'
              '                <action android:name="android.intent.action.SEND"/>\n'

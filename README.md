@@ -21,6 +21,7 @@
 
 **CardioReg is a Flutter app that turns a cardiac surgeon's paper files into a secure, searchable registry.**
 It runs on an Android tablet, works without internet and keeps its records in an encrypted database.
+Only the AI you choose to add for reading pages uses the internet.
 
 | The problem | What CardioReg does |
 | --- | --- |
@@ -79,6 +80,7 @@ someone checks them against the file, and anything unclear is reported instead o
 | 8 | A new tablet restores from that file if needed | Encrypted database on the new tablet | [`store.dart` merge()](app/lib/data/store.dart#L337-L371) |
 
 **There is no server.** The database is a file inside the tablet, so the app works without internet.
+The one exception is [AI for reading](app/lib/ai/README.md): if a consultant adds an AI, the app contacts that company.
 
 [**Read all 16 steps in detail**](architecture/00-step-by-step.md), each with a link to the code that does it, or see every
 process in [Workflows](architecture/03-workflows.md).

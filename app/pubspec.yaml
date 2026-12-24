@@ -26,6 +26,8 @@ dependencies:
   path_provider: ^2.1.5
   url_launcher: ^6.3.1
   local_auth: ^2.3.0
+  # Talks to the AI the user chose (lib/ai). Nothing else in the app uses the internet.
+  http: ^1.2.2
   # Capture module: pure-Dart image work (JPEG encode, test decoding). PDF pages use printing (above).
   image: ^4.2.0
 
@@ -41,5 +43,7 @@ flutter:
   assets:
     - assets/fields.json
     - assets/reader/routes.json
+    - assets/ai/
+    - assets/ai/logos/
     - assets/fonts/DejaVuSans.ttf
     - assets/fonts/DejaVuSans-Bold.ttf
