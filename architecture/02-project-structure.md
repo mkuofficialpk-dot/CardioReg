@@ -55,6 +55,7 @@ app/lib/
 │   ├── stats.dart               Statistical tests
 │   ├── reports.dart             Case log, dataset, follow-up schedule
 │   ├── export_files.dart        Writes Excel, CSV and PDF
+│   ├── share_files.dart         Hands a file to Android: share or save
 │   ├── icu_export.dart          ICU research tables
 │   ├── backup_codec.dart        Encrypted backup file format
 │   ├── auto_backup.dart         Automatic backup to one file
@@ -63,6 +64,7 @@ app/lib/
 │
 ├── features/                    MOVED SCREENS, each with its view model
 │   ├── followups/               Who needs a review
+│   ├── exports/                 Files for logbooks and research
 │   ├── new_patient/             MR number check, procedure, how to fill the record
 │   └── import_review/           Last check of values from a file
 │
@@ -77,7 +79,6 @@ app/lib/
 │   ├── explore.dart             Filter and analyse
 │   ├── quality.dart             Data quality view
 │   ├── case_summary.dart        PDF for one patient
-│   ├── exports.dart             Export screen
 │   ├── backup.dart              Backup and restore
 │   └── settings.dart            Team, security, help, audit log
 │

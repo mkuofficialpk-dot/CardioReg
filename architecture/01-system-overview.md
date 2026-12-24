@@ -42,7 +42,7 @@ flowchart TB
 - **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
 - **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
-- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 5]** [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 ## Layers
 

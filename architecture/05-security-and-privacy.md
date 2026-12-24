@@ -19,7 +19,7 @@ flowchart TB
 - **[Layer 2]** [`person.dart` canSee()](../app/lib/domain/person.dart#L11)
 - **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
 - **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L48)
-- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 ## What is encrypted
 

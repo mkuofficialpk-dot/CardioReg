@@ -6,6 +6,7 @@ import '../calc/scores.dart' show toNum;
 import '../data/analysis.dart';
 import '../data/export_files.dart';
 import '../data/filters.dart';
+import '../data/share_files.dart';
 import '../data/reports.dart';
 import '../data/stats.dart' show fmt;
 import '../domain/domain.dart';
@@ -14,7 +15,7 @@ import '../app/services.dart';
 import '../fields.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'exports.dart';
+import '../features/exports/exports_screen.dart';
 import 'quality.dart';
 import 'record.dart';
 

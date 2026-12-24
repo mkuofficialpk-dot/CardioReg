@@ -7,7 +7,7 @@ import '../app/services.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'backup.dart';
-import 'exports.dart';
+import '../features/exports/exports_screen.dart';
 import '../features/followups/followups_screen.dart';
 import '../features/new_patient/new_patient_screen.dart';
 import 'record.dart';

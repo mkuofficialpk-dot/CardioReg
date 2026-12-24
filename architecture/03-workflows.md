@@ -44,7 +44,7 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 6]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L163)
-- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 ## 2. Start-up and unlock
 
@@ -290,7 +290,7 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 2]** [`filters.dart`](../app/lib/data/filters.dart)
 - **[Step 3]** [`quality.dart`](../app/lib/screens/quality.dart) · [`analysis.dart`](../app/lib/data/analysis.dart)
 - **[Step 4]** [`analysis.dart`](../app/lib/data/analysis.dart) · [`stats.dart`](../app/lib/data/stats.dart)
-- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart) · [`explore.dart`](../app/lib/screens/explore.dart)
+- **[Step 5]** [`exports_model.dart`](../app/lib/features/exports/exports_model.dart) · [`explore.dart`](../app/lib/screens/explore.dart)
 
 A saved group stores its **rules**, not a list of patients, so new patients join automatically. The app picks a suitable
 test for each variable:

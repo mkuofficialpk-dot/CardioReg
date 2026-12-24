@@ -28,7 +28,7 @@ flowchart LR
 - **[Step 2]** [`import_model.dart` _compare()](../app/lib/features/import_review/import_model.dart#L116) · [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163)
 - **[Step 4]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
-- **[Step 5]** [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`analysis.dart`](../app/lib/data/analysis.dart) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 5]** [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`analysis.dart`](../app/lib/data/analysis.dart) · [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 ## Documents
 
@@ -104,7 +104,7 @@ flowchart TB
 - **[Step 2]** [`scan_parser.dart` parse()](../app/lib/data/scan_parser.dart#L56) · [`import_parser.dart` parse()](../app/lib/data/import_parser.dart#L128)
 - **[Step 3]** [`store.dart` save()](../app/lib/data/store.dart#L163) · [`store.dart` cases()](../app/lib/data/store.dart#L137)
 - **[Step 4]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`MainActivity.kt` write](../app/android_overrides/MainActivity.kt#L96-L104)
-- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 5]** [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 More detail: [System overview](01-system-overview.md)
 
@@ -239,7 +239,7 @@ flowchart TB
 - **[Layer 2]** [`person.dart` canSee()](../app/lib/domain/person.dart#L11)
 - **[Layer 3]** [`store.dart` open()](../app/lib/data/store.dart#L48) · [`page_vault.dart` put()](../app/lib/capture/store/page_vault.dart#L45)
 - **[Layer 4]** [`store.dart` open()](../app/lib/data/store.dart#L48)
-- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Layer 5]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 More detail: [Security and privacy](05-security-and-privacy.md)
 
@@ -279,7 +279,7 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 6]** [`import_model.dart` apply()](../app/lib/features/import_review/import_model.dart#L161)
 - **[Step 7]** [`scores.dart` recalc()](../app/lib/calc/scores.dart#L159-L168)
 - **[Step 8]** [`store.dart` save()](../app/lib/data/store.dart#L163)
-- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports.dart`](../app/lib/screens/exports.dart)
+- **[Step 9]** [`auto_backup.dart` run()](../app/lib/data/auto_backup.dart#L78) · [`follow_up.dart` nextFollowup()](../app/lib/domain/follow_up.dart#L13) · [`exports_model.dart`](../app/lib/features/exports/exports_model.dart)
 
 More detail: [All nine workflows](03-workflows.md)
 
@@ -475,7 +475,7 @@ Boxes with the same number are alternatives, or happen side by side.
 - **[Step 2]** [`filters.dart`](../app/lib/data/filters.dart)
 - **[Step 3]** [`quality.dart`](../app/lib/screens/quality.dart) · [`analysis.dart`](../app/lib/data/analysis.dart)
 - **[Step 4]** [`analysis.dart`](../app/lib/data/analysis.dart) · [`stats.dart`](../app/lib/data/stats.dart)
-- **[Step 5]** [`exports.dart`](../app/lib/screens/exports.dart) · [`explore.dart`](../app/lib/screens/explore.dart)
+- **[Step 5]** [`exports_model.dart`](../app/lib/features/exports/exports_model.dart) · [`explore.dart`](../app/lib/screens/explore.dart)
 
 More detail: [Research](03-workflows.md#9-research)
 

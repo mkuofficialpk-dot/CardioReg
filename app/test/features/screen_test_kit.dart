@@ -25,6 +25,9 @@ class TestPatients extends Fake implements PatientRepository {
   int _made = 0;
 
   @override
+  Future<List<CaseRecord>> all(Person viewer) async => broken ? throw StateError('disk') : records.where(viewer.canSee).toList();
+
+  @override
   Future<MrnMatches> byMrn(String mrn, Person viewer) async {
     if (broken) throw StateError('disk');
     final all = records.where((r) => r.mrn.trim().toUpperCase() == mrn.trim().toUpperCase());
